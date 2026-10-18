@@ -48,6 +48,9 @@ import blbl.cat3399.core.util.parseBangumiRedirectUrl
 import blbl.cat3399.proto.dm.DmSegMobileReply
 import blbl.cat3399.proto.dmview.DmWebViewReply
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -694,18 +697,105 @@ object BiliApi {
             }
             out
         }
-        val missingIndices = folders.withIndex().filter { it.value.coverUrl.isNullOrBlank() }.map { it.index }
-        if (missingIndices.isEmpty()) return folders
-
         val enriched = folders.toMutableList()
-        for (idx in missingIndices) {
-            val f = folders[idx]
-            val info = runCatching { favFolderInfo(f.mediaId) }.getOrNull()
-            if (info != null && !info.coverUrl.isNullOrBlank()) {
-                enriched[idx] = f.copy(coverUrl = info.coverUrl)
+        val missingIndices = folders.withIndex().filter { it.value.coverUrl.isNullOrBlank() }.map { it.index }
+        if (missingIndices.isNotEmpty()) {
+            // list-all 不返回 cover，用 list 端点批量补全（单次分页请求带 cover 字段）。
+            val coverMap = runCatching { favFolderCoverBatch(upMid) }.getOrNull()
+            if (coverMap != null) {
+                for (idx in missingIndices) {
+                    val f = folders[idx]
+                    val cover = coverMap[f.mediaId]
+                    if (!cover.isNullOrBlank()) {
+                        enriched[idx] = f.copy(coverUrl = cover)
+                    }
+                }
+            }
+        }
+        // 获取每个收藏夹的前 4 个视频封面（用于 2x2 网格显示）。
+        val gridCoversMap =
+            runCatching { favFolderGridCoversBatch(folders.filter { it.mediaCount > 0 }.map { it.mediaId }) }.getOrNull()
+        if (gridCoversMap != null) {
+            for (i in enriched.indices) {
+                val f = enriched[i]
+                val gridCovers = gridCoversMap[f.mediaId]
+                if (!gridCovers.isNullOrEmpty()) {
+                    enriched[i] = f.copy(coverUrls = gridCovers)
+                }
             }
         }
         return enriched
+    }
+
+    /**
+     * 通过分页 list 端点批量获取收藏夹封面。
+     * list-all 不返回 cover 字段，但 list 端点返回。
+     * 返回 mediaId → coverUrl 的映射。
+     */
+    private suspend fun favFolderCoverBatch(upMid: Long): Map<Long, String?> {
+        val result = HashMap<Long, String?>()
+        var pn = 1
+        val ps = 40
+        while (true) {
+            val url = BiliClient.withQuery(
+                "https://api.bilibili.com/x/v3/fav/folder/created/list",
+                mapOf(
+                    "up_mid" to upMid.toString(),
+                    "pn" to pn.toString(),
+                    "ps" to ps.toString(),
+                ),
+            )
+            val json = BiliClient.getJson(url)
+            if (json.optInt("code", 0) != 0) break
+            val data = json.optJSONObject("data") ?: break
+            val list = data.optJSONArray("list") ?: break
+            if (list.length() == 0) break
+            for (i in 0 until list.length()) {
+                val obj = list.optJSONObject(i) ?: continue
+                val mediaId = obj.optLong("id").takeIf { it > 0 } ?: continue
+                val cover = obj.optString("cover").takeIf { it.isNotBlank() }
+                result[mediaId] = cover
+            }
+            val total = data.optInt("count", 0)
+            if (pn * ps >= total) break
+            pn++
+        }
+        return result
+    }
+
+    /**
+     * 并发获取每个收藏夹的前 4 个视频封面（用于 2x2 网格显示）。
+     * 返回 mediaId → coverUrls（最多 4 个）的映射；单个收藏夹失败就跳过，用原来的单张封面。
+     */
+    private suspend fun favFolderGridCoversBatch(mediaIds: List<Long>): Map<Long, List<String>> =
+        coroutineScope {
+            mediaIds
+                .map { mediaId -> async { mediaId to runCatching { favFolderFirstCovers(mediaId) }.getOrNull() } }
+                .awaitAll()
+                .mapNotNull { (mediaId, covers) -> covers?.takeIf { it.isNotEmpty() }?.let { mediaId to it } }
+                .toMap()
+        }
+
+    private suspend fun favFolderFirstCovers(mediaId: Long): List<String> {
+        val resourcesUrl = BiliClient.withQuery(
+            "https://api.bilibili.com/x/v3/fav/resource/list",
+            mapOf(
+                "media_id" to mediaId.toString(),
+                "pn" to "1",
+                "ps" to "4",
+                "platform" to "web",
+            ),
+        )
+        val resourcesJson = BiliClient.getJson(resourcesUrl)
+        if (resourcesJson.optInt("code", 0) != 0) return emptyList()
+        val resources = resourcesJson.optJSONObject("data")?.optJSONArray("medias") ?: return emptyList()
+        val covers = mutableListOf<String>()
+        for (j in 0 until minOf(resources.length(), 4)) {
+            val res = resources.optJSONObject(j) ?: continue
+            val cover = res.optString("cover").takeIf { it.isNotBlank() }
+            if (cover != null) covers.add(cover)
+        }
+        return covers
     }
 
     data class FavFolderWithState(
