@@ -2,9 +2,13 @@ package blbl.cat3399.feature.player.engine
 
 import android.content.Context
 import android.os.Build
+import blbl.cat3399.BuildConfig
+import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.net.await
 import blbl.cat3399.core.net.ipv4OnlyDns
+import blbl.cat3399.core.update.ApkUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -26,11 +30,40 @@ import java.util.zip.ZipInputStream
 import kotlin.math.roundToInt
 
 internal object IjkPlayerPlugin {
-    private const val BASE_URL = "https://cat3399.top/blbl/ijkplayer"
-    private const val ZIP_FILE_NAME = "libijkplayer.zip"
+    private const val TAG = "IjkPlugin"
+
+    // 下载来源依次尝试（下载后都核对 sha256，不对就换下一个）：
+    // 1. 本仓库 Releases：CI 每次发正式版附带 libijkplayer-<abi>.zip，先找和本机版本同号的，再找最新的；经国内镜像
+    // 2. 上游作者的服务器
+    // 3. 上游作者的 IjkPlayer 发布页上的 aar（和仓库里 app/libs 的 aar 完全相同），四种 ABI 都在里面
+    private const val RELEASES_URL = "https://github.com/whyjxz15/blbl/releases"
+    private const val UPSTREAM_BASE_URL = "https://cat3399.top/blbl/ijkplayer"
+    private const val UPSTREAM_ZIP_FILE_NAME = "libijkplayer.zip"
+    private const val FALLBACK_AAR_URL =
+        "https://github.com/cat3399/ijkplayer/releases/download/k0.8.9-beta-260719151458/ijkplayer-cmake-release.aar"
     private const val SO_FILE_NAME = "libijkplayer.so"
     private const val INSTALL_STAMP_FILE_NAME = "install_stamp"
-    private const val REQUIRED_INSTALL_STAMP = 4
+
+    // 5：从这一版起安装时核对 sha256，之前没核对过的旧安装重新下载一次
+    private const val REQUIRED_INSTALL_STAMP = 5
+
+    /**
+     * 各 ABI 的 libijkplayer.so 应有的 sha256，取自 app/libs/ijkplayer-cmake-release.aar（App 里的 Java 部分就是用它编的，
+     * so 必须和它配套）。换 aar 时要一起改，单元测试 IjkPlayerPluginHashTest 会核对两者是否一致。
+     */
+    internal val EXPECTED_SO_SHA256: Map<String, String> =
+        mapOf(
+            "arm64-v8a" to "85b5e17973e1d2406866d047053fada4d9f28e1f60c1558b61fcf8ae7d93440b",
+            "armeabi-v7a" to "356169e7803830edfbb641654a9f192120044b6c3296d96becdb41278205e6ad",
+            "x86" to "d387a8a94f0a78d8161bbbc424eb77836c4774e252670b7ba69024701a4cb6c6",
+            "x86_64" to "eab9613e0f9921e7fd364463114ff0a349f352bbf6d6252eda68b97b016db6a0",
+        )
+
+    /** 一个下载来源：[soEntry] 是压缩包里 so 的路径，为 null 时取包里第一个 libijkplayer.so。 */
+    internal data class Source(
+        val url: String,
+        val soEntry: String?,
+    )
     private const val MIN_SO_BYTES = 1_000_000L
 
     private val supportedAbis: Set<String> =
@@ -131,23 +164,48 @@ internal object IjkPlayerPlugin {
         return withContext(Dispatchers.IO) {
             if (isInstalled(appContext, abi)) return@withContext soFile(appContext, abi)
 
-            onProgress(Progress.Connecting)
-
-            val zip = downloadZipToCache(appContext, abi = abi, onProgress = onProgress)
-            try {
-                val so = extractSoFromZip(appContext, abi = abi, zipFile = zip, onProgress = onProgress)
-                validateInstalledSo(so)
-                writeInstallStamp(appContext, abi)
-                return@withContext so
-            } finally {
-                runCatching { zip.delete() }
+            val expectedSha256 = EXPECTED_SO_SHA256[abi] ?: throw IOException("不支持的 ABI：$abi")
+            var lastError: Throwable? = null
+            for (source in sources(abi)) {
+                onProgress(Progress.Connecting)
+                var zip: File? = null
+                try {
+                    zip = downloadZipToCache(appContext, abi = abi, url = source.url, onProgress = onProgress)
+                    val so = extractSoFromZip(appContext, abi = abi, zipFile = zip, soEntry = source.soEntry, onProgress = onProgress)
+                    validateInstalledSo(so)
+                    val actual = sha256(so)
+                    if (!actual.equals(expectedSha256, ignoreCase = true)) {
+                        runCatching { so.delete() }
+                        throw IOException("插件校验不通过（sha256 不符）")
+                    }
+                    writeInstallStamp(appContext, abi)
+                    return@withContext so
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    lastError = t
+                    AppLog.w(TAG, "plugin source failed ${source.url}: ${t.message}")
+                } finally {
+                    zip?.let { runCatching { it.delete() } }
+                }
             }
+            throw IOException("插件下载失败：${lastError?.message ?: "没有可用的下载来源"}", lastError)
         }
     }
 
-    private fun zipUrl(abi: String): String {
+    internal fun sources(
+        abi: String,
+        versionName: String = BuildConfig.VERSION_NAME,
+        nowMs: Long = System.currentTimeMillis(),
+    ): List<Source> {
         val safeAbi = abi.trim()
-        return "$BASE_URL/$safeAbi/$ZIP_FILE_NAME?cb=${System.currentTimeMillis()}"
+        val asset = "libijkplayer-$safeAbi.zip"
+        val tag = "v" + versionName.trim().removePrefix("v")
+        val releaseUrls = listOf("$RELEASES_URL/download/$tag/$asset", "$RELEASES_URL/latest/download/$asset")
+        return buildList {
+            releaseUrls.forEach { url -> ApkUpdater.mirrorCandidates(url).forEach { add(Source(it, soEntry = null)) } }
+            add(Source("$UPSTREAM_BASE_URL/$safeAbi/$UPSTREAM_ZIP_FILE_NAME?cb=$nowMs", soEntry = null))
+            ApkUpdater.mirrorCandidates(FALLBACK_AAR_URL).forEach { add(Source(it, soEntry = "jni/$safeAbi/$SO_FILE_NAME")) }
+        }
     }
 
     private val okHttp: OkHttpClient by lazy {
@@ -163,9 +221,9 @@ internal object IjkPlayerPlugin {
     private suspend fun downloadZipToCache(
         context: Context,
         abi: String,
+        url: String,
         onProgress: (Progress) -> Unit,
     ): File {
-        val url = zipUrl(abi)
         val dir = File(context.cacheDir, "player_plugins/ijkplayer").apply { mkdirs() }
         val part = File(dir, "libijkplayer-$abi.zip.part")
         val target = File(dir, "libijkplayer-$abi.zip")
@@ -202,6 +260,7 @@ internal object IjkPlayerPlugin {
         context: Context,
         abi: String,
         zipFile: File,
+        soEntry: String?,
         onProgress: (Progress) -> Unit,
     ): File {
         val outSo = soFile(context, abi)
@@ -214,7 +273,11 @@ internal object IjkPlayerPlugin {
                 val entry = zis.nextEntry ?: break
                 if (entry.isDirectory) continue
                 val name = entry.name
-                if (!name.endsWith(SO_FILE_NAME)) continue
+                if (soEntry != null) {
+                    if (name != soEntry) continue
+                } else if (!name.endsWith(SO_FILE_NAME)) {
+                    continue
+                }
 
                 FileOutputStream(tmp).use { output ->
                     var extracted = 0L
@@ -239,7 +302,7 @@ internal object IjkPlayerPlugin {
             }
         }
 
-        throw IOException("zip 中未找到 $SO_FILE_NAME")
+        throw IOException("zip 中未找到 ${soEntry ?: SO_FILE_NAME}")
     }
 
     private suspend fun copyStreamWithProgress(
