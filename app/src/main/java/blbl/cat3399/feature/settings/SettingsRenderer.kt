@@ -234,6 +234,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.ResetDeviceFingerprint, "重置设备指纹", "", "播放被限速（持续卡顿、网速只有几十 KB）时重置本机指纹"),
                     SettingEntry(SettingId.ClearCache, "清理缓存", cacheSizeText(), null),
                     SettingEntry(SettingId.ConfigTransfer, "导入/导出配置", "打开", null),
+                    SettingEntry(SettingId.LanConfigTransfer, "局域网导入/导出配置", "打开", "同一 WiFi 下用手机或电脑扫码传配置文件，电视上没有文件选择器时用"),
                     SettingEntry(SettingId.ClearLogin, "清除登录", loginStatusText(), null),
                 )
 

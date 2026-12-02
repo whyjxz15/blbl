@@ -18,6 +18,7 @@ enum class SettingId(
     ResetDeviceFingerprint("reset_device_fingerprint"),
     ClearCache("clear_cache"),
     ConfigTransfer("config_transfer"),
+    LanConfigTransfer("lan_config_transfer"),
     ClearLogin("clear_login"),
 
     // 页面设置
