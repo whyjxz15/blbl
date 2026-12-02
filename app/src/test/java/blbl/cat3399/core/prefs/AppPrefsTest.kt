@@ -1,7 +1,9 @@
 package blbl.cat3399.core.prefs
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppPrefsTest {
@@ -24,6 +26,24 @@ class AppPrefsTest {
         assertNull(AppPrefs.normalizePlayerAutoSkipServerBaseUrl(""))
         assertNull(AppPrefs.normalizePlayerAutoSkipServerBaseUrl("bsbsb.top"))
         assertNull(AppPrefs.normalizePlayerAutoSkipServerBaseUrl("https://bsbsb.top/api?x=1"))
+    }
+
+    @Test
+    fun editableSponsorBlockPrivateUserId_needs_30_letters_or_digits() {
+        assertTrue(AppPrefs.isEditableSponsorBlockPrivateUserId("a".repeat(29) + "9"))
+        assertTrue(AppPrefs.isEditableSponsorBlockPrivateUserId("  " + "Ab1".repeat(10) + "  "))
+        assertFalse(AppPrefs.isEditableSponsorBlockPrivateUserId("a".repeat(29)))
+        assertFalse(AppPrefs.isEditableSponsorBlockPrivateUserId("a".repeat(29) + "-"))
+        assertFalse(AppPrefs.isEditableSponsorBlockPrivateUserId("a".repeat(15) + " " + "b".repeat(15)))
+        assertFalse(AppPrefs.isEditableSponsorBlockPrivateUserId("中".repeat(30)))
+    }
+
+    @Test
+    fun newSponsorBlockPrivateUserId_is_editable_and_random() {
+        val first = AppPrefs.newSponsorBlockPrivateUserId()
+
+        assertTrue(AppPrefs.isEditableSponsorBlockPrivateUserId(first))
+        assertTrue(first != AppPrefs.newSponsorBlockPrivateUserId())
     }
 
     @Test

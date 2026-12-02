@@ -1360,6 +1360,10 @@ class SettingsInteractionHandler(
                 showPlayerAutoSkipServerBaseUrlDialog(state.currentSectionIndex, entry.id)
             }
 
+            SettingId.SponsorBlockPrivateUserId -> {
+                showSponsorBlockPrivateUserIdDialog(state.currentSectionIndex, entry.id)
+            }
+
             SettingId.PlayerOpenDetailBeforePlay -> {
                 prefs.playerOpenDetailBeforePlay = !prefs.playerOpenDetailBeforePlay
                 renderer.refreshSection(entry.id)
@@ -2580,6 +2584,40 @@ class SettingsInteractionHandler(
                 prefs.playerAutoSkipServerBaseUrl = AppPrefs.DEFAULT_PLAYER_AUTO_SKIP_SERVER_BASE_URL
                 evictNetworkConnections()
                 AppToast.show(activity, "服务器地址已恢复默认")
+                renderer.showSection(sectionIndex, focusId = focusId)
+            },
+        )
+    }
+
+    // 写法参照 PiliPlus 的「用户ID」：显示当前编号，可手动填写（至少 30 位字母或数字），也可一键随机换一个。
+    private fun showSponsorBlockPrivateUserIdDialog(sectionIndex: Int, focusId: SettingId) {
+        val prefs = BiliClient.prefs
+        AppPopup.input(
+            context = activity,
+            title = "空降助手用户ID",
+            initial = prefs.sponsorBlockPrivateUserId,
+            hint = "至少 30 位，只能是英文字母和数字",
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            minLines = 1,
+            positiveText = "保存",
+            negativeText = "取消",
+            neutralText = "随机",
+            validate = { text ->
+                if (AppPrefs.isEditableSponsorBlockPrivateUserId(text)) {
+                    true
+                } else {
+                    AppToast.show(activity, "用户ID要求至少 30 位，只能是英文字母和数字")
+                    false
+                }
+            },
+            onPositive = { text ->
+                prefs.sponsorBlockPrivateUserId = text.trim()
+                AppToast.show(activity, "已更新空降助手用户ID")
+                renderer.showSection(sectionIndex, focusId = focusId)
+            },
+            onNeutral = {
+                prefs.sponsorBlockPrivateUserId = AppPrefs.newSponsorBlockPrivateUserId()
+                AppToast.show(activity, "已换成新的随机用户ID")
                 renderer.showSection(sectionIndex, focusId = focusId)
             },
         )

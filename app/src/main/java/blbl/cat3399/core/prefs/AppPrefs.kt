@@ -1358,6 +1358,14 @@ class AppPrefs(context: Context) {
             return "XY${hex[2]}${hex[12]}${hex[22]}$hex"
         }
 
+        /** 设置里手动填写空降助手用户ID时的要求：至少 30 位，只能是英文字母和数字。 */
+        fun isEditableSponsorBlockPrivateUserId(text: String): Boolean {
+            val value = text.trim()
+            return value.length >= 30 && value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+        }
+
+        fun newSponsorBlockPrivateUserId(): String = generateSponsorBlockPrivateUserId()
+
         private fun isValidSponsorBlockPrivateUserId(text: String): Boolean {
             val value = text.trim()
             return value.length >= 30 && value.none { it.isWhitespace() }

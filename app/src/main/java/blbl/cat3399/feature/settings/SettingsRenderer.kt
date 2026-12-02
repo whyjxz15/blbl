@@ -379,6 +379,12 @@ class SettingsRenderer(
                         prefs.playerAutoSkipServerBaseUrl,
                         null,
                     ),
+                    SettingEntry(
+                        SettingId.SponsorBlockPrivateUserId,
+                        "空降助手用户ID",
+                        prefs.sponsorBlockPrivateUserId,
+                        null,
+                    ),
                     SettingEntry(SettingId.PlayerOpenDetailBeforePlay, "播放前打开详情页", if (prefs.playerOpenDetailBeforePlay) "开" else "关", null),
                     SettingEntry(SettingId.PlayerPlaybackMode, "播放模式", SettingsText.playbackModeText(prefs.playerPlaybackMode), null),
                     SettingEntry(
