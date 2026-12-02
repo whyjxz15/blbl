@@ -184,7 +184,7 @@
 
 按讨论顺序排列。新发现的问题直接插进来讨论，不往后放。
 
-1. 新发现：IjkPlayer 播放内核插件（设置里切到 IjkPlayer 时才下载，按设备的 ABI 下 arm64-v8a / armeabi-v7a / x86 / x86_64 之一）从上游作者的服务器 `cat3399.top/blbl/ijkplayer` 下载，下载后不校验。上游是用工作流 `ijkplayer-kernel.yml` 从仓库里的 `app/libs/ijkplayer-cmake-release.aar` 打包成 4 个 `libijkplayer.zip` 再上传的，所以本仓库也能自己打包。y3881811 已改成从它自己的 GitHub Releases 下载。要不要改成从本仓库 Releases 下载
+1. 新发现：IjkPlayer 播放内核插件（设置里切到 IjkPlayer 时才下载，按设备的 ABI 下 arm64-v8a / armeabi-v7a / x86 / x86_64 之一）从上游作者的服务器 `cat3399.top/blbl/ijkplayer` 下载，下载后不校验。上游是用工作流 `ijkplayer-kernel.yml` 从仓库里的 `app/libs/ijkplayer-cmake-release.aar` 打包成 4 个 `libijkplayer.zip` 再上传的，所以本仓库也能自己打包。y3881811 已改成从它自己的 GitHub Releases 下载。已定：先从本仓库 Releases 下载，不行再从上游作者的服务器下载。最后保底在讨论：bilibili 官方的 ijkplayer 没有可下载的文件（只有源代码，2024 年后没更新，版本老，和本 App 对不上）；本仓库的 aar 和 cat3399/ijkplayer（基于 debugly/ijkplayer）发布页里的 `k0.8.9-beta-260719151458` 完全相同（sha256 `bb8db505…`，17 MB，含 4 种 ABI），可以用它保底
 2. 39 附带的默认主题强调色紫→蓝要不要（聊到主题相关时再定）
 
 ## 清单外发现（已列入待定事项）
