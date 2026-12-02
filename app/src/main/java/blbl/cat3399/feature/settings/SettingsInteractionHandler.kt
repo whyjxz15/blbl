@@ -1424,7 +1424,7 @@ class SettingsInteractionHandler(
                         blbl.cat3399.core.prefs.AppPrefs.PLAYER_DOWN_KEY_OSD_FOCUS_ADVANCED to "更多设置",
                     )
                 showChoiceDialog(
-                    title = "下键呼出OSD后焦点",
+                    title = "下键呼出控制栏后的焦点",
                     items = options.map { it.second },
                     current = SettingsText.downKeyOsdFocusTargetText(prefs.playerDownKeyOsdFocusTarget),
                 ) { selected ->

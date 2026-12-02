@@ -1838,7 +1838,7 @@ class LivePlayerActivity : BaseActivity() {
                 id = -4L,
                 user = "SC 预览 · 4/5",
                 price = 500L,
-                message = "第四条：这是更长的橙色 SC。它会继续走正式队列，验证卡片切换、正文最多四行以及底部 OSD 出现时的避让位置。",
+                message = "第四条：这是更长的橙色 SC。它会继续走正式队列，验证卡片切换、正文最多四行以及底部控制栏出现时的避让位置。",
                 headerColor = "#FFE8D5",
                 bodyColor = "#D75A24",
                 priceColor = "#C65324",

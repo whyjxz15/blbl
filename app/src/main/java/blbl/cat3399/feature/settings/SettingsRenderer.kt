@@ -414,13 +414,13 @@ class SettingsRenderer(
                     SettingEntry(SettingId.PlayerDoubleBackToExit, "按两次退出键才退出播放器", if (prefs.playerDoubleBackToExit) "开" else "关", null),
                     SettingEntry(
                         SettingId.PlayerDownKeyOsdFocusTarget,
-                        "下键呼出OSD后焦点",
+                        "下键呼出控制栏后的焦点",
                         SettingsText.downKeyOsdFocusTargetText(prefs.playerDownKeyOsdFocusTarget),
                         null,
                     ),
                     SettingEntry(
                         SettingId.PlayerTogglePlayStateShowOsd,
-                        "全屏下切换播放状态是否弹出OSD",
+                        "全屏下暂停/继续时弹出控制栏",
                         if (prefs.playerTogglePlayStateShowOsd) "开" else "关",
                         null,
                     ),

@@ -705,6 +705,10 @@ object ApkUpdater {
             val authority = "${context.packageName}.fileprovider"
             FileProvider.getUriForFile(context, authority, apkFile)
         } else {
+            // 安卓 7 以下只能给安装器 file:// 地址，安装器以别的应用身份读文件：
+            // 除了文件本身可读，所在目录也要允许别的应用进入，否则安装器读不到，提示「解析包时出现问题」。
+            apkFile.parentFile?.setExecutable(true, false)
+            context.cacheDir.setExecutable(true, false)
             apkFile.setReadable(true, false)
             Uri.fromFile(apkFile)
         }

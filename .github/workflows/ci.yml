@@ -136,6 +136,13 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-clone-release.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-clone-debug.apk"
           cp app/build/outputs/mapping/release/mapping.txt mapping/mapping-clone-release.txt 2>/dev/null || true
+          # 按最低支持的安卓 5.0（API 21）核对签名：安卓 7 以下只认 v1 签名，缺了会装不上
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          for apk in out/*.apk; do
+            echo "== $apk" | tee -a package.log
+            "$apksigner" verify --min-sdk-version 21 --verbose --print-certs "$apk" 2>&1 | grep -E "Verified using|Signer #1 certificate SHA-256|DOES NOT VERIFY|ERROR" | tee -a package.log
+            "$apksigner" verify --min-sdk-version 21 "$apk"
+          done
           ls -l out
 
       - name: Upload release APK

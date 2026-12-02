@@ -992,7 +992,7 @@ internal fun PlayerActivity.applySubtitleStyle() {
 private fun PlayerActivity.applySubtitleStyle(subtitleView: SubtitleView) {
     val bottomPaddingFraction =
         session.subtitleBottomPaddingFraction
-            .let { if (it.isFinite()) it else 0.16f }
+            .let { if (it.isFinite()) it else 0.02f }
             .coerceIn(0f, 0.30f)
     // Prefer padding-based positioning to work consistently across different cue defaults.
     // Keep SubtitleView's own bottomPaddingFraction at 0 to avoid double-applying spacing.

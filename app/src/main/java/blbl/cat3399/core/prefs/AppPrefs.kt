@@ -125,7 +125,7 @@ class AppPrefs(context: Context) {
         }
 
     var dynamicFollowingRecentUpdateDotEnabled: Boolean
-        get() = prefs.getBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, false)
+        get() = prefs.getBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_DYNAMIC_FOLLOWING_RECENT_UPDATE_DOT_ENABLED, value).apply()
 
     var autoUpdateCheckEnabled: Boolean
@@ -227,11 +227,11 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SHOW_HIGH_LIKE_ICON, value).apply()
 
     var danmakuOpacity: Float
-        get() = prefs.getFloat(KEY_DANMAKU_OPACITY, 1.0f)
+        get() = prefs.getFloat(KEY_DANMAKU_OPACITY, 0.45f)
         set(value) = prefs.edit().putFloat(KEY_DANMAKU_OPACITY, value).apply()
 
     var danmakuTextSizeSp: Float
-        get() = prefs.getFloat(KEY_DANMAKU_TEXT_SIZE_SP, 18f)
+        get() = prefs.getFloat(KEY_DANMAKU_TEXT_SIZE_SP, 24f)
         set(value) = prefs.edit().putFloat(KEY_DANMAKU_TEXT_SIZE_SP, value).apply()
 
     var danmakuLaneDensity: String
@@ -595,7 +595,7 @@ class AppPrefs(context: Context) {
         }
 
     var playerOpenDetailBeforePlay: Boolean
-        get() = prefs.getBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, false)
+        get() = prefs.getBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, value).apply()
 
     var fullscreenEnabled: Boolean
@@ -803,7 +803,7 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putString(KEY_PLAYER_PLAYBACK_MODE, PlayerPlaybackModes.normalize(value)).apply()
 
     var playerSettingsApplyToGlobal: Boolean
-        get() = prefs.getBoolean(KEY_PLAYER_SETTINGS_APPLY_TO_GLOBAL, false)
+        get() = prefs.getBoolean(KEY_PLAYER_SETTINGS_APPLY_TO_GLOBAL, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_SETTINGS_APPLY_TO_GLOBAL, value).apply()
 
     var playerUpQuickCardEnabled: Boolean
@@ -838,17 +838,17 @@ class AppPrefs(context: Context) {
 
     var gridSpanCount: Int
         get() {
-            val stored = prefs.getInt(KEY_GRID_SPAN, 4)
-            val span = if (stored <= 0) 4 else stored
+            val stored = prefs.getInt(KEY_GRID_SPAN, 3)
+            val span = if (stored <= 0) 3 else stored
             return span.coerceIn(1, 6)
         }
         set(value) {
-            val span = if (value <= 0) 4 else value
+            val span = if (value <= 0) 3 else value
             prefs.edit().putInt(KEY_GRID_SPAN, span.coerceIn(1, 6)).apply()
         }
 
     var dynamicGridSpanCount: Int
-        get() = prefs.getInt(KEY_DYNAMIC_GRID_SPAN, 3)
+        get() = prefs.getInt(KEY_DYNAMIC_GRID_SPAN, 2)
         set(value) = prefs.edit().putInt(KEY_DYNAMIC_GRID_SPAN, value).apply()
 
     var pgcGridSpanCount: Int
@@ -1279,7 +1279,7 @@ class AppPrefs(context: Context) {
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_MEDIUM = "medium"
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_LARGE = "large"
 
-        private const val SUBTITLE_BOTTOM_PADDING_FRACTION_DEFAULT = 0.16f
+        private const val SUBTITLE_BOTTOM_PADDING_FRACTION_DEFAULT = 0.02f
         private const val SUBTITLE_BACKGROUND_OPACITY_DEFAULT = 34f / 255f
 
         const val PLAYER_OSD_BTN_PREV = "prev"
