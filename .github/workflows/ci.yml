@@ -1,9 +1,16 @@
 name: 编译和单元测试
 
-# 每次推送自动运行：编译 debug 包和普通（release）包，再跑全部单元测试。
-# 平时不上传安装包；推送的最后一个提交说明里带 [出包]，或在网页上手动运行时，
-# 才把两个包上传到本次运行页面的 Artifacts。不发布 Release，不上传 R2。
+# 每次推送自动运行：编译 debug 包和普通（release）包，再跑全部单元测试。平时不留安装包。
+#
+# 出包（推送的最后一个提交说明里带标记）：
+# - [出包]：试装包。除了普通版，再编 clone 版（applicationId blbl.cat3399.clone），
+#   一共 4 个包，上传到本次运行页面的 Artifacts。不发 Releases。在网页上手动运行也一样。
+# - [发布]：正式版。和 [出包] 一样出 4 个包，测试全部通过后，在本仓库 Releases 发正式版（不标测试版），
+#   附带 4 种 ABI 的 IjkPlayer 插件压缩包。说明文字取这次提交说明第一行以下的内容。
+#   注意：只改 .md 的推送不会触发本工作流，带 [发布] 的提交要改到别的文件。
+#
 # 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
+# 文件名：blbl-<版本号>-[clone-]<release|debug>.apk，和 App 内检查更新认的一致（ApkUpdater.apkAssetNameFor）。
 
 on:
   push:
@@ -16,7 +23,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   checks: write
 
 concurrency:
@@ -27,7 +34,10 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     env:
-      UPLOAD_APK: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[出包]')) }}
+      VERSION_NAME: 0.1.29-merge.${{ github.run_number }}
+      VERSION_CODE: ${{ github.run_number }}
+      PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[发布]') }}
+      PACKAGE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[出包]') || contains(github.event.head_commit.message, '[发布]'))) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -63,41 +73,7 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          ./gradlew assembleDebug assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.29-merge.${{ github.run_number }} 2>&1 | tee build.log
-
-      - name: Collect APKs
-        if: ${{ steps.build.outcome == 'success' && env.UPLOAD_APK == 'true' }}
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          short_sha="$(git rev-parse --short HEAD)"
-          cp app/build/outputs/apk/release/app-release.apk "out/blbl-${{ github.run_number }}-${short_sha}-release.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${{ github.run_number }}-${short_sha}-debug.apk"
-          ls -l out
-
-      - name: Upload release APK
-        if: ${{ steps.build.outcome == 'success' && env.UPLOAD_APK == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: blbl-release-apk
-          path: out/*-release.apk
-          if-no-files-found: error
-
-      - name: Upload debug APK
-        if: ${{ steps.build.outcome == 'success' && env.UPLOAD_APK == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: blbl-debug-apk
-          path: out/*-debug.apk
-          if-no-files-found: error
-
-      - name: Upload release mapping
-        if: ${{ steps.build.outcome == 'success' && env.UPLOAD_APK == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: blbl-release-mapping
-          path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: warn
+          ./gradlew assembleDebug assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" 2>&1 | tee build.log
 
       - name: Unit tests
         id: test
@@ -114,6 +90,95 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
+      # 普通版的包要在编 clone 版之前取出来，clone 版会覆盖同一个输出目录
+      - name: Build clone APK and collect all APKs
+        id: package
+        if: ${{ steps.build.outcome == 'success' && env.PACKAGE == 'true' }}
+        run: |
+          set -euo pipefail
+          mkdir -p out mapping
+          cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-debug.apk"
+          cp app/build/outputs/mapping/release/mapping.txt mapping/mapping-release.txt 2>/dev/null || true
+          ./gradlew assembleDebug assembleRelease -PcloneBuild=true -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" 2>&1 | tee package.log
+          cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-clone-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-clone-debug.apk"
+          cp app/build/outputs/mapping/release/mapping.txt mapping/mapping-clone-release.txt 2>/dev/null || true
+          ls -l out
+
+      - name: Upload release APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blbl-release-apk
+          path: out/blbl-${{ env.VERSION_NAME }}-release.apk
+          if-no-files-found: error
+
+      - name: Upload debug APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blbl-debug-apk
+          path: out/blbl-${{ env.VERSION_NAME }}-debug.apk
+          if-no-files-found: error
+
+      - name: Upload clone release APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blbl-clone-release-apk
+          path: out/blbl-${{ env.VERSION_NAME }}-clone-release.apk
+          if-no-files-found: error
+
+      - name: Upload clone debug APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blbl-clone-debug-apk
+          path: out/blbl-${{ env.VERSION_NAME }}-clone-debug.apk
+          if-no-files-found: error
+
+      - name: Upload release mapping
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blbl-release-mapping
+          path: mapping/
+          if-no-files-found: warn
+
+      # 从仓库里的 aar 打包 4 种 ABI 的 IjkPlayer 插件，做法和上游 ijkplayer-kernel.yml 相同
+      - name: Package IjkPlayer plugins
+        id: plugins
+        if: ${{ steps.package.outcome == 'success' && steps.test.outcome == 'success' && env.PUBLISH == 'true' }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          unzip -q app/libs/ijkplayer-cmake-release.aar -d "$work/aar"
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            so="$work/aar/jni/$abi/libijkplayer.so"
+            test -f "$so"
+            test "$(stat -c '%s' "$so")" -ge 1000000
+            mkdir -p "$work/pkg/$abi"
+            cp "$so" "$work/pkg/$abi/libijkplayer.so"
+            TZ=UTC touch -t 198001010000 "$work/pkg/$abi/libijkplayer.so"
+            (cd "$work/pkg/$abi" && zip -q -X -9 "$GITHUB_WORKSPACE/out/libijkplayer-$abi.zip" libijkplayer.so)
+          done
+          (cd out && sha256sum blbl-*.apk libijkplayer-*.zip > SHA256SUMS)
+          cat out/SHA256SUMS
+
+      - name: Publish release
+        id: release
+        if: ${{ steps.plugins.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git log -1 --format=%b "$GITHUB_SHA" | sed '/^Co-authored-by:/d' > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then echo "（这个版本没有写说明）" > notes.md; fi
+          printf '\n完整记录见 [CHANGELOG](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
+          gh release create "v${VERSION_NAME}" out/blbl-*.apk out/libijkplayer-*.zip out/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "$VERSION_NAME" --notes-file notes.md 2>&1 | tee release.log
+
       # 汇总错误写成「CI 详情」check run，不用下载日志也能通过 API 看到哪里错了
       - name: Report
         if: ${{ always() }}
@@ -122,4 +187,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           TEST_OUTCOME: ${{ steps.test.outcome }}
+          PACKAGE_OUTCOME: ${{ steps.package.outcome }}
+          PLUGINS_OUTCOME: ${{ steps.plugins.outcome }}
+          RELEASE_OUTCOME: ${{ steps.release.outcome }}
+          PUBLISH: ${{ env.PUBLISH }}
         run: python3 .github/scripts/ci_report.py

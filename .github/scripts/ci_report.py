@@ -95,11 +95,30 @@ def main():
         parts.append("## 测试任务出错")
         terrs = build_errors(test_log)
         parts.extend(terrs or ["```\n" + "\n".join(test_log.splitlines()[-200:]) + "\n```"])
+    package_outcome = os.environ.get("PACKAGE_OUTCOME", "")
+    publish = os.environ.get("PUBLISH", "") == "true"
+    release_outcome = os.environ.get("RELEASE_OUTCOME", "")
+    package_ok = package_outcome in ("", "success", "skipped")
+    if not package_ok:
+        package_log = read("package.log")
+        parts.append("## 出包出错（编 clone 版或取出安装包时）")
+        perrs = build_errors(package_log)
+        parts.extend(perrs or ["```\n" + "\n".join(package_log.splitlines()[-200:]) + "\n```"])
+    release_ok = (not publish) or release_outcome == "success"
+    if not release_ok:
+        parts.append("## 没有发布 Releases 正式版")
+        parts.append(
+            f"出包：{package_outcome or '未运行'}；插件打包：{os.environ.get('PLUGINS_OUTCOME') or '未运行'}；"
+            f"发布：{release_outcome or '未运行'}。编译和测试都通过才会发布。"
+        )
+        release_log = read("release.log")
+        if release_log.strip():
+            parts.append("```\n" + "\n".join(release_log.splitlines()[-50:]) + "\n```")
     text = "\n".join(parts)
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT] + "\n…（已截断）"
 
-    ok = build_outcome == "success" and test_outcome == "success" and failed == 0
+    ok = build_outcome == "success" and test_outcome == "success" and failed == 0 and package_ok and release_ok
     body = {
         "name": "CI 详情",
         "head_sha": os.environ["HEAD_SHA"],
