@@ -83,14 +83,16 @@
 
 ## GitHub Actions
 
-仓库里的工作流都需要手动触发（workflow_dispatch）：
+**编译和单元测试**（本仓库新增）：每次推送自动运行，同时出普通包（release）和 debug 包，再跑全部单元测试。不发布 Release，APK 在该次运行页面的 Artifacts 里下载（`blbl-release-apk`、`blbl-debug-apk`）。两个包用仓库里的固定签名（`app/signing/blbl-merge.p12`），可以直接覆盖安装、互相切换不丢数据；和上游签名不同，装过上游版本的要先卸载。
+
+以下是上游原有的工作流，都需要手动触发（workflow_dispatch）：
 
 - Android Debug：编译调试包，需输入 `version_name`
 - Android Release：编译发布包，需输入 `version_name`，还需要签名 Secrets
 - Android API19 Release：给上游 `blbl-api19` 分支用的（调用 `assembleKitkatRelease`），在 `main` 上无法使用
 - Publish IjkPlayer Kernel：发布 IjkPlayer 内核
 
-发布包签名需要在仓库 Secrets 中配置：
+发布包想用自己的正式签名，需要在仓库 Secrets 中配置（没配置时自动改用上面的固定签名）：
 
 - `RELEASE_KEYSTORE_BASE64`
 - `RELEASE_STORE_PASSWORD`
