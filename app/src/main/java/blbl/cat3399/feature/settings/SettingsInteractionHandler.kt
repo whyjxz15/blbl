@@ -1676,6 +1676,11 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.DanmakuLiveRoomEmotes -> {
+                prefs.danmakuLiveRoomEmotes = !prefs.danmakuLiveRoomEmotes
+                renderer.refreshSection(entry.id)
+            }
+
             SettingId.PlayerDebugEnabled -> {
                 prefs.playerDebugEnabled = !prefs.playerDebugEnabled
                 renderer.refreshSection(entry.id)

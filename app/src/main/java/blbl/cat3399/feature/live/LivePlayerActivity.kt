@@ -2320,7 +2320,7 @@ class LivePlayerActivity : BaseActivity() {
         val timeMs = liveDanmakuAppendTimeMs()
 
         val emoteUrls =
-            if (ev.emoticons.isEmpty()) {
+            if (!BiliClient.prefs.danmakuLiveRoomEmotes || ev.emoticons.isEmpty()) {
                 emptyMap()
             } else {
                 val map = HashMap<String, String>(ev.emoticons.size)

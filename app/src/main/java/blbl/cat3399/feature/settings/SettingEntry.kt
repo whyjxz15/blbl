@@ -21,6 +21,7 @@ enum class SettingId(
     LanConfigTransfer("lan_config_transfer"),
     ClearLogin("clear_login"),
     GlobalBlacklistEnabled("global_blacklist_enabled"),
+    DanmakuLiveRoomEmotes("danmaku_live_room_emotes"),
 
     // 页面设置
     StartupPage("startup_page"),

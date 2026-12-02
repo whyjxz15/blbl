@@ -497,6 +497,7 @@ class SettingsRenderer(
                         "如果直播遇到问题,请关闭此功能",
                     ),
                     SettingEntry(SettingId.PlayerDebugEnabled, "显示视频调试信息", if (prefs.playerDebugEnabled) "开" else "关", null),
+                    SettingEntry(SettingId.DanmakuLiveRoomEmotes, "直播弹幕表情图", if (prefs.danmakuLiveRoomEmotes) "开" else "关", "关掉后直播间专属表情只显示文字，常用表情图照旧；直播弹幕卡时试试关掉"),
                 )
 
             "弹幕设置" ->

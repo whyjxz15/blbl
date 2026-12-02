@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
+import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.databinding.ItemLiveDanmakuBinding
 
 internal data class LiveDanmakuListItem(
@@ -99,10 +100,12 @@ internal class LiveDanmakuListAdapter : RecyclerView.Adapter<LiveDanmakuListAdap
                 )
             }
             val bodyStart = sb.length
-            if (item.emoticons.isEmpty()) {
+            val emoticonsForDisplay =
+                if (BiliClient.prefs.danmakuLiveRoomEmotes) item.emoticons else emptyList()
+            if (emoticonsForDisplay.isEmpty()) {
                 sb.append(body)
             } else {
-                appendBodyWithEmoticons(sb, body, item.emoticons, missing)
+                appendBodyWithEmoticons(sb, body, emoticonsForDisplay, missing)
             }
             if (sb.length > bodyStart) {
                 sb.setSpan(
