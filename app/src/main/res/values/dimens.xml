@@ -141,7 +141,7 @@
     <dimen name="player_seekbar_height">24dp</dimen>
     <dimen name="player_seekbar_track_height">5dp</dimen>
     <dimen name="player_seekbar_corner_radius">2.5dp</dimen>
-    <dimen name="player_persistent_progress_height">2dp</dimen>
+    <dimen name="player_persistent_progress_height">5dp</dimen>
     <dimen name="player_seek_osd_progress_height">8dp</dimen>
     <dimen name="player_seek_osd_corner_radius">4dp</dimen>
     <dimen name="player_seek_osd_track_offset_y">2dp</dimen>
