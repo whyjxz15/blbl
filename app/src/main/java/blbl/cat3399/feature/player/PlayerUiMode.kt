@@ -293,10 +293,13 @@ internal object PlayerUiMode {
         }
 
         (binding.progressPersistentBottom.layoutParams as? MarginLayoutParams)?.let { lp ->
+            // 粗细走设置项（dp），经同一缩放系数换算；默认 5dp 与 dimen 一致
+            val heightDp = BiliClient.prefs.playerPersistentBottomProgressHeightDp
+            val basePx = (heightDp * activity.resources.displayMetrics.density).roundToInt()
             val height =
-                scaledPx(
-                    R.dimen.player_persistent_progress_height,
-                ).coerceAtLeast(1)
+                scaler
+                    .scaledPx(basePx)
+                    .coerceAtLeast(1)
             if (lp.height != height) {
                 lp.height = height
                 binding.progressPersistentBottom.layoutParams = lp

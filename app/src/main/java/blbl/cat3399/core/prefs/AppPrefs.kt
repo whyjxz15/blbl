@@ -865,6 +865,17 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS, value).apply()
 
+    var playerPersistentBottomProgressHeightDp: Int
+        get() {
+            val v = prefs.getInt(KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT, PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT)
+            return if (PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.contains(v)) {
+                v
+            } else {
+                PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT
+            }
+        }
+        set(value) = prefs.edit().putInt(KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT, value).apply()
+
     var playerPersistentClockEnabled: Boolean
         get() = prefs.getBoolean(KEY_PLAYER_PERSISTENT_CLOCK, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_PERSISTENT_CLOCK, value).apply()
@@ -1314,6 +1325,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_DOWN_KEY_OSD_FOCUS_TARGET = "player_down_key_osd_focus_target"
         private const val KEY_PLAYER_TOGGLE_PLAY_STATE_SHOW_OSD = "player_toggle_play_state_show_osd"
         private const val KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS = "player_persistent_bottom_progress"
+        private const val KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT = "player_persistent_bottom_progress_height"
         private const val KEY_PLAYER_PERSISTENT_CLOCK = "player_persistent_clock"
         private const val KEY_PLAYER_TOUCH_GESTURES_ENABLED = "player_touch_gestures_enabled"
         private const val KEY_PLAYER_VIDEOSHOT_PREVIEW_SIZE = "player_videoshot_preview_size"
@@ -1465,6 +1477,9 @@ class AppPrefs(context: Context) {
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_SMALL = "small"
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_MEDIUM = "medium"
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_LARGE = "large"
+
+        val PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS: Set<Int> = linkedSetOf(2, 3, 4, 5, 6, 8, 10)
+        const val PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT = 5
 
         private const val SUBTITLE_BOTTOM_PADDING_FRACTION_DEFAULT = 0.02f
         private const val SUBTITLE_BACKGROUND_OPACITY_DEFAULT = 34f / 255f

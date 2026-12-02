@@ -29,6 +29,14 @@ class AppPrefsTest {
     }
 
     @Test
+    fun persistentBottomProgressHeight_options_contain_default_and_sort_ascending() {
+        val options = AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
+
+        assertTrue(options.contains(AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT))
+        assertEquals(options.sorted(), options)
+    }
+
+    @Test
     fun editableSponsorBlockPrivateUserId_needs_30_letters_or_digits() {
         assertTrue(AppPrefs.isEditableSponsorBlockPrivateUserId("a".repeat(29) + "9"))
         assertTrue(AppPrefs.isEditableSponsorBlockPrivateUserId("  " + "Ab1".repeat(10) + "  "))

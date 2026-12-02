@@ -460,6 +460,12 @@ class SettingsRenderer(
                         null,
                     ),
                     SettingEntry(
+                        SettingId.PlayerPersistentBottomProgressHeight,
+                        "常驻进度条粗细",
+                        "${prefs.playerPersistentBottomProgressHeightDp}dp",
+                        null,
+                    ),
+                    SettingEntry(
                         SettingId.PlayerPersistentClockEnabled,
                         "常驻时间显示",
                         if (prefs.playerPersistentClockEnabled) "开" else "关",

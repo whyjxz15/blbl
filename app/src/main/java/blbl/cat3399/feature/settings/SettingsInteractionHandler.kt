@@ -1752,6 +1752,20 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.PlayerPersistentBottomProgressHeight -> {
+                val options = AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
+                val checked = options.indexOfFirst { it == prefs.playerPersistentBottomProgressHeightDp }.coerceAtLeast(0)
+                showChoiceDialog(
+                    title = "常驻进度条粗细",
+                    items = options.map { "${it}dp" },
+                    checkedIndex = checked,
+                ) { selected ->
+                    val value = options.firstOrNull { "${it}dp" == selected } ?: AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT
+                    prefs.playerPersistentBottomProgressHeightDp = value
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
             SettingId.PlayerPersistentClockEnabled -> {
                 prefs.playerPersistentClockEnabled = !prefs.playerPersistentClockEnabled
                 renderer.refreshSection(entry.id)
