@@ -141,7 +141,7 @@
 | 60 | 更新时自动选最快的下载源 | bswy311 | 确定 | 镜像用在 69 的本仓库 Releases 上 |
 | 61 | 性能监控 | y3881811 † | 确定 | |
 | 62 | 输入诊断 | y3881811 † | 确定 | |
-| 69 | 检查更新改查本仓库的 GitHub Releases | xiangagou163 | 确定 | 用 xiangagou163（提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`），地址改成本仓库；国内镜像用 60（bswy311 的测速选最快下载源）。69 搬进来后，CI 出包时同时在本仓库 Releases 发布一个版本，包的文件名要和它认的一致；clone 版要下载带「-clone-」的包 |
+| 69 | 检查更新改查本仓库的 GitHub Releases | xiangagou163 | 确定 | 用 xiangagou163（提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`），地址改成本仓库；国内镜像用 60（bswy311 的测速选最快下载源）。69 搬进来后，CI 出包时同时在本仓库 Releases 发布一个版本，包的文件名要和它认的一致；clone 版要下载带「-clone-」的包；它比较版本时只认「0.1.29」，要改成连「-merge.」后面的编译次数一起比；它跳过测试版（pre-release），更新说明用 Release 的说明文字 |
 
 ## 十二、外观
 
