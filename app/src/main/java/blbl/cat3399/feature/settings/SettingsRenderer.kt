@@ -526,6 +526,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.QqGroup, "上游QQ交流群", SettingsConstants.QQ_GROUP, "上游作者的交流群，合并版的问题请到「问题反馈」"),
                     SettingEntry(SettingId.LogTag, "日志标签", "BLBL", "用于 Logcat 过滤"),
                     SettingEntry(SettingId.ExportLogs, "导出日志", "保存文件", null),
+                    SettingEntry(SettingId.LanShareLogs, "局域网导出日志", "", "同一 WiFi 下用手机或电脑扫码下载日志压缩包，不依赖外网"),
                     playerKernelEntry(),
                     SettingEntry(
                         SettingId.AutoUpdateCheckEnabled,

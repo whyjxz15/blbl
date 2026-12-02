@@ -114,6 +114,7 @@ enum class SettingId(
     QqGroup("qq_group"),
     LogTag("log_tag"),
     ExportLogs("export_logs"),
+    LanShareLogs("lan_share_logs"),
     AutoUpdateCheckEnabled("auto_update_check_enabled"),
     CheckUpdate("check_update"),
 

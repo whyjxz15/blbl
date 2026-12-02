@@ -106,6 +106,7 @@ class SettingsInteractionHandler(
     private var cacheSizeJob: Job? = null
     private var configTransferJob: Job? = null
     private var pendingDocumentExport: PendingDocumentExport? = null
+    private var lanShareJob: Job? = null
     private var lanShareServer: LanShareServer? = null
     private var lanSharePopup: PopupHandle? = null
 
@@ -529,6 +530,51 @@ class SettingsInteractionHandler(
         return LanShareServer.UploadResponse.Accepted("上传成功，请在电视上确认")
     }
 
+    private fun showLanShareLogsDialog() {
+        if (lanShareJob?.isActive == true) {
+            AppToast.show(activity, "正在打包…")
+            return
+        }
+        stopLanShareServer()
+        lanShareJob =
+            launchIoJob(
+                startToast = "正在打包日志…",
+                failureLogMessage = "lan share logs failed",
+                failureToastPrefix = "局域网导出失败",
+                work = {
+                    LogExporter.exportToLocalFile(
+                        context = activity,
+                        nowMs = System.currentTimeMillis(),
+                        extras = ::buildLogExportExtras,
+                    )
+                },
+            ) { export ->
+                val server =
+                    LanShareServer(
+                        download =
+                            LanShareServer.DownloadResource.ofFile(
+                                file = export.file,
+                                fileName = export.fileName,
+                                contentType = "application/zip",
+                            ),
+                    )
+                val urls = server.start()
+                if (urls.isEmpty()) {
+                    AppLog.w("Settings", "lan share start failed")
+                    AppToast.showLong(activity, "启动局域网服务失败：设备没有可用网络")
+                    return@launchIoJob
+                }
+                lanShareServer = server
+                showLanShareDialog(
+                    urls = urls,
+                    title = "局域网导出日志",
+                    hint =
+                        "手机/电脑连接同一WiFi，扫码或访问上方地址即可下载日志（${SettingsText.formatBytes(export.file.length())}）。" +
+                            "关闭此窗口后服务停止。",
+                )
+            }
+    }
+
     private fun stopLanShareServer() {
         lanShareServer?.stop()
         lanShareServer = null
@@ -863,6 +909,7 @@ class SettingsInteractionHandler(
             SettingId.ConfigTransfer -> showConfigTransferDialog()
             SettingId.LanConfigTransfer -> showLanConfigTransferDialog()
             SettingId.ResetDeviceFingerprint -> showResetDeviceFingerprintDialog(state.currentSectionIndex, entry.id)
+            SettingId.LanShareLogs -> showLanShareLogsDialog()
             SettingId.ClearLogin -> showClearLoginDialog(state.currentSectionIndex, entry.id)
             SettingId.ExportLogs -> {
                 val prepared = prepareLogsExport()
