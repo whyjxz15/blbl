@@ -51,6 +51,27 @@ object LogExporter {
         }
     }
 
+    /**
+     * Saves into the public Download folder (Android 10+), where a file manager or USB/LAN share
+     * can reach it; older systems save into the app directory like [exportToLocalFile].
+     */
+    suspend fun exportToDownloads(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+        fileNameOverride: String? = null,
+        extras: () -> List<ZipExtra> = { emptyList() },
+    ): LocalExportResult = withContext(Dispatchers.IO) {
+        val input = buildExportInput(context, nowMs, fileNameOverride)
+        input.snapshot.use {
+            val metadata = buildExtras(input, extras())
+            currentCoroutineContext().ensureActive()
+            val result = DocumentExporter.exportToPublicDownloads(input.appContext, input.fileName, mimeType = ZIP_MIME) { out ->
+                ZipOutputStream(out).use { zip -> writeZip(zip, input, metadata) }
+            }
+            LocalExportResult(result.fileName, result.file, result.value)
+        }
+    }
+
     suspend fun exportToLocalFile(
         context: Context,
         nowMs: Long = System.currentTimeMillis(),

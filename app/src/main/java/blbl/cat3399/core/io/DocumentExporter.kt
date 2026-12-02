@@ -1,8 +1,12 @@
 package blbl.cat3399.core.io
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import blbl.cat3399.core.log.AppLog
 import java.io.BufferedOutputStream
@@ -66,6 +70,59 @@ object DocumentExporter {
         val value = writeAndClose(FileOutputStream(outFile), writeTo)
 
         return LocalExportResult(fileName = outFile.name, file = outFile, value = value)
+    }
+
+    /**
+     * Writes into the public Download folder (Download/blbl) through MediaStore, which needs no picker
+     * and no storage permission (Android 10+). Older systems fall back to [exportToLocalFile].
+     */
+    fun <T> exportToPublicDownloads(
+        context: Context,
+        fileName: String,
+        mimeType: String,
+        writeTo: (OutputStream) -> T,
+    ): LocalExportResult<T> {
+        val appContext = context.applicationContext
+        val safeFileName = sanitizeFileName(fileName)
+        if (safeFileName.isBlank()) throw IOException("导出文件名无效")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return exportToLocalFile(context = appContext, fileName = safeFileName, subDir = "exports", writeTo = writeTo)
+        }
+
+        val resolver = appContext.contentResolver
+        val values =
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, safeFileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/blbl")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        val uri =
+            resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("创建导出文件失败")
+
+        val value =
+            try {
+                val output = resolver.openOutputStream(uri, "w") ?: throw IOException("无法写入导出文件")
+                writeAndClose(output, writeTo)
+            } catch (t: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw t
+            }
+
+        runCatching {
+            val published = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            resolver.update(uri, published, null, null)
+        }
+        // MediaStore may rename on a clash ("name (1).zip"); show the name it actually used.
+        val resolvedName =
+            resolveDisplayName(appContext, uri)
+                ?.let(::sanitizeFileName)
+                .takeUnless { it.isNullOrBlank() }
+                ?: safeFileName
+        @Suppress("DEPRECATION")
+        val downloadDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "blbl")
+        return LocalExportResult(fileName = resolvedName, file = File(downloadDir, resolvedName), value = value)
     }
 
     /** Owns the destination. Writers may close wrappers such as ZipOutputStream, not this stream. */

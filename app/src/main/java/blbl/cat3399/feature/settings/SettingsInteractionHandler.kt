@@ -205,12 +205,24 @@ class SettingsInteractionHandler(
                 failureLogMessage = "export logs (local) failed",
                 failureToastPrefix = "导出失败",
                 work = {
-                    LogExporter.exportToLocalFile(
-                        context = activity,
-                        nowMs = prepared.nowMs,
-                        fileNameOverride = prepared.fileName,
-                        extras = ::buildLogExportExtras,
-                    )
+                    try {
+                        LogExporter.exportToDownloads(
+                            context = activity,
+                            nowMs = prepared.nowMs,
+                            fileNameOverride = prepared.fileName,
+                            extras = ::buildLogExportExtras,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        AppLog.w("Settings", "export logs to public Downloads failed; fallback to app dir", t)
+                        LogExporter.exportToLocalFile(
+                            context = activity,
+                            nowMs = prepared.nowMs,
+                            fileNameOverride = prepared.fileName,
+                            extras = ::buildLogExportExtras,
+                        )
+                    }
                 },
             ) { result ->
                 showFileResultPopup(title = "已导出到本地", fileName = result.fileName, path = result.file.absolutePath, includedFiles = result.includedFiles)
