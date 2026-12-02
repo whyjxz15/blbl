@@ -30,6 +30,21 @@
     <string name="my_tab_bangumi">追番</string>
     <string name="my_tab_drama">追剧</string>
     <string name="my_tab_toview">稍后再看</string>
+    <string name="play_all">播放全部</string>
+    <string name="play_all_order_button">播放顺序：%1$s</string>
+    <string name="play_all_order_title">播放顺序</string>
+    <string name="play_all_order_shuffle">随机播放</string>
+    <string name="play_all_order_sequential">顺序播放</string>
+    <string name="play_all_order_reverse">倒序播放</string>
+    <string name="play_all_order_duration_long_first">时长由长到短播放</string>
+    <string name="play_all_order_duration_short_first">时长由短到长播放</string>
+    <string name="play_all_order_recent_play">最近播放</string>
+    <string name="play_all_loading_recent">正在按最近播放排序…</string>
+    <string name="play_all_recent_unavailable">无法获取播放记录，已按原顺序播放</string>
+    <string name="play_all_empty_toview">稍后再看列表为空</string>
+    <string name="play_all_empty_fav">这个收藏夹还没有内容</string>
+    <string name="play_all_loading_fav">正在加载收藏夹内容…</string>
+    <string name="play_all_loading_fav_count">正在加载收藏夹内容…已加载 %1$d 个</string>
     <string name="my_tab_like">最近点赞</string>
 
     <string name="my_need_login">该页面需要登录</string>
@@ -49,8 +64,10 @@
     <string name="video_card_action_open_up">进入UP主页</string>
     <string name="video_card_action_not_interested">不感兴趣</string>
     <string name="video_card_action_delete">删除</string>
+    <string name="video_card_action_remove_from_playlist">从播放列表删除</string>
     <string name="video_card_action_watch_later_done">已添加到稍后再看</string>
     <string name="video_card_action_delete_done">已删除</string>
+    <string name="video_card_action_remove_from_playlist_done">已从播放列表删除</string>
     <string name="video_card_action_not_interested_done">将减少此类视频展示</string>
     <string name="video_card_action_open_detail_unsupported">当前卡片暂不支持进入详情页</string>
     <string name="video_card_action_missing_video_id">未获取到视频信息</string>
@@ -110,7 +127,11 @@
     <string name="disclaimer_title">使用协议</string>
     <string name="disclaimer_accept">接受并继续</string>
     <string name="disclaimer_exit">退出</string>
-    <string name="disclaimer_message">若要继续使用该应用需接受以下协议：\n\n本应用仅供学习交流使用，禁止用于其他用途。\n\n请在安装后的24小时内将本应用从设备中卸载，并且把APK安装文件删除。</string>
+    <string name="disclaimer_message">若要继续使用该应用需接受以下协议：
+
+本应用仅供学习交流使用，禁止用于其他用途。
+
+请在安装后的24小时内将本应用从设备中卸载，并且把APK安装文件删除。</string>
 
     <string name="player_btn_subtitle">字幕</string>
     <string name="player_btn_list_panel">列表</string>
