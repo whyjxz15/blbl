@@ -16,7 +16,7 @@
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
 | [MyMaskKing/blbl-up](https://github.com/MyMaskKing/blbl-up) | main | `235cc24` | 49 ‡ | cherry-pick | 3 |
 | [hanjintao1996/blbl](https://github.com/hanjintao1996/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
-| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
+| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 4 |
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
@@ -65,7 +65,7 @@
 | 53 | 清除观看进度 | 确定 | |
 | 58 | 局域网导入导出配置和登录状态 | 确定 | |
 | 59 | 局域网日志 | 确定 | 用这家的：一次性地址加二维码，下载日志压缩包，和 58 共用服务，带测试。提交里删掉的基础代码「导出日志」「上传日志」不照搬，保留基础代码的 |
-| 60 | 更新时自动选最快的下载源 | 确定 | |
+| 60 | 更新时自动选最快的下载源 | 确定 | 镜像用在 69 的本仓库 Releases 上 |
 
 ## inertia922/bnbn ‡
 
@@ -139,6 +139,7 @@
 | 41 | 追更合集：「我的」页合集 tab、合集详情页、接着上次的集数播 | 确定 | 提交 `817d16c` 整个搬，带 4 个测试；卡片进度条另用 Adonis511 的 |
 | 50 | 手机扫码输入 | 确定 | 提交 `822c462`、`016d681`、`eed5d2e`，带测试；lihuom 的功能相同，不用 |
 | 52 | 无痕模式（三档）和本地历史（「我的」页 tab） | 确定 | 提交 `6c3101a`，带 3 个测试；`bc4e2e7` 只拿历史相关部分；lihuom 的效果相同，不用 |
+| 69 | 检查更新改查本仓库的 GitHub Releases | 确定 | 提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`；地址改成本仓库；国内镜像用 bswy311 的 60 |
 
 不做：Bangumi 新番表（用 xmbl4399 的，见 39）。
 
