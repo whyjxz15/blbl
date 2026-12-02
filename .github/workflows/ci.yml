@@ -6,7 +6,7 @@ name: 编译和单元测试
 # - [出包]：试装包。除了普通版，再编 clone 版（applicationId blbl.cat3399.clone），
 #   一共 4 个包，上传到本次运行页面的 Artifacts。不发 Releases。在网页上手动运行也一样。
 # - [发布]：正式版。和 [出包] 一样出 4 个包，测试全部通过后，在本仓库 Releases 发正式版（不标测试版），
-#   附带 4 种 ABI 的 IjkPlayer 插件压缩包。说明文字取这次提交说明第一行以下的内容。
+#   附带 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 releases.json。说明文字取这次提交说明第一行以下的内容。
 #   注意：只改 .md 的推送不会触发本工作流，带 [发布] 的提交要改到别的文件。
 #
 # 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
@@ -178,6 +178,10 @@ jobs:
           printf '\n完整记录见 [CHANGELOG](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
           gh release create "v${VERSION_NAME}" out/blbl-*.apk out/libijkplayer-*.zip out/SHA256SUMS \
             --target "$GITHUB_SHA" --title "$VERSION_NAME" --notes-file notes.md 2>&1 | tee release.log
+          # 版本清单：和 GitHub 接口同格式，App 在接口连不上时经国内镜像读它检查更新（ApkUpdater.RELEASES_JSON_URL）
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft | not) | {tag_name, body, draft, prerelease, assets: [.assets[] | {name}]}]' > releases.json
+          gh release upload "v${VERSION_NAME}" releases.json 2>&1 | tee -a release.log
 
       # 汇总错误写成「CI 详情」check run，不用下载日志也能通过 API 看到哪里错了
       - name: Report
