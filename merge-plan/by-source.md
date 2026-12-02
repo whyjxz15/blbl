@@ -12,11 +12,11 @@
 | [bswy311/blbl](https://github.com/bswy311/blbl) | main | `cd09bd9` | 4 | cherry-pick | 9 |
 | [inertia922/bnbn](https://github.com/inertia922/bnbn) | **peanut-optimize** | `d6c5f3f` | 42 ‡ | cherry-pick | 8 |
 | [zzz7271/blbl](https://github.com/zzz7271/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5 |
-| [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5（其中 2 项暂定） |
+| [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
 | [MyMaskKing/blbl-up](https://github.com/MyMaskKing/blbl-up) | main | `235cc24` | 49 ‡ | cherry-pick | 3 |
 | [hanjintao1996/blbl](https://github.com/hanjintao1996/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
-| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
+| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
@@ -98,10 +98,10 @@
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
 | 23 | 竖屏视频单独设默认画质 | 确定 | |
-| 27 | 重复弹幕合并 | 确定 | 和 50 同在提交 `d0b044a`，50 不确认的话要拆开拿 |
-| 50 | 手机扫码输入 | 暂定 | 和 xiangagou163 功能相同 |
+| 27 | 重复弹幕合并 | 确定 | 和它的手机扫码输入同在提交 `d0b044a`，要拆开，只拿弹幕合并 |
 | 51 | 搜索框识别 BV 号、uid、链接、`t=` | 确定 | |
-| 52 | 无痕模式和本地历史页 | 暂定 | 和 xiangagou163 效果相同 |
+
+不做：手机扫码输入、无痕模式和本地历史（用 xiangagou163 的，见 50、52）。
 
 ## aj760/XingBili †
 
@@ -137,10 +137,10 @@
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
 | 41 | 追更合集：「我的」页合集 tab、合集详情页、接着上次的集数播 | 确定 | 提交 `817d16c` 整个搬，带 4 个测试；卡片进度条另用 Adonis511 的 |
+| 50 | 手机扫码输入 | 确定 | 提交 `822c462`、`016d681`、`eed5d2e`，带测试；lihuom 的功能相同，不用 |
+| 52 | 无痕模式（三档）和本地历史（「我的」页 tab） | 确定 | 提交 `6c3101a`，带 3 个测试；`bc4e2e7` 只拿历史相关部分；lihuom 的效果相同，不用 |
 
 不做：Bangumi 新番表（用 xmbl4399 的，见 39）。
-
-无痕模式、手机扫码输入和 lihuom 功能相同，暂定用 lihuom 的（见 50、52）。
 
 ## juning98/blbl
 
