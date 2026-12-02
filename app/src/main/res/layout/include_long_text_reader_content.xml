@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/tv_reader_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <blbl.cat3399.core.ui.DpadScrollView
+        android:id="@+id/reader_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:descendantFocusability="blocksDescendants"
+        android:fadeScrollbars="true"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:overScrollMode="never"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_reader_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="2dp"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/row_reader_pictures"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/iv_reader_picture_1"
+                    android:layout_width="@dimen/player_comment_picture_width"
+                    android:layout_height="@dimen/player_comment_picture_height"
+                    android:layout_marginEnd="@dimen/player_comment_picture_gap"
+                    android:contentDescription="@string/app_name"
+                    android:focusable="false"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay_Blbl_Rounded" />
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/iv_reader_picture_2"
+                    android:layout_width="@dimen/player_comment_picture_width"
+                    android:layout_height="@dimen/player_comment_picture_height"
+                    android:layout_marginEnd="@dimen/player_comment_picture_gap"
+                    android:contentDescription="@string/app_name"
+                    android:focusable="false"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay_Blbl_Rounded" />
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/iv_reader_picture_3"
+                    android:layout_width="@dimen/player_comment_picture_width"
+                    android:layout_height="@dimen/player_comment_picture_height"
+                    android:contentDescription="@string/app_name"
+                    android:focusable="false"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay_Blbl_Rounded" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </blbl.cat3399.core.ui.DpadScrollView>
+
+    <TextView
+        android:id="@+id/tv_reader_action"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_player_sort_chip"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingHorizontal="@dimen/player_comment_sort_chip_padding_h"
+        android:paddingVertical="@dimen/player_comment_sort_chip_padding_v"
+        android:stateListAnimator="@animator/blbl_focus_scale"
+        android:textColor="@color/blbl_blue"
+        android:textSize="@dimen/player_comment_meta_text_size"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tv_reader_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/comment_reader_hint"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="12sp" />
+
+</LinearLayout>

@@ -940,6 +940,7 @@ class VideoDetailActivity : BaseActivity() {
                                     comments = commentViews.recyclerComments,
                                     thread = commentViews.recyclerCommentThread,
                                     hint = commentViews.tvCommentsHint,
+                                    reader = commentViews.commentTextReader,
                                 ),
                             oidProvider = { requestAid },
                             upMidProvider = { ownerMid ?: 0L },

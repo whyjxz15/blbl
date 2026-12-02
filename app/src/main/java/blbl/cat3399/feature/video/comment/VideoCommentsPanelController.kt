@@ -14,11 +14,14 @@ import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.note.NoteImageRepository
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.DpadGridController
+import blbl.cat3399.core.ui.LongTextReaderView
 import blbl.cat3399.core.ui.postIfAlive
+import blbl.cat3399.core.util.Format
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
 
 internal data class VideoCommentsPanelViews(
     val sortRow: View,
@@ -27,6 +30,7 @@ internal data class VideoCommentsPanelViews(
     val comments: RecyclerView,
     val thread: RecyclerView,
     val hint: TextView,
+    val reader: LongTextReaderView,
 )
 
 internal class VideoCommentsPanelController(
@@ -44,6 +48,7 @@ internal class VideoCommentsPanelController(
     private var commentsFetchToken: Int = 0
     private val commentsState = VideoCommentRootPagingState()
     private val expandedRpids = HashSet<Long>()
+    private var readerReturnFocus: WeakReference<View>? = null
 
     private var threadFetchJob: Job? = null
     private var threadFetchToken: Int = 0
@@ -62,6 +67,8 @@ internal class VideoCommentsPanelController(
         commentsDpadController = null
         threadDpadController?.release()
         threadDpadController = null
+        views.reader.hide()
+        readerReturnFocus = null
         imageViewer?.close(restoreFocus = false)
     }
 
@@ -74,6 +81,8 @@ internal class VideoCommentsPanelController(
         threadState.reset()
         (views.thread.adapter as? VideoCommentsAdapter)?.setItems(emptyList())
         expandedRpids.clear()
+        readerReturnFocus = null
+        views.reader.hide()
         imageViewer?.close(restoreFocus = false)
         showRoot()
         views.hint.visibility = View.GONE
@@ -81,6 +90,7 @@ internal class VideoCommentsPanelController(
 
     fun clearTransientUi() {
         imageViewer?.close(restoreFocus = false)
+        closeTextReader(restoreFocus = false)
         expandedRpids.clear()
         (views.comments.adapter as? VideoCommentsAdapter)?.invalidateSizing()
         (views.thread.adapter as? VideoCommentsAdapter)?.invalidateSizing()
@@ -147,6 +157,10 @@ internal class VideoCommentsPanelController(
         imageViewer?.dispatchKeyEvent(event) == true
 
     fun handleBack(): Boolean {
+        if (views.reader.isReaderVisible()) {
+            closeTextReader()
+            return true
+        }
         if (imageViewer?.isVisible() == true) {
             imageViewer.close()
             return true
@@ -192,6 +206,7 @@ internal class VideoCommentsPanelController(
                 onTouchClick = { item -> onRootCommentTouchClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = false) },
                 onLongClick = { item -> onRootCommentLongClick(item) },
+                onOpenReader = { item -> openTextReader(item) },
             )
         views.comments.adapter = commentsAdapter
         views.comments.layoutManager = LinearLayoutManager(context)
@@ -218,6 +233,7 @@ internal class VideoCommentsPanelController(
                 expandedRpids = expandedRpids,
                 onClick = { item -> onThreadCommentClick(item) },
                 onPictureClick = { item, index -> openItemPictures(item, index, requireThreadVisible = true) },
+                onOpenReader = { item -> openTextReader(item) },
             )
         views.thread.adapter = threadAdapter
         views.thread.layoutManager = LinearLayoutManager(context)
@@ -300,6 +316,51 @@ internal class VideoCommentsPanelController(
         threadFetchToken++
     }
 
+    fun isTextReaderVisible(): Boolean = views.reader.isReaderVisible()
+
+    private fun openTextReader(item: VideoCommentItem) {
+        if (!isActive()) return
+        readerReturnFocus = WeakReference(views.reader.rootView?.findFocus())
+        val hasReplies = item.canOpenThread && item.replyCount > 0
+        views.reader.show(
+            title = context.getString(R.string.comment_reader_title, item.userName.ifBlank { "-" }),
+            text = item.message,
+            emotes = item.emotes,
+            pictureUrls = item.pictures.map { it.url },
+            actionText =
+                if (hasReplies) {
+                    context.getString(
+                        R.string.comment_reader_view_replies,
+                        Format.count(item.replyCount.toLong()),
+                    )
+                } else {
+                    null
+                },
+            onAction =
+                if (hasReplies) {
+                    {
+                        closeTextReader(restoreFocus = false)
+                        openThread(rootRpid = item.rpid)
+                    }
+                } else {
+                    null
+                },
+        )
+    }
+
+    private fun closeTextReader(restoreFocus: Boolean = true) {
+        if (!views.reader.isReaderVisible()) return
+        views.reader.hide()
+        if (!restoreFocus) {
+            readerReturnFocus = null
+            return
+        }
+        val target = readerReturnFocus?.get()
+        readerReturnFocus = null
+        if (target != null && target.isAttachedToWindow && target.requestFocus()) return
+        focusRoot()
+    }
+
     private fun onRootCommentClick(item: VideoCommentItem) {
         if (!isActive() || isThreadVisible()) return
 
@@ -329,12 +390,17 @@ internal class VideoCommentsPanelController(
         if (!isActive() || isThreadVisible()) return false
 
         val hasPictures = item.pictures.isNotEmpty() || item.noteCvid > 0L
-        if (!hasPictures) return false
-
-        if (item.replyCount <= 0) {
-            AppToast.show(context, context.getString(R.string.player_comment_thread_empty))
+        if (hasPictures) {
+            if (item.replyCount <= 0) {
+                AppToast.show(context, context.getString(R.string.player_comment_thread_empty))
+                return true
+            }
+            openThread(rootRpid = item.rpid)
             return true
         }
+
+        // Long comments open the reader on OK, so long press is the shortcut into the thread.
+        if (item.replyCount <= 0) return false
         openThread(rootRpid = item.rpid)
         return true
     }

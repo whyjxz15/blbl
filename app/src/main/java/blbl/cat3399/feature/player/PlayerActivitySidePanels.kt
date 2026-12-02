@@ -76,6 +76,7 @@ internal fun PlayerActivity.initSidePanels() {
                     comments = commentViews.recyclerComments,
                     thread = commentViews.recyclerCommentThread,
                     hint = commentViews.tvCommentsHint,
+                    reader = commentViews.commentTextReader,
                 ),
             oidProvider = { currentAid?.takeIf { it > 0L } },
             upMidProvider = { currentUpMid },

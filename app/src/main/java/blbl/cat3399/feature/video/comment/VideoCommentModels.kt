@@ -1,6 +1,7 @@
 package blbl.cat3399.feature.video.comment
 
 import blbl.cat3399.core.note.NoteImage
+import blbl.cat3399.core.util.decodeHtmlEntities
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,7 +45,7 @@ internal fun parseVideoCommentReplyItem(
         )
     val isSeniorMember = parseVideoCommentSeniorMember(member.opt("is_senior_member"))
     val content = obj.optJSONObject("content") ?: JSONObject()
-    val message = content.optString("message", "").trim()
+    val message = decodeHtmlEntities(content.optString("message", "").trim())
     val emotes = parseVideoCommentEmoteMap(content.optJSONObject("emote"))
     val pictures = parseVideoCommentPictures(content.optJSONArray("pictures"))
     val noteCvid =
@@ -148,7 +149,7 @@ private fun parseVideoCommentReplyPreviewList(arr: JSONArray, limit: Int = 2): L
         val member = obj.optJSONObject("member") ?: JSONObject()
         val uname = member.optString("uname", "").trim()
         val content = obj.optJSONObject("content") ?: JSONObject()
-        val message = content.optString("message", "").trim()
+        val message = decodeHtmlEntities(content.optString("message", "").trim())
         val emotes = parseVideoCommentEmoteMap(content.optJSONObject("emote"))
         if (uname.isBlank() && message.isBlank()) continue
         out.add(VideoCommentReplyPreview(userName = uname, message = message, emotes = emotes))
