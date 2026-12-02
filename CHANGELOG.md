@@ -7,10 +7,12 @@
 ### 搬进来的功能
 
 - xiangagou163：检查更新改查本仓库的 GitHub Releases（[xiangagou163/blbl](https://github.com/xiangagou163/blbl)）
+- bswy311：更新时经国内镜像下载，先测速挑最快的源，分 4 段并发下载（[bswy311/blbl](https://github.com/bswy311/blbl)）
 
 ### 本仓库新增
 
 - 另出 clone 版（applicationId `blbl.cat3399.clone`），能和上游官方版同时装
+- 检查更新时 GitHub 接口和国内镜像同时查，谁先通用谁
 
 ## 0.1.29
 

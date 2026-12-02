@@ -61,6 +61,7 @@
 | 官方片头片尾跳过单独开关，默认开 | 已定，还没做 | 新增「跳过片头片尾（官方标记）」开关，单独控制按 B 站官方标记跳过片头片尾，默认开，不再跟「空降助手」总开关绑在一起（来自清单第 36 项，y3881811 原来只有设置项、没接到播放器上，默认值和单独控制是我们定的） |
 | 去掉上传日志 | 已定，还没做 | 设置里去掉「上传日志」（原来发到上游作者的服务器 `upload.cat3399.top`），导出日志和局域网日志照常保留；闪退后的提示改成只提导出日志 |
 | 另出 clone 版 | 已完成 | 每次出包除了 applicationId 为 `blbl.cat3399` 的版本，再出一个 `blbl.cat3399.clone` 的版本，能和上游官方版同时装；clone 版也同时出 debug 包和普通包，文件名中间带「-clone-」，Releases 页面里也一样；桌面上的名字不改 |
+| 检查更新同时查接口和镜像 | 已完成 | 国内镜像只转发 GitHub 上的文件、不转发 GitHub 接口，所以检查更新时直连 GitHub 接口，同时经各镜像读正式版里附带的版本清单 `releases.json`，谁先通用谁（来自清单第 60 项，bswy311 原来查的是 CHANGELOG 文件） |
 | IjkPlayer 插件改从本仓库下载 | 已定，还没做 | 依次尝试：本仓库 Releases → 上游作者的服务器 → 上游作者的 IjkPlayer 发布页（cat3399/ijkplayer 的 `k0.8.9-beta-260719151458`，和仓库里的 aar 完全相同）；下载后核对 sha256 再加载。每次出包在 Releases 里同时放 4 种 ABI 的插件压缩包 |
 | 关于应用：上游群号写明是上游的，加本仓库反馈入口 | 已定，还没做 | 设置「关于应用」里的「QQ交流群」保留上游作者的群号，名字和说明写清是上游的群；新增「问题反馈」，指向本仓库 GitHub 的问题反馈页面（https://github.com/whyjxz15/blbl/issues），能打开链接、复制地址，和「项目地址」一样 |
 | 空降助手请求的来源地址改成本仓库 | 已定，还没做 | 向空降助手服务器（默认 `bsbsb.top`）发请求时附带的来源地址（Origin、Referer）从上游项目地址改成 https://github.com/whyjxz15/blbl ，只是标明请求来自合并版，数据仍从原服务器获取（bnbn、xmbl4399、y3881811 也是这样改的） |
@@ -99,11 +100,11 @@
 
 ## 应用内检查更新
 
-> ⚠️ 内置的检查更新已改成查本仓库的 Releases（[合并清单](merge-plan/by-feature.md)第 69 项），但 Releases 还没发过正式版，国内镜像（第 60 项）也还没搬。在那之前，请从 Actions 下载安装包。
+> ⚠️ 内置的检查更新已改成查本仓库的 Releases（[合并清单](merge-plan/by-feature.md)第 69、60 项），但 Releases 还没发过正式版。在那之前，请从 Actions 下载安装包。
 
 ## GitHub Actions
 
-**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试，平时不保留安装包。推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行）时出试装包：普通版和 clone 版（applicationId `blbl.cat3399.clone`，能和上游官方版同时装）各出普通包和 debug 包，一共 4 个，在该次运行页面的 Artifacts 里（`blbl-release-apk`、`blbl-debug-apk`、`blbl-clone-release-apk`、`blbl-clone-debug-apk`），不发布 Release。带「[发布]」时出同样 4 个包，测试全部通过后在本仓库 Releases 发正式版，附 4 种 ABI 的 IjkPlayer 插件压缩包。文件名为 `blbl-版本号-[clone-]release/debug.apk`，版本号为 `0.1.29-merge.编译次数`。所有包都用仓库里的固定签名（`app/signing/blbl-merge.p12`），可以直接覆盖安装、互相切换不丢数据；和上游签名不同，装过上游版本的要先卸载。
+**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试，平时不保留安装包。推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行）时出试装包：普通版和 clone 版（applicationId `blbl.cat3399.clone`，能和上游官方版同时装）各出普通包和 debug 包，一共 4 个，在该次运行页面的 Artifacts 里（`blbl-release-apk`、`blbl-debug-apk`、`blbl-clone-release-apk`、`blbl-clone-debug-apk`），不发布 Release。带「[发布]」时出同样 4 个包，测试全部通过后在本仓库 Releases 发正式版，附 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 `releases.json`。文件名为 `blbl-版本号-[clone-]release/debug.apk`，版本号为 `0.1.29-merge.编译次数`。所有包都用仓库里的固定签名（`app/signing/blbl-merge.p12`），可以直接覆盖安装、互相切换不丢数据；和上游签名不同，装过上游版本的要先卸载。
 
 以下是上游原有的工作流，都需要手动触发（workflow_dispatch）：
 
