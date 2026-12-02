@@ -32,40 +32,35 @@ android {
         }
     }
 
-    val releaseKeystoreFile = rootProject.file("keystore/release.keystore")
-    val hasReleaseKeystore =
-        releaseKeystoreFile.isFile && !propOrEnv("RELEASE_STORE_PASSWORD").isNullOrBlank()
+    // 签名：自用密钥只放在 GitHub 仓库的 Actions secrets 里，不进仓库。CI 把它解码成文件，
+    // 通过环境变量 SIGNING_STORE_FILE、SIGNING_STORE_PASSWORD 传进来；有密钥时 debug 包和普通包都用它签，
+    // 每次出的包签名一致，可以互相覆盖升级、切换不丢数据。
+    // 没有密钥时（本地编译、别人 fork 后的 PR）用 Android 默认的调试签名，只能自己试，CI 也不会拿它出包。
+    val signingStoreFile = propOrEnv("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
+    val signingStorePassword = propOrEnv("SIGNING_STORE_PASSWORD")
+    val hasSigningKey = signingStoreFile != null && !signingStorePassword.isNullOrBlank()
 
     signingConfigs {
-        if (hasReleaseKeystore) {
-            create("release") {
-                storeFile = releaseKeystoreFile
-                storePassword = propOrEnv("RELEASE_STORE_PASSWORD")
-                keyAlias = propOrEnv("RELEASE_KEY_ALIAS")
-                keyPassword = propOrEnv("RELEASE_KEY_PASSWORD")
+        if (hasSigningKey) {
+            create("self") {
+                storeFile = signingStoreFile
+                storePassword = signingStorePassword
+                keyAlias = propOrEnv("SIGNING_KEY_ALIAS") ?: "blbl"
+                keyPassword = propOrEnv("SIGNING_KEY_PASSWORD") ?: signingStorePassword
             }
-        }
-        // 合并分支固定签名：debug 包和没有正式签名时的 release 包共用，
-        // 保证每次 CI 出的包签名一致，可以直接覆盖安装、debug / 普通包互相切换不丢数据。
-        // 这把密钥是公开的，只用于本仓库自用构建。
-        create("merge") {
-            storeFile = file("signing/blbl-merge.p12")
-            storePassword = "blblmerge"
-            keyAlias = "blbl"
-            keyPassword = "blblmerge"
         }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("merge")
+            if (hasSigningKey) signingConfig = signingConfigs.getByName("self")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig =
-                if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("merge")
+                if (hasSigningKey) signingConfigs.getByName("self") else signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

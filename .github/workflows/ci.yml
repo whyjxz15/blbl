@@ -50,6 +50,23 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      # 签名密钥来自仓库 Settings → Secrets and variables → Actions → Repository secrets：
+      # SIGNING_KEYSTORE_BASE64（密钥文件的 base64）和 SIGNING_STORE_PASSWORD（密码）。没有时只编译和测试，不出包。
+      - name: Prepare signing key
+        id: signing
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ]; then
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/signing.p12"
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+            echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # 提交说明里带 [ci-selftest] 时注入一个必然失败的测试，用来检查错误汇总是否正常
       - name: CI self-test
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[ci-selftest]') }}
@@ -96,6 +113,10 @@ jobs:
         if: ${{ steps.build.outcome == 'success' && env.PACKAGE == 'true' }}
         run: |
           set -euo pipefail
+          if [ "${{ steps.signing.outputs.has_key }}" != "true" ]; then
+            echo "error: 缺少签名密钥：仓库 Actions secrets 里没有 SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD，不能出包" | tee package.log
+            exit 1
+          fi
           mkdir -p out mapping
           cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-release.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-debug.apk"
