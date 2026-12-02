@@ -94,6 +94,25 @@ class CookieStore(
         persistToDisk()
     }
 
+    /**
+     * 按名字删除 Cookie（跨 domain）。用于重置设备指纹：清掉 buvid3/buvid4/b_nut/sid 后，
+     * WebCookieMaintainer 会在下次请求时重新领一套全新指纹。
+     */
+    fun removeByName(names: Set<String>) {
+        if (names.isEmpty()) return
+        var changed = false
+        // 和 upsert 一样复制后替换，避免网络线程正在遍历时原地修改
+        for ((key, list) in store.entries.toList()) {
+            if (list.none { it.name in names }) continue
+            store[key] = list.filterNot { it.name in names }.toMutableList()
+            changed = true
+        }
+        if (changed) {
+            persistToDisk()
+            AppLog.d("CookieStore", "removeByName names=$names")
+        }
+    }
+
     fun clearAll() {
         store.clear()
         prefs.edit().clear().apply()

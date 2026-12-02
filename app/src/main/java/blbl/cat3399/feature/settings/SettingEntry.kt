@@ -15,6 +15,7 @@ enum class SettingId(
     UserAgent("user_agent"),
     Ipv4OnlyEnabled("ipv4_only_enabled"),
     GaiaVgate("gaia_vgate"),
+    ResetDeviceFingerprint("reset_device_fingerprint"),
     ClearCache("clear_cache"),
     ConfigTransfer("config_transfer"),
     ClearLogin("clear_login"),

@@ -402,6 +402,23 @@ class SettingsInteractionHandler(
         }
     }
 
+    private fun showResetDeviceFingerprintDialog(sectionIndex: Int, focusId: SettingId) {
+        AppPopup.confirm(
+            context = activity,
+            title = "重置设备指纹",
+            message = "播放被限速（持续卡顿、网速只有几十 KB）时可重置本机设备指纹，不影响登录状态和其它设置。确定重置吗？",
+            positiveText = "确定重置",
+            negativeText = "取消",
+            cancelable = true,
+            onPositive = {
+                BiliClient.resetDeviceFingerprint()
+                evictNetworkConnections()
+                AppToast.show(activity, "设备指纹已重置，重新打开视频生效")
+                renderer.showSection(sectionIndex, focusId = focusId)
+            },
+        )
+    }
+
     private fun showFileResultPopup(
         title: String,
         fileName: String,
@@ -684,6 +701,7 @@ class SettingsInteractionHandler(
             SettingId.GaiaVgate -> showGaiaVgateDialog(state.currentSectionIndex, entry.id)
             SettingId.ClearCache -> showClearCacheDialog(state.currentSectionIndex, entry.id)
             SettingId.ConfigTransfer -> showConfigTransferDialog()
+            SettingId.ResetDeviceFingerprint -> showResetDeviceFingerprintDialog(state.currentSectionIndex, entry.id)
             SettingId.ClearLogin -> showClearLoginDialog(state.currentSectionIndex, entry.id)
             SettingId.ExportLogs -> {
                 val prepared = prepareLogsExport()
