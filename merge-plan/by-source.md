@@ -9,9 +9,9 @@
 | 来源 | 分支 | 分叉点 | 落后上游 | 移植方式 | 功能数 |
 |---|---|---|---|---|---|
 | [y3881811-oss/blbl-new](https://github.com/y3881811-oss/blbl-new) | main | 无共同历史 | — | 手动 † | 18 |
-| [bswy311/blbl](https://github.com/bswy311/blbl) | main | `cd09bd9` | 4 | cherry-pick | 9（其中 1 项待定） |
+| [bswy311/blbl](https://github.com/bswy311/blbl) | main | `cd09bd9` | 4 | cherry-pick | 9 |
 | [inertia922/bnbn](https://github.com/inertia922/bnbn) | **peanut-optimize** | `d6c5f3f` | 42 ‡ | cherry-pick | 8 |
-| [zzz7271/blbl](https://github.com/zzz7271/blbl) | main | `cd09bd9` | 4 | cherry-pick | 6（其中 1 项待定） |
+| [zzz7271/blbl](https://github.com/zzz7271/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5 |
 | [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5（其中 2 项暂定） |
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
 | [MyMaskKing/blbl-up](https://github.com/MyMaskKing/blbl-up) | main | `235cc24` | 49 ‡ | cherry-pick | 3 |
@@ -64,7 +64,7 @@
 | 45 | 每周必看选期数 | 确定 | |
 | 53 | 清除观看进度 | 确定 | |
 | 58 | 局域网导入导出配置和登录状态 | 确定 | |
-| 59 | 局域网日志 | 待定 | 和 zzz7271 二选一；这里的提交删掉了基础代码的日志上传，不能照搬 |
+| 59 | 局域网日志 | 确定 | 用这家的：一次性地址加二维码，下载日志压缩包，和 58 共用服务，带测试。提交里删掉的基础代码「导出日志」「上传日志」不照搬，保留基础代码的 |
 | 60 | 更新时自动选最快的下载源 | 确定 | |
 
 ## inertia922/bnbn ‡
@@ -91,7 +91,7 @@
 | 30 | 弹幕列表 | 确定 | |
 | 49 | 楼中楼全部回复、长评论「阅读全文」 | 确定 | |
 | 56 | 直播自动换线路、弹幕断线自动重连 | 确定 | |
-| 59 | 局域网日志 | 待定 | 和 bswy311 二选一；预加载和日志服务在同一个提交 `0ae3765` 里 |
+| 59 | 局域网日志 | 不做 | 用 bswy311 的；注意预加载和日志服务在同一个提交 `0ae3765` 里，搬预加载时把日志服务拆掉 |
 
 ## lihuom/blbl
 
