@@ -8,7 +8,7 @@
     <string name="tab_cinema">影视</string>
     <string name="tab_popular">热门</string>
     <string name="player_hold_speed_release_mode_title">长按快进松开后速度</string>
-    <string name="player_hold_speed_release_restore">松开恢复原速（当前）</string>
+    <string name="player_hold_speed_release_restore">松开恢复原速（默认）</string>
     <string name="player_hold_speed_release_keep">松开后保持倍速（按左键恢复）</string>
     <string name="player_hold_speed_cancel_hint">已恢复原速</string>
     <string name="tab_weekly">每周必看</string>
