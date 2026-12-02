@@ -53,6 +53,15 @@ internal fun pickAudioIdByPreference(availableAudioIds: List<Int>, desiredAudioI
 
 internal fun qnLabel(qn: Int): String = SettingsText.qnText(qn)
 
+/**
+ * HDR 真彩色（125）是杜比视界（126）失败后的首选降级轨。
+ *
+ * 部分 playurl 响应会给 125 轨附带杜比相关的 MIME 或 codec 标记；不能因此在禁用
+ * 杜比视界时把它一并过滤，否则会错误地直接降到 4K。
+ */
+internal fun isVideoTrackAllowedByConstraints(qn: Int, isDolbyVision: Boolean, allowDolbyVision: Boolean): Boolean =
+    allowDolbyVision || !isDolbyVision || qn == 125
+
 internal fun qnRank(qn: Int): Int {
     val order = intArrayOf(6, 16, 32, 64, 74, 80, 100, 112, 116, 120, 125, 126, 127, 129)
     val idx = order.indexOf(qn)

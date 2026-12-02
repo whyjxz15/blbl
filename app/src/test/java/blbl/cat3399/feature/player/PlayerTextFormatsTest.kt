@@ -61,6 +61,24 @@ class PlayerTextFormatsTest {
     }
 
     @Test
+    fun pickQnByQualityOrder_should_fallback_dolby_vision_to_hdr_before_4k() {
+        val picked = pickQnByQualityOrder(availableQns = listOf(120, 125), desiredQn = 126)
+        assertEquals(125, picked)
+    }
+
+    @Test
+    fun isVideoTrackAllowedByConstraints_should_keep_hdr_when_dolby_vision_is_disabled() {
+        val allowed = isVideoTrackAllowedByConstraints(qn = 125, isDolbyVision = true, allowDolbyVision = false)
+        assertEquals(true, allowed)
+    }
+
+    @Test
+    fun isVideoTrackAllowedByConstraints_should_exclude_dolby_vision_when_disabled() {
+        val allowed = isVideoTrackAllowedByConstraints(qn = 126, isDolbyVision = true, allowDolbyVision = false)
+        assertEquals(false, allowed)
+    }
+
+    @Test
     fun pickQnByQualityOrder_should_pick_lowest_when_all_available_are_above_desired() {
         val picked = pickQnByQualityOrder(availableQns = listOf(120, 127), desiredQn = 80)
         assertEquals(120, picked)

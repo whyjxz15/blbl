@@ -2895,7 +2895,11 @@ class PlayerActivity : BaseActivity() {
 
             val videoItems =
                 rawVideoItems.filterNot { v ->
-                    v.isDolbyVision && !constraints.allowDolbyVision
+                    !isVideoTrackAllowedByConstraints(
+                        qn = v.qn,
+                        isDolbyVision = v.isDolbyVision,
+                        allowDolbyVision = constraints.allowDolbyVision,
+                    )
                 }
 
             val rawQns = rawVideoItems.map { it.qn }.filter { it > 0 }.distinct()
@@ -3711,7 +3715,13 @@ class PlayerActivity : BaseActivity() {
             ?.videos
             .orEmpty()
             .filter { it.urls.isNotEmpty() && it.qn > 0 }
-            .filterNot { it.isDolbyVision && !constraints.allowDolbyVision }
+            .filter {
+                isVideoTrackAllowedByConstraints(
+                    qn = it.qn,
+                    isDolbyVision = it.isDolbyVision,
+                    allowDolbyVision = constraints.allowDolbyVision,
+                )
+            }
             .map { it.qn }
             .distinct()
             .sortedBy { qnRank(it) }
