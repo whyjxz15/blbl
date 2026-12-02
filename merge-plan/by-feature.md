@@ -183,7 +183,7 @@
 
 按讨论顺序排列。新发现的问题直接插进来讨论，不往后放。
 
-1. 内置检查更新还指向上游（`cat3399.top`）【检查更新已定 → 69，剩 applicationId、上传日志】，applicationId 也和上游相同（`blbl.cat3399`），会和上游版本互相覆盖安装。补充：现在本仓库的包改用自己的固定签名，和上游签名不同，装过上游版本的要先卸载才能装；内置检查更新下载的是上游的包，装不上。新发现：设置里的「上传日志」也是发到上游作者的服务器（`upload.cat3399.top`），用本仓库的包上传，日志会到上游作者那里，不会到我们这里。新发现：6 个来源已把检查更新改成查自己的仓库——xiangagou163（GitHub Releases，提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`）、bswy311（GitHub Releases，加国内镜像测速和分段下载）、xmbl4399（GitHub，直连失败换镜像）、Bais233（GitHub Releases，加 jsDelivr 兜底；还关掉了上传日志，因为没有接收日志的服务器）、jadylc（Gitee）、y3881811（GitHub Releases）。按子问题逐个讨论：检查更新 → applicationId → 上传日志。上传日志：16 个来源都没有自己的日志服务器——13 个仍发到上游的 `upload.cat3399.top`，Bais233、XingBili 关掉了上传，bswy311 删掉了上传。导出日志和局域网日志（59）照常保留；上传日志怎么处理还在讨论
+1. 内置检查更新还指向上游（`cat3399.top`）【检查更新已定 → 69；上传日志已定：去掉，记在 README「本仓库新增」；剩 applicationId】，applicationId 也和上游相同（`blbl.cat3399`），会和上游版本互相覆盖安装。补充：现在本仓库的包改用自己的固定签名，和上游签名不同，装过上游版本的要先卸载才能装；内置检查更新下载的是上游的包，装不上。新发现：设置里的「上传日志」也是发到上游作者的服务器（`upload.cat3399.top`），用本仓库的包上传，日志会到上游作者那里，不会到我们这里。新发现：6 个来源已把检查更新改成查自己的仓库——xiangagou163（GitHub Releases，提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`）、bswy311（GitHub Releases，加国内镜像测速和分段下载）、xmbl4399（GitHub，直连失败换镜像）、Bais233（GitHub Releases，加 jsDelivr 兜底；还关掉了上传日志，因为没有接收日志的服务器）、jadylc（Gitee）、y3881811（GitHub Releases）。按子问题逐个讨论：检查更新 → applicationId → 上传日志。上传日志：16 个来源都没有自己的日志服务器——13 个仍发到上游的 `upload.cat3399.top`，Bais233、XingBili 关掉了上传，bswy311 删掉了上传。导出日志和局域网日志（59）照常保留；上传日志去掉（只传没改过部分的日志、传 GitHub 都不做）。applicationId：改过的来源有 Bais233（`blbl.bais233`）、hanjintao1996（`blbl.cat3399.tao`）、jadylc（`io.github.jadylc.blbl`）、zzz7271（`blbl.mzlc`）
 2. 39 附带的默认主题强调色紫→蓝要不要（聊到主题相关时再定）
 
 ## 清单外发现（已列入待定事项）
