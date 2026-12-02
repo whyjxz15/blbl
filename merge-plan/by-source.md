@@ -8,19 +8,19 @@
 
 | 来源 | 分支 | 分叉点 | 落后上游 | 移植方式 | 功能数 |
 |---|---|---|---|---|---|
-| [y3881811-oss/blbl-new](https://github.com/y3881811-oss/blbl-new) | main | 无共同历史 | — | 手动 † | 18（其中 1 项待定） |
+| [y3881811-oss/blbl-new](https://github.com/y3881811-oss/blbl-new) | main | 无共同历史 | — | 手动 † | 17 |
 | [bswy311/blbl](https://github.com/bswy311/blbl) | main | `cd09bd9` | 4 | cherry-pick | 9（其中 1 项待定） |
 | [inertia922/bnbn](https://github.com/inertia922/bnbn) | **peanut-optimize** | `d6c5f3f` | 42 ‡ | cherry-pick | 8 |
 | [zzz7271/blbl](https://github.com/zzz7271/blbl) | main | `cd09bd9` | 4 | cherry-pick | 6（其中 1 项待定） |
-| [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5（其中 1 项待定、2 项暂定） |
+| [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5（其中 2 项暂定） |
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
 | [MyMaskKing/blbl-up](https://github.com/MyMaskKing/blbl-up) | main | `235cc24` | 49 ‡ | cherry-pick | 3 |
 | [hanjintao1996/blbl](https://github.com/hanjintao1996/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
-| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2（均待定） |
+| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1（待定） |
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
-| [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | cherry-pick | 1（待定） |
+| [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | 手动 | 1 |
 | [Adonis511/blbl](https://github.com/Adonis511/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 1（待定） |
 | [souno-io/blbl](https://github.com/souno-io/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
 | [Bais233/blbl](https://github.com/Bais233/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
@@ -40,7 +40,6 @@
 | 18 | 自定义 CDN | 确定 | 不含并发连接数、分块大小 |
 | 25 | 弹幕速度跟随倍速 | 确定 | |
 | 26 | 弹幕关键词屏蔽和屏蔽统计 | 确定 | |
-| 27 | 重复弹幕合并 | 待定 | 和 lihuom 二选一 |
 | 28 | 高能进度条 | 确定 | |
 | 31 | 推荐页内容过滤：标题关键词、标题正则、最低播放量、最低弹幕数 | 确定 | 最低弹幕数改成直接读字段；其余规则不做 |
 | 36 | 「跳过片头片尾」开关（官方标记） | 确定 | 原来只有设置项，要接到播放器上：默认开，单独控制官方片头片尾标记，不再依赖空降助手；补上 App 接口下的标记读取 |
@@ -50,9 +49,9 @@
 | 64 | 外观自定义（背景图、弹窗颜色和透明度、卡片标题行数、焦点标题滚动） | 确定 | |
 | 65 | 屏幕时钟（日期、星期、秒、颜色、播放时隐藏） | 确定 | |
 
-不做：内容过滤插件里不起作用的规则（账号黑名单、标签、最低点赞率、发布时间、专栏）、弹幕人像防挡（实际只是隐藏顶部 / 底部弹幕，基础代码已有按类型关闭弹幕）、无缝切换清晰度（基础代码已有）、卡顿自动降画质、高刷新率弹幕、推荐页回溯、AI 配音、列表边缘渐变、滚动条常驻、面板颜色透明度、时钟电量、时钟农历。
+不做：重复弹幕合并和重复弹幕隐藏（改用 lihuom 的合并）、内容过滤插件里不起作用的规则（账号黑名单、标签、最低点赞率、发布时间、专栏）、弹幕人像防挡（实际只是隐藏顶部 / 底部弹幕，基础代码已有按类型关闭弹幕）、无缝切换清晰度（基础代码已有）、卡顿自动降画质、高刷新率弹幕、推荐页回溯、AI 配音、列表边缘渐变、滚动条常驻、面板颜色透明度、时钟电量、时钟农历。
 
-清单外：「空降助手插件」设置页（跳过前提示可关、跳过后 Toast、进度条片段单色着色有效；恰饭统计只是计数；关闭自动跳过后的「点击跳过」没有按钮），未纳入。
+清单外：「空降助手插件」设置页（跳过前提示可关、跳过后 Toast、进度条片段单色着色有效；恰饭统计只是计数；关闭自动跳过后的「点击跳过」没有按钮），待讨论（见 by-feature 待定事项）。
 
 ## bswy311/blbl
 
@@ -99,7 +98,7 @@
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
 | 23 | 竖屏视频单独设默认画质 | 确定 | |
-| 27 | 重复弹幕合并 | 待定 | 和 y3881811 二选一 |
+| 27 | 重复弹幕合并 | 确定 | 和 50 同在提交 `d0b044a`，50 不确认的话要拆开拿 |
 | 50 | 手机扫码输入 | 暂定 | 和 xiangagou163 功能相同 |
 | 51 | 搜索框识别 BV 号、uid、链接、`t=` | 确定 | |
 | 52 | 无痕模式和本地历史页 | 暂定 | 和 xiangagou163 效果相同 |
@@ -137,8 +136,9 @@
 
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
-| 39 | Bangumi 新番表（只有 TV 动画，按年份和季度） | 待定 | 和 xmbl4399 不一样 |
 | 41 | 追更合集（接着上次的集数播） | 待定 | 和 Adonis511 部分重叠 |
+
+不做：Bangumi 新番表（用 xmbl4399 的，见 39）。
 
 无痕模式、手机扫码输入和 lihuom 功能相同，暂定用 lihuom 的（见 50、52）。
 
@@ -167,9 +167,9 @@
 
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
-| 39 | Bangumi 新番表（最多 7 个 tab，含真人剧和电影，评分、流派、已播集数、隐藏无评分） | 待定 | 和 xiangagou163 不一样 |
+| 39 | Bangumi 新番表（TV 动画、其他动画两个 tab，评分、流派、总集数、隐藏无评分） | 确定 | 手动移植。参照 xiangagou163 的新番表测试补写单元测试。不要日剧、欧美剧、华语剧、韩剧、电影 tab。附带的默认值改动保留 8 项（弹幕字号、不全屏、每行卡片数、动态页卡片数、番剧卡片数、弹幕占屏比、播放模式、首页隐藏番剧 / 影视）；默认主题强调色紫→蓝待定，聊到主题时再定 |
 
-清单外：接入系统媒体会话（媒体键、车机方向盘），未纳入。
+清单外：接入系统媒体会话（媒体键、车机方向盘），待讨论（见 by-feature 待定事项）。
 
 ## Adonis511/blbl ‡
 

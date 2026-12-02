@@ -28,23 +28,40 @@ android {
         }
     }
 
+    val releaseKeystoreFile = rootProject.file("keystore/release.keystore")
+    val hasReleaseKeystore =
+        releaseKeystoreFile.isFile && !propOrEnv("RELEASE_STORE_PASSWORD").isNullOrBlank()
+
     signingConfigs {
-        create("release") {
-            storeFile = rootProject.file("keystore/release.keystore")
-            storePassword = propOrEnv("RELEASE_STORE_PASSWORD")
-            keyAlias = propOrEnv("RELEASE_KEY_ALIAS")
-            keyPassword = propOrEnv("RELEASE_KEY_PASSWORD")
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = propOrEnv("RELEASE_STORE_PASSWORD")
+                keyAlias = propOrEnv("RELEASE_KEY_ALIAS")
+                keyPassword = propOrEnv("RELEASE_KEY_PASSWORD")
+            }
+        }
+        // 合并分支固定签名：debug 包和没有正式签名时的 release 包共用，
+        // 保证每次 CI 出的包签名一致，可以直接覆盖安装、debug / 普通包互相切换不丢数据。
+        // 这把密钥是公开的，只用于本仓库自用构建。
+        create("merge") {
+            storeFile = file("signing/blbl-merge.p12")
+            storePassword = "blblmerge"
+            keyAlias = "blbl"
+            keyPassword = "blblmerge"
         }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("merge")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig =
+                if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("merge")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
