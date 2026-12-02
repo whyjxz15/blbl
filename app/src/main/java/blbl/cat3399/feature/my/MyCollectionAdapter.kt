@@ -60,7 +60,17 @@ class MyCollectionAdapter(
                     else -> context.getString(R.string.my_collection_unknown_owner)
                 }
             binding.tvCount.text = meta
-            ImageLoader.loadInto(binding.ivCover, ImageUrl.cover(item.coverUrl))
+            // 2x2 网格封面：合集接口只有单张封面，放第一格，其余留空
+            val imageViews = listOf(binding.ivCover1, binding.ivCover2, binding.ivCover3, binding.ivCover4)
+            for (i in imageViews.indices) {
+                val imageView = imageViews[i]
+                if (i == 0 && !item.coverUrl.isNullOrBlank()) {
+                    ImageLoader.loadInto(imageView, ImageUrl.cover(item.coverUrl))
+                } else {
+                    imageView.setImageDrawable(null)
+                    imageView.setBackgroundColor(android.graphics.Color.parseColor("#1AFFFFFF")) // 淡灰色背景占位
+                }
+            }
             binding.root.setOnClickListener {
                 val pos = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return@setOnClickListener
                 onClick(pos, item)
