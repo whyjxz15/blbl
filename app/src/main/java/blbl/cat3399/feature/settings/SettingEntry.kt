@@ -67,6 +67,7 @@ enum class SettingId(
     SponsorBlockPrivateUserId("sponsor_block_private_user_id"),
     PlayerOpenDetailBeforePlay("player_open_detail_before_play"),
     PlayerPlaybackMode("player_playback_mode"),
+    PlayerVideoFillMode("player_video_fill_mode"),
     PlayerSettingsApplyToGlobal("player_settings_apply_to_global"),
     PlayerUpQuickCardEnabled("player_up_quick_card_enabled"),
     PlayerStyle("player_style"),

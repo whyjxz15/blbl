@@ -22,6 +22,7 @@ import blbl.cat3399.feature.player.engine.ExoPlayerEngine
 import blbl.cat3399.feature.player.engine.PlayerEngineKind
 import blbl.cat3399.feature.player.engine.PlaybackSource
 import blbl.cat3399.feature.player.engine.PreloadedVodSource
+import blbl.cat3399.feature.player.recovery.PlaybackStartReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,12 @@ private fun PlayerActivity.startPlaybackFailureMessage(throwable: Throwable): St
 
 private fun PlayerActivity.finishAfterStartPlaybackFailure(throwable: Throwable) {
     if (isFinishing || isDestroyed) return
-    if (handlePlayUrlErrorIfNeeded(throwable)) {
+    val handledPlayUrlError = handlePlayUrlErrorIfNeeded(throwable)
+    if (playbackRecovery?.waiting == true) {
+        playbackRecovery?.fail()
+        return
+    }
+    if (handledPlayUrlError) {
         finish()
         return
     }
@@ -325,6 +331,7 @@ internal fun PlayerActivity.startPlayback(
     initialTitle: String?,
     startedFromList: PlayerVideoListKind? = null,
     showTitleHint: Boolean = false,
+    startReason: PlaybackStartReason = PlaybackStartReason.Initial,
 ) {
     val engine = player ?: return
     val pendingSeekMs = pendingStartPositionMs
@@ -408,6 +415,7 @@ internal fun PlayerActivity.startPlayback(
     binding.llViewMeta.visibility = View.VISIBLE
     binding.tvPubdate.text = ""
     binding.tvPubdate.visibility = View.GONE
+    beginPlaybackRecovery(cidExtra, initialTitle, pendingSeekMs, pendingPlayWhenReady, startReason)
     resetPlaybackStateForNewMedia(
         engine = engine,
         preservePartsList = startFromList == PlayerVideoListKind.PARTS,
@@ -425,8 +433,12 @@ internal fun PlayerActivity.startPlayback(
         playbackUncaughtHandler
             ?: CoroutineExceptionHandler { _, throwable ->
                 AppLog.e("Player", "uncaught", throwable)
-                AppToast.showLong(this@startPlayback, "播放失败：${throwable.message?.takeIf { it.isNotBlank() } ?: "未知错误"}")
-                finish()
+                if (playbackRecovery?.waiting == true) {
+                    playbackRecovery?.fail()
+                } else {
+                    AppToast.showLong(this@startPlayback, "播放失败：${throwable.message?.takeIf { it.isNotBlank() } ?: "未知错误"}")
+                    finish()
+                }
             }
 
     loadJob =
@@ -501,6 +513,7 @@ internal fun PlayerActivity.startPlayback(
                 val aid = detail.aid?.takeIf { it > 0 }
                 currentAid = currentAid ?: aid ?: safeAid
                 currentCid = cid
+                updatePlaybackRecoveryMetadata(detail.coverUrl)
                 currentViewDurationMs = resolveCurrentVodDurationMsFromDetail(detail = detail, cid = cid)
                 refreshActionButtonStatesFromServer(bvid = resolvedBvid, aid = currentAid)
                 if (isCommentsPanelVisible() && !isCommentThreadVisible()) ensureCommentsLoaded()
@@ -599,6 +612,9 @@ internal fun PlayerActivity.startPlayback(
                         null
                     }
                 val initialPositionMs = pendingSeekMs?.coerceAtLeast(0L) ?: initialResume?.positionMs
+                playbackRecovery?.let { recovery ->
+                    recovery.record?.let { recovery.updateContent(it.copy(positionMs = initialPositionMs ?: 0L)) }
+                }
                 trace?.log(
                     "player:initialPosition",
                     "position=${initialPositionMs ?: -1L}ms source=${initialResume?.source ?: if (pendingSeekMs != null) "engine_switch" else "none"}",
@@ -621,6 +637,9 @@ internal fun PlayerActivity.startPlayback(
                 (engine as? ExoPlayerEngine)?.exoPlayer?.let { applySubtitleEnabled(it) }
 
                 trace?.log("player:setSource:start", "kind=${engine.kind.prefValue}")
+                if (recoveryResumePending) return@launch
+                val shouldPlay = playbackRecovery?.desiredPlaying ?: pendingPlayWhenReady ?: true
+                playbackRecovery?.sourcePreparing()
                 if (engine.kind == PlayerEngineKind.IjkPlayer && playable !is Playable.Dash) {
                     startupJobs.forEach { it.cancel() }
                     AppToast.showLong(this@startPlayback, "IjkPlayer 内核仅支持 DASH（音视频分离）流，请切回 ExoPlayer")
@@ -704,9 +723,9 @@ internal fun PlayerActivity.startPlayback(
                 trace?.log("player:setSource:done")
                 schedulePlayUrlAutoRefresh(playable, reason = "start_playback")
                 trace?.log("player:prepare")
-                engine.prepare()
                 trace?.log("player:playWhenReady")
-                engine.playWhenReady = pendingPlayWhenReady ?: true
+                engine.playWhenReady = shouldPlay
+                engine.prepare()
                 updateSubtitleButton()
                 initialResume?.let { resume ->
                     scheduleInitialAutoResumeHint(
