@@ -104,6 +104,7 @@ class SettingsActivity : BaseActivity() {
 
     override fun onDestroy() {
         renderer.uninstallFocusListener()
+        if (this::interactionHandler.isInitialized) interactionHandler.release()
         super.onDestroy()
     }
 

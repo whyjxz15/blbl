@@ -575,6 +575,13 @@ class SettingsInteractionHandler(
             }
     }
 
+    /** 设置页关闭时调用：停掉局域网分享服务，关掉还开着的分享弹窗。 */
+    fun release() {
+        lanSharePopup?.dismiss()
+        lanSharePopup = null
+        stopLanShareServer()
+    }
+
     private fun stopLanShareServer() {
         lanShareServer?.stop()
         lanShareServer = null
