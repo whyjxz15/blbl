@@ -31,9 +31,11 @@ import blbl.cat3399.core.ui.requestFocusAdapterPositionReliable
 import blbl.cat3399.core.ui.smoothScrollToPositionStart
 import blbl.cat3399.core.util.parseBangumiRedirectUrl
 import blbl.cat3399.core.util.Format
+import blbl.cat3399.core.ui.LongTextReaderView
 import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.ui.popup.PopupHandle
 import blbl.cat3399.core.ui.popup.PopupModalSizing
+import blbl.cat3399.core.util.decodeHtmlEntities
 import blbl.cat3399.databinding.ActivityVideoDetailBinding
 import blbl.cat3399.databinding.IncludeVideoCommentImageViewerContentBinding
 import blbl.cat3399.databinding.IncludeVideoCommentsPanelContentBinding
@@ -250,6 +252,7 @@ class VideoDetailActivity : BaseActivity() {
                 },
                 onPartCardClick = { card, _ -> playPartByUiCard(card) },
                 onSeasonCardClick = { card, _ -> openSeasonDetailByUiCard(card) },
+                onDescReaderClick = { text -> openDescReader(text) },
             )
 
         recommendAdapter =
@@ -404,7 +407,7 @@ class VideoDetailActivity : BaseActivity() {
                     cid = resolvedCid
 
                     title = detail.title?.trim()?.takeIf { it.isNotBlank() } ?: title
-                    desc = detail.description?.trim().orEmpty()
+                    desc = decodeHtmlEntities(detail.description?.trim().orEmpty())
                     coverUrl = detail.coverUrl?.trim()?.takeIf { it.isNotBlank() } ?: coverUrl
                     tabId = detail.tabId ?: tabId
                     tabName = detail.tabName?.trim()?.takeIf { it.isNotBlank() }
@@ -769,6 +772,28 @@ class VideoDetailActivity : BaseActivity() {
         val pickedCid = card.cid?.takeIf { it > 0L } ?: return
         val idx = currentPartsUiCards.indexOfFirst { it.cid == pickedCid }.takeIf { it >= 0 } ?: return
         playPart(idx)
+    }
+
+    private fun openDescReader(text: String) {
+        val safeText = text.trim()
+        if (safeText.isEmpty()) return
+        AppPopup.custom(
+            context = this,
+            title = null,
+            cancelable = true,
+            actions = emptyList(),
+            preferredActionRole = null,
+            autoFocus = true,
+            modalSizing = PopupModalSizing(widthRatio = 0.86f, maxWidthDp = 1120f, maxHeightRatio = 0.9f),
+            content = { dialogContext ->
+                LongTextReaderView(dialogContext).apply {
+                    show(
+                        title = getString(R.string.video_desc_reader_title),
+                        text = safeText,
+                    )
+                }
+            },
+        )
     }
 
     private fun openSeasonDetailByUiCard(card: blbl.cat3399.core.model.VideoCard) {

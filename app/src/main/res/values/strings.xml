@@ -175,6 +175,7 @@
     <string name="comment_reader_hint">↑↓ 滚动 · 返回 关闭</string>
     <string name="comment_reader_view_replies">查看全部 %1$s 条回复</string>
     <string name="comment_reader_title">评论 · %1$s</string>
+    <string name="video_desc_reader_title">视频简介</string>
     <string name="player_comment_level_accessibility">用户等级 %1$d</string>
     <string name="player_comment_level_senior_accessibility">硬核会员，用户等级 %1$d</string>
     <string name="player_touch_lock">锁定触摸</string>

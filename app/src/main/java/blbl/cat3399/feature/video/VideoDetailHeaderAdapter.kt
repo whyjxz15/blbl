@@ -2,6 +2,7 @@ package blbl.cat3399.feature.video
 
 import android.text.Layout
 import android.text.StaticLayout
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -18,8 +19,11 @@ import blbl.cat3399.databinding.ItemVideoDetailHeaderBinding
 import blbl.cat3399.feature.player.HoldToTriggerController
 import com.google.android.material.chip.Chip
 import java.lang.ref.WeakReference
+import kotlin.math.roundToInt
 
 private const val DESC_COLLAPSED_TEXT_LINES = 4
+private const val DESC_INLINE_MAX_LINES = 10
+private const val DESC_READER_MIN_LINES = 18
 
 class VideoDetailHeaderAdapter(
     private val onPlayClick: () -> Unit,
@@ -39,6 +43,7 @@ class VideoDetailHeaderAdapter(
     private val onSeasonOrderClick: () -> Unit,
     private val onPartCardClick: (card: VideoCard, index: Int) -> Unit,
     private val onSeasonCardClick: (card: VideoCard, index: Int) -> Unit,
+    private val onDescReaderClick: ((String) -> Unit)? = null,
 ) : RecyclerView.Adapter<VideoDetailHeaderAdapter.Vh>() {
     private var holderRef: WeakReference<Vh>? = null
 
@@ -212,6 +217,7 @@ class VideoDetailHeaderAdapter(
                     true
                 }
             },
+            onDescReaderClick = { text -> onDescReaderClick?.invoke(text) },
         )
     }
 
@@ -283,11 +289,14 @@ class VideoDetailHeaderAdapter(
         private val onPartCardClick: (card: VideoCard, index: Int) -> Unit,
         private val onSeasonCardClick: (card: VideoCard, index: Int) -> Unit,
         private val onDescExpandClick: () -> Boolean,
+        private val onDescReaderClick: (String) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var partsSelectedKey: String? = null
         private var seasonSelectedKey: String? = null
         private var lastTagsKey: String? = null
         private var lastDescLayoutKey: String? = null
+        private var descExpandedState: Boolean = false
+        private var descFullLineCount: Int = 0
 
         private val partsAdapter =
             VideoCardAdapter(
@@ -327,11 +336,28 @@ class VideoDetailHeaderAdapter(
                 if (tab.isNotBlank()) onTabClick(tab)
             }
             binding.layoutDesc.setOnClickListener {
+                val text = (binding.tvDesc.tag as? String).orEmpty()
+                if (text.isNotEmpty() && descFullLineCount > DESC_READER_MIN_LINES) {
+                    onDescReaderClick(text)
+                    return@setOnClickListener
+                }
                 if (onDescExpandClick()) {
                     applyDescExpanded(expanded = true)
                     binding.layoutDesc.requestFocus()
                     binding.root.requestLayout()
                 }
+            }
+            binding.layoutDesc.setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN || !descExpandedState) {
+                    return@setOnKeyListener false
+                }
+                val direction =
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_DPAD_DOWN -> 1
+                        KeyEvent.KEYCODE_DPAD_UP -> -1
+                        else -> return@setOnKeyListener false
+                    }
+                binding.scrollDesc.scrollByStep(direction = direction, repeatCount = event.repeatCount)
             }
 
             binding.cardUp.setOnFocusChangeListener { _, hasFocus ->
@@ -552,14 +578,26 @@ class VideoDetailHeaderAdapter(
         private fun bindDesc(desc: String?, expanded: Boolean) {
             val safeDesc = desc?.trim().takeIf { !it.isNullOrBlank() }
             binding.tvDesc.text = safeDesc ?: "暂无简介"
+            binding.tvDesc.tag = safeDesc
             lastDescLayoutKey = safeDesc
+            descFullLineCount = 0
             applyDescFocusable(expandable = false)
             applyDescExpanded(expanded = false, expandable = false)
             if (safeDesc == null) return
 
             binding.layoutDesc.post {
                 if (lastDescLayoutKey != safeDesc) return@post
-                val expandable = descLineCount(safeDesc) > DESC_COLLAPSED_TEXT_LINES
+                val lines = descLineCount(safeDesc)
+                descFullLineCount = lines
+                val expandable = lines > DESC_COLLAPSED_TEXT_LINES
+                binding.tvDescMoreIndicator.text =
+                    binding.root.context.getString(
+                        if (lines > DESC_READER_MIN_LINES) {
+                            blbl.cat3399.R.string.comment_read_full
+                        } else {
+                            blbl.cat3399.R.string.player_comment_expand
+                        },
+                    )
                 applyDescFocusable(expandable = expandable)
                 applyDescExpanded(expanded = expanded && expandable, expandable = expandable)
             }
@@ -571,13 +609,34 @@ class VideoDetailHeaderAdapter(
         }
 
         private fun applyDescExpanded(expanded: Boolean, expandable: Boolean = true) {
+            descExpandedState = expanded
             if (expanded) {
                 binding.tvDesc.maxLines = Int.MAX_VALUE
                 binding.tvDescMoreIndicator.isVisible = false
+                binding.scrollDesc.post { applyDescHeightCap() }
             } else {
                 binding.tvDesc.maxLines = DESC_COLLAPSED_TEXT_LINES
                 binding.tvDescMoreIndicator.isVisible = expandable
+                setDescScrollHeight(ViewGroup.LayoutParams.WRAP_CONTENT)
+                binding.scrollDesc.scrollTo(0, 0)
             }
+        }
+
+        private fun applyDescHeightCap() {
+            if (!descExpandedState) return
+            val metrics = binding.tvDesc.paint.fontMetricsInt
+            val baseLine = (metrics.descent - metrics.ascent).coerceAtLeast(1)
+            val lineHeight = (baseLine + binding.tvDesc.lineSpacingExtra).roundToInt().coerceAtLeast(1)
+            val cap = lineHeight * DESC_INLINE_MAX_LINES
+            val contentHeight = binding.tvDesc.height
+            setDescScrollHeight(if (contentHeight > cap) cap else ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        private fun setDescScrollHeight(height: Int) {
+            val params = binding.scrollDesc.layoutParams
+            if (params.height == height) return
+            params.height = height
+            binding.scrollDesc.layoutParams = params
         }
 
         private fun descLineCount(text: CharSequence): Int {
