@@ -16,12 +16,12 @@
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
 | [MyMaskKing/blbl-up](https://github.com/MyMaskKing/blbl-up) | main | `235cc24` | 49 ‡ | cherry-pick | 3 |
 | [hanjintao1996/blbl](https://github.com/hanjintao1996/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
-| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1（待定） |
+| [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
 | [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | 手动 | 2 |
-| [Adonis511/blbl](https://github.com/Adonis511/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 1（待定） |
+| [Adonis511/blbl](https://github.com/Adonis511/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 1 |
 | [souno-io/blbl](https://github.com/souno-io/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
 | [Bais233/blbl](https://github.com/Bais233/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
 
@@ -136,7 +136,7 @@
 
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
-| 41 | 追更合集：「我的」页合集 tab、合集详情页、接着上次的集数播 | 待定 | 和 Adonis511 部分重叠；带 4 个测试 |
+| 41 | 追更合集：「我的」页合集 tab、合集详情页、接着上次的集数播 | 确定 | 提交 `817d16c` 整个搬，带 4 个测试；卡片进度条另用 Adonis511 的 |
 
 不做：Bangumi 新番表（用 xmbl4399 的，见 39）。
 
@@ -174,7 +174,7 @@
 
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
-| 41 | 「我的 — 合集」（合集详情页网格显示、合集和收藏夹卡片显示进度条） | 待定 | 和 xiangagou163 部分重叠（两家都有合集 tab 和详情页）；「播放器里订阅」代码里没找到 |
+| 41 | 合集和收藏夹卡片显示进度条 | 确定 | 只要 `3f6144f`（进度条）和 `e36a2bb`（滚动跳回顶部的修复），改到 xiangagou163 的详情页上。它的合集 tab、详情页不要（和 xiangagou163 重复）；「播放器里订阅」代码里没找到 |
 
 ## souno-io/blbl
 
