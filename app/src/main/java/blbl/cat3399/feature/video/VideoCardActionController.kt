@@ -30,7 +30,8 @@ sealed interface VideoCardDismissBehavior {
      * Used by the player's playlist panel where "删除" means "remove from this queue".
      */
     data class RemoveFromPlayQueue(
-        val onRemoved: (stableKey: String) -> Unit,
+        /** 返回是否真的删掉了。 */
+        val onRemoved: (stableKey: String) -> Boolean,
     ) : VideoCardDismissBehavior
 }
 
@@ -182,8 +183,13 @@ class VideoCardActionController(
                 // Special case: RemoveFromPlayQueue is pure in-memory, no server call.
                 val removeFromPlayQueue = dismissBehavior as? VideoCardDismissBehavior.RemoveFromPlayQueue
                 if (removeFromPlayQueue != null) {
-                    removeFromPlayQueue.onRemoved(card.stableKey())
-                    AppToast.show(context, context.getString(R.string.video_card_action_remove_from_playlist_done))
+                    val stableKey = card.stableKey()
+                    if (removeFromPlayQueue.onRemoved(stableKey)) {
+                        onCardRemoved(stableKey)
+                        AppToast.show(context, context.getString(R.string.video_card_action_remove_from_playlist_done))
+                    } else {
+                        AppToast.show(context, context.getString(R.string.video_card_action_remove_from_playlist_unavailable))
+                    }
                     clearInFlight(actionKey)
                     return
                 }

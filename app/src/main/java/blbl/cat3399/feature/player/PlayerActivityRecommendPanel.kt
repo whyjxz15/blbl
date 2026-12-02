@@ -616,66 +616,22 @@ private fun PlayerActivity.focusBottomPanelPosition(position: Int) {
 }
 
 /**
- * Remove a card from the in-memory play queue (pageListItems + pageListUiCards) by stableKey.
- * Called by the playlist panel's "从播放列表删除" long-press action.
- * After removal, the panel is refreshed in place (no flicker) via onCardRemoved callback.
+ * 「从播放列表删除」：只从本次播放的播放列表（底部面板的「播放列表」栏）里拿掉，不碰服务端。
+ * 按面板上显示的卡片定位（[VideoCard.stableKey]），分 P / 合集、推荐两栏不支持删除，返回 false。
  */
-private fun PlayerActivity.removeCardFromPlayQueue(stableKey: String) {
-    // Find the index in pageListUiCards (which mirrors pageListItems).
-    val index =
-        pageListUiCards.indexOfFirst { card ->
-            val key =
-                buildString {
-                    append(card.bvid)
-                    append('|')
-                    append(card.cid ?: -1L)
-                    append('|')
-                    append(card.aid ?: -1L)
-                    append('|')
-                    append(card.epId ?: -1L)
-                    append('|')
-                    append(card.title)
-                }
-            key == stableKey
-        }
-    if (index < 0) {
-        // Fallback: try pageListItems directly (in case uiCards is empty/out of sync).
-        val itemIndex =
-            pageListItems.indexOfFirst { item ->
-                val key =
-                    buildString {
-                        append(item.bvid)
-                        append('|')
-                        append(item.cid ?: -1L)
-                        append('|')
-                        append(item.aid ?: -1L)
-                        append('|')
-                        append(item.epId ?: -1L)
-                        append('|')
-                        append(item.title.orEmpty())
-                    }
-                key == stableKey
-            }
-        if (itemIndex >= 0) {
-            pageListItems = pageListItems.toMutableList().also { it.removeAt(itemIndex) }
-            if (pageListUiCards.size == pageListItems.size + 1) {
-                // uiCards was one ahead (shouldn't happen normally, but be safe).
-                pageListUiCards = pageListUiCards.toMutableList().also { if (itemIndex < it.size) it.removeAt(itemIndex) }
-            }
-            // Adjust current playing index if needed.
-            if (pageListIndex >= itemIndex && pageListIndex > 0) {
-                pageListIndex--
-            }
-        }
-        return
+private fun PlayerActivity.removeCardFromPlayQueue(stableKey: String): Boolean {
+    if (bottomCardPanelKind != PlayerVideoListKind.PAGE) return false
+    val items = pageListItems
+    val displayed = resolvePlaylistUiCards(items = items, uiCards = pageListUiCards)
+    val index = displayed.indexOfFirst { it.stableKey() == stableKey }
+    if (index !in items.indices) return false
+    if (pageListUiCards.size == items.size) {
+        pageListUiCards = pageListUiCards.toMutableList().also { it.removeAt(index) }
     }
-
-    // Remove from both lists.
-    pageListUiCards = pageListUiCards.toMutableList().also { it.removeAt(index) }
-    pageListItems = pageListItems.toMutableList().also { if (index < it.size) it.removeAt(index) }
-
-    // Adjust current playing index if needed.
+    pageListItems = items.toMutableList().also { it.removeAt(index) }
+    // 删掉的在当前播放项之前（或就是当前项）时，当前下标前移一位，「下一个」仍是原来的下一个。
     if (pageListIndex >= index && pageListIndex > 0) {
         pageListIndex--
     }
+    return true
 }
