@@ -3,6 +3,7 @@ package blbl.cat3399.feature.video.comment
 import android.view.KeyEvent
 import android.view.View
 import blbl.cat3399.core.image.ImageLoader
+import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.FocusReturn
 
 internal data class VideoCommentImageViewerViews(
@@ -20,6 +21,7 @@ internal class VideoCommentImageViewerController(
     private val focusReturn = FocusReturn()
     private var pictures: List<VideoCommentPicture> = emptyList()
     private var index: Int = 0
+    private var imageLoadFailed: Boolean = false
 
     init {
         views.container.visibility = View.GONE
@@ -96,6 +98,7 @@ internal class VideoCommentImageViewerController(
         views.image.resetViewport()
         pictures = emptyList()
         index = 0
+        imageLoadFailed = false
 
         if (!restoreFocus) {
             focusReturn.clear()
@@ -120,12 +123,16 @@ internal class VideoCommentImageViewerController(
                 KeyEvent.KEYCODE_SETTINGS,
                 KeyEvent.KEYCODE_INFO,
                 KeyEvent.KEYCODE_GUIDE,
-                -> return true
+                    -> return true
 
                 KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER,
-                -> {
+                    -> {
+                    if (imageLoadFailed) {
+                        render()
+                        return true
+                    }
                     views.image.toggleDpadZoom()
                     return true
                 }
@@ -178,7 +185,7 @@ internal class VideoCommentImageViewerController(
                 KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_NUMPAD_ENTER,
-                -> return true
+                    -> return true
             }
         }
 
@@ -195,9 +202,27 @@ internal class VideoCommentImageViewerController(
         val idx = index.coerceIn(0, currentPictures.lastIndex)
         index = idx
         val picture = currentPictures[idx]
+
+        imageLoadFailed = false
         views.image.resetViewport()
         views.image.setSourceDimensions(width = picture.width, height = picture.height)
-        ImageLoader.loadInto(views.image, picture.url)
+        ImageLoader.loadInto(
+            view = views.image,
+            url = picture.url,
+            onComplete = { success ->
+                if (!isVisible() || pictures.getOrNull(index)?.url != picture.url) {
+                    return@loadInto
+                }
+
+                imageLoadFailed = !success
+                if (!success) {
+                    AppToast.show(views.container.context, "图片加载失败，按确认键重试")
+                }
+            },
+            // GIF / animated WebP comments keep their frames in the fullscreen viewer; the list
+            // thumbnails stay static on purpose (many small animations would decode at once).
+            allowAnimation = true,
+        )
         updateNavigationUi()
     }
 
