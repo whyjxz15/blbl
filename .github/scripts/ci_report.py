@@ -58,7 +58,8 @@ def test_results():
                 node = case.find("error")
             if node is not None:
                 failed += 1
-                body = (node.text or "").strip().splitlines()
+                noise = ("org.junit.", "java.base/", "jdk.internal.", "org.gradle.", "sun.reflect.", "kotlin.coroutines.")
+                body = [x for x in (node.text or "").strip().splitlines() if not x.strip().removeprefix("at ").startswith(noise)]
                 failures.append(
                     f"### {case.get('classname')}.{case.get('name')}\n"
                     + (node.get("message") or "")[:1500]
