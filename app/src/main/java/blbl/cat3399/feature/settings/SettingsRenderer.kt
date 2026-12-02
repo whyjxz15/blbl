@@ -236,6 +236,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.ConfigTransfer, "导入/导出配置", "打开", null),
                     SettingEntry(SettingId.LanConfigTransfer, "局域网导入/导出配置", "打开", "同一 WiFi 下用手机或电脑扫码传配置文件，电视上没有文件选择器时用"),
                     SettingEntry(SettingId.ClearLogin, "清除登录", loginStatusText(), null),
+                    SettingEntry(SettingId.GlobalBlacklistEnabled, "全站拉黑", if (prefs.globalBlacklistEnabled) "开" else "关", "屏蔽黑名单UP主在推荐/热点/动态中的视频"),
                 )
 
             "页面设置" ->

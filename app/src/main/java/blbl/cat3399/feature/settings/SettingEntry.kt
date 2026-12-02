@@ -20,6 +20,7 @@ enum class SettingId(
     ConfigTransfer("config_transfer"),
     LanConfigTransfer("lan_config_transfer"),
     ClearLogin("clear_login"),
+    GlobalBlacklistEnabled("global_blacklist_enabled"),
 
     // 页面设置
     StartupPage("startup_page"),

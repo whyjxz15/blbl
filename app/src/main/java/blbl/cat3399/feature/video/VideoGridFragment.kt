@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.core.api.BiliApi
+import blbl.cat3399.core.api.BlacklistCache
 import blbl.cat3399.core.api.WeeklyIssue
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.VideoCard
@@ -281,11 +282,12 @@ class VideoGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTarget {
                     )
 
                 val applied = result.appliedOrNull() ?: return@launch
-                applied.items.forEach { loadedStableKeys.add(it.stableKey()) }
+                val filteredItems = applied.items.filter { !BlacklistCache.isBlocked(it.ownerMid) }
+                filteredItems.forEach { loadedStableKeys.add(it.stableKey()) }
                 if (applied.isRefresh) {
-                    adapter.submit(applied.items)
-                } else if (applied.items.isNotEmpty()) {
-                    adapter.append(applied.items)
+                    adapter.submit(filteredItems)
+                } else if (filteredItems.isNotEmpty()) {
+                    adapter.append(filteredItems)
                 }
                 _binding?.let { b ->
                     b.recycler.postIfAlive(isAlive = { _binding === b && isResumed }) {

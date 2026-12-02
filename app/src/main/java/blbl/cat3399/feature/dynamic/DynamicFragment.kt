@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.core.api.BiliApi
+import blbl.cat3399.core.api.BlacklistCache
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.Following
 import blbl.cat3399.core.model.VideoCard
@@ -473,6 +474,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         val page = BiliApi.dynamicAllVideo(offset = currentOffset)
                         if (token != requestToken) return@launch
                         val visibleItems = VideoCardVisibilityFilter.filterVisibleFresh(page.items, loadedStableKeys)
+                            .filter { !BlacklistCache.isBlocked(it.ownerMid) }
                         nextOffset = page.nextOffset
                         endReached = nextOffset == null
                         if (visibleItems.isNotEmpty() || endReached || nextOffset == currentOffset || page.items.isEmpty()) {
@@ -494,6 +496,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         if (token != requestToken) return@launch
 
                         val visibleItems = VideoCardVisibilityFilter.filterVisibleFresh(page.items, loadedStableKeys)
+                            .filter { !BlacklistCache.isBlocked(it.ownerMid) }
                         nextPage = targetPage + 1
                         endReached = !page.hasMore
                         if (visibleItems.isNotEmpty() || endReached || page.items.isEmpty()) {
