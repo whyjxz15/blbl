@@ -70,6 +70,7 @@ import blbl.cat3399.core.model.DanmakuShield
 import blbl.cat3399.core.model.VideoCard
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
+import blbl.cat3399.core.prefs.VideoProgressStore
 import blbl.cat3399.core.ui.ActivityStackLimiter
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.BaseActivity
@@ -664,6 +665,14 @@ class PlayerActivity : BaseActivity() {
 
         if (shouldHistory && aid != null) trace?.log("report:history:enqueue", "sec=$progressSec reason=$reason")
         if (shouldHeartbeat) trace?.log("report:heartbeat:enqueue", "sec=$progressSec type=$heartbeatType reason=$reason")
+
+        // Save progress locally so collection/folder detail pages can display it immediately.
+        if (currentBvid.isNotBlank()) {
+            val durationSec = (exo.duration.coerceAtLeast(0L) / 1000L).toInt()
+            VideoProgressStore.saveProgress(currentBvid, progressSec, durationSec)
+            VideoProgressStore.persistNow(this)
+        }
+
         BlblApp.launchIo {
             recordPlaybackProgress(
                 mode = BiliClient.prefs.playbackHistoryMode,

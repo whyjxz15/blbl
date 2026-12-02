@@ -28,6 +28,8 @@ data class VideoCard(
     val progressSec: Long? = null,
     // True when the listing API marks this item as fully watched.
     val progressFinished: Boolean = false,
+    // Timestamp (epoch seconds) when this video was last played.
+    val lastPlayAt: Long? = null,
     // Optional recommendation/search routing id used by web feedback/report flows.
     val trackId: String? = null,
     // Optional editor's note rendered under the title. Used by "每周必看" (rcmd_reason).

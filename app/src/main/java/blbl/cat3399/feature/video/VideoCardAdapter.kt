@@ -13,6 +13,7 @@ import blbl.cat3399.R
 import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.model.VideoCard
+import blbl.cat3399.core.prefs.VideoProgressStore
 import blbl.cat3399.core.ui.DpadItemKeyHandler
 import blbl.cat3399.core.ui.cloneInUserScale
 import blbl.cat3399.core.ui.setDpadItemKeyHandler
@@ -30,10 +31,13 @@ class VideoCardAdapter(
     private val isSelected: ((VideoCard, Int) -> Boolean)? = null,
     // Renders the uploader as a chip (like the editor's-note row) instead of an "UP xxx" line.
     private val subtitleTagEnabled: Boolean = false,
+    /** When false, hide progress text labels and only show the pink bar. */
+    private val showProgressLabels: Boolean = true,
 ) : RecyclerView.Adapter<VideoCardAdapter.Vh>() {
     private val items = ArrayList<VideoCard>()
     private var expandedCardStableKey: String? = null
     private var selectedActionIndex: Int = 0
+    private var recyclerView: RecyclerView? = null
 
     private data class WatchProgressUi(
         val labelLeft: String,
@@ -94,6 +98,18 @@ class VideoCardAdapter(
 
     fun snapshot(): List<VideoCard> = items.toList()
 
+    /**
+     * Update progress views on currently visible ViewHolders by reading cache directly.
+     * Zero adapter notify — no scroll disruption.
+     */
+    fun updateVisibleProgress() {
+        val rv = recyclerView ?: return
+        for (i in 0 until itemCount) {
+            val vh = rv.findViewHolderForAdapterPosition(i) as? Vh ?: continue
+            vh.bindProgress(items[i])
+        }
+    }
+
     fun removeByStableKey(stableKey: String): Int {
         val index = items.indexOfFirst { stableKeyFor(it) == stableKey }
         if (index < 0) return -1
@@ -145,7 +161,18 @@ class VideoCardAdapter(
             onOverlayActionSelect = ::updateSelectedActionIndex,
             isOverlayExpanded = ::isOverlayExpanded,
             subtitleTagEnabled = subtitleTagEnabled,
+            showProgressLabels = showProgressLabels,
         )
+    }
+
+    override fun onAttachedToRecyclerView(rv: RecyclerView) {
+        super.onAttachedToRecyclerView(rv)
+        recyclerView = rv
+    }
+
+    override fun onDetachedFromRecyclerView(rv: RecyclerView) {
+        super.onDetachedFromRecyclerView(rv)
+        recyclerView = null
     }
 
     override fun onBindViewHolder(holder: Vh, position: Int) {
@@ -316,6 +343,7 @@ class VideoCardAdapter(
         private val onOverlayActionSelect: (Int) -> Unit,
         private val isOverlayExpanded: (VideoCard) -> Boolean,
         private val subtitleTagEnabled: Boolean,
+        private val showProgressLabels: Boolean,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var pointerDownForLongClick: Boolean = false
 
@@ -334,13 +362,15 @@ class VideoCardAdapter(
 
             binding.root.isSelected = isSelected?.invoke(item, position) == true
 
-            val watchProgressUi = buildWatchProgressUi(item)
+            // Check local progress cache and enrich item for rendering.
+            val effectiveItem = enrichFromCache(item)
+            val watchProgressUi = buildWatchProgressUi(effectiveItem)
             val coverLeftBottomText = item.coverLeftBottomText?.trim()
             val isEpisodeStyleCard = item.coverLeftBottomText != null
             binding.tvCoverLeftBottom.isVisible = watchProgressUi == null && coverLeftBottomText?.isNotBlank() == true
             binding.tvCoverLeftBottom.text = coverLeftBottomText.orEmpty()
-            binding.tvProgressLeft.isVisible = watchProgressUi != null
-            binding.tvProgressLeft.text = watchProgressUi?.labelLeft.orEmpty()
+            binding.tvProgressLeft.isVisible = showProgressLabels && watchProgressUi != null
+            binding.tvProgressLeft.text = if (showProgressLabels) watchProgressUi?.labelLeft.orEmpty() else ""
             binding.tvProgressTime.isVisible = watchProgressUi?.labelRight != null
             binding.tvProgressTime.text = watchProgressUi?.labelRight.orEmpty()
             binding.progressWatch.isVisible = watchProgressUi != null
@@ -378,7 +408,7 @@ class VideoCardAdapter(
 
             val viewCount = item.view?.takeIf { it > 0 }
             val danmakuCount = item.danmaku?.takeIf { it > 0 }
-            val showStats = !isEpisodeStyleCard && watchProgressUi == null && (viewCount != null || danmakuCount != null)
+            val showStats = !isEpisodeStyleCard && (viewCount != null || danmakuCount != null)
             binding.llStats.isVisible = showStats
             binding.ivStatPlay.isVisible = viewCount != null
             binding.tvView.isVisible = viewCount != null
@@ -433,8 +463,32 @@ class VideoCardAdapter(
                                 onItemFocusLost(item)
                             }
                         }
-                    }
                 }
+            }
+        }
+
+        /** Create a copy with progress fields populated from local cache, if available. */
+        private fun enrichFromCache(item: VideoCard): VideoCard {
+            val cached = VideoProgressStore.getCached(item.bvid) ?: return item
+            return item.copy(
+                progressSec = cached.progressSec,
+                durationSec = cached.durationSec.takeIf { it > 0 } ?: item.durationSec,
+            )
+        }
+
+        /** Lightweight partial rebind: only updates progress-related views. */
+        fun bindProgress(item: VideoCard) {
+            val effectiveItem = enrichFromCache(item)
+            val watchProgressUi = buildWatchProgressUi(effectiveItem)
+            val isEpisodeStyleCard = item.coverLeftBottomText != null
+            binding.tvCoverLeftBottom.isVisible = watchProgressUi == null && item.coverLeftBottomText?.trim()?.isNotBlank() == true
+            binding.tvProgressLeft.isVisible = showProgressLabels && watchProgressUi != null
+            binding.tvProgressLeft.text = if (showProgressLabels) watchProgressUi?.labelLeft.orEmpty() else ""
+            binding.tvProgressTime.isVisible = watchProgressUi?.labelRight != null
+            binding.tvProgressTime.text = watchProgressUi?.labelRight.orEmpty()
+            binding.progressWatch.isVisible = watchProgressUi != null
+            binding.progressWatch.progress = watchProgressUi?.progressPermille ?: 0
+            binding.tvDuration.isVisible = !isEpisodeStyleCard && watchProgressUi == null && item.durationSec > 0
         }
 
         private fun applyFixedSizing() {

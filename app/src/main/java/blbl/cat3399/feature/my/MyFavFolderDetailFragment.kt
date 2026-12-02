@@ -16,6 +16,7 @@ import blbl.cat3399.R
 import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.prefs.AppPrefs
 import blbl.cat3399.core.prefs.PlayAllOrder
+import blbl.cat3399.core.prefs.VideoProgressStore
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.BackButtonSizingHelper
 import blbl.cat3399.core.ui.DpadGridController
@@ -110,6 +111,7 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                         true
                     },
                     actionDelegate = actionController,
+                    showProgressLabels = false,
                 )
         }
         binding.recycler.adapter = adapter
@@ -362,8 +364,11 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                 if (token != requestToken) return@launch
                 visibleItems.forEach { loadedStableKeys.add(it.stableKey()) }
                 if (isRefresh) adapter.submit(visibleItems) else adapter.append(visibleItems)
-                maybeFocusFirstItem()
-                _binding?.recycler?.postIfAlive(isAlive = { _binding != null }) { dpadGridController?.consumePendingFocusAfterLoadMore() }
+                fetchProgressForItems(visibleItems)
+                _binding?.recycler?.postIfAlive(isAlive = { _binding != null }) {
+                    maybeFocusFirstItem()
+                    dpadGridController?.consumePendingFocusAfterLoadMore()
+                }
                 endReached = !hasMore
                 page = targetPage
             } catch (t: Throwable) {
@@ -374,6 +379,22 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
                 if (token == requestToken) _binding?.swipeRefresh?.isRefreshing = false
                 isLoadingMore = false
                 viewportFillMonitor?.scheduleCheck()
+            }
+        }
+    }
+
+    private fun fetchProgressForItems(items: List<blbl.cat3399.core.model.VideoCard>) {
+        if (items.isEmpty()) return
+        val ctx = context ?: return
+        val bvids = items.map { it.bvid }
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                VideoProgressStore.fetchProgress(bvids, ctx)
+                adapter.updateVisibleProgress()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.e("MyFavDetail", "progress fetch failed", e)
             }
         }
     }
