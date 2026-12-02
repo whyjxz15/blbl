@@ -1600,10 +1600,12 @@ class SettingsInteractionHandler(
                 }
             }
 
-            SettingId.ProjectUrl -> showProjectDialog()
+            SettingId.ProjectUrl -> showLinkDialog(title = "项目地址", url = SettingsConstants.PROJECT_URL)
+
+            SettingId.IssuesUrl -> showLinkDialog(title = "问题反馈", url = SettingsConstants.ISSUES_URL)
 
             SettingId.QqGroup -> {
-                copyToClipboard(label = "QQ交流群", text = SettingsConstants.QQ_GROUP, toastText = "已复制群号：${SettingsConstants.QQ_GROUP}")
+                copyToClipboard(label = "上游QQ交流群", text = SettingsConstants.QQ_GROUP, toastText = "已复制上游交流群群号：${SettingsConstants.QQ_GROUP}")
             }
 
             SettingId.PlayerKernelCheck -> handlePlayerKernelCheck()
@@ -2891,25 +2893,25 @@ class SettingsInteractionHandler(
                 ?: return
     }
 
-    private fun showProjectDialog() {
+    private fun showLinkDialog(title: String, url: String) {
         AppPopup.custom(
             context = activity,
-            title = "项目地址",
+            title = title,
             cancelable = true,
             actions =
                 listOf(
                     PopupAction(role = PopupActionRole.NEGATIVE, text = "关闭"),
                     PopupAction(role = PopupActionRole.NEUTRAL, text = "复制链接") {
-                        copyToClipboard(label = "项目地址", text = SettingsConstants.PROJECT_URL, toastText = "已复制项目地址")
+                        copyToClipboard(label = title, text = url, toastText = "已复制$title")
                     },
-                    PopupAction(role = PopupActionRole.POSITIVE, text = "打开链接") { openUrl(SettingsConstants.PROJECT_URL) },
+                    PopupAction(role = PopupActionRole.POSITIVE, text = "打开链接") { openUrl(url) },
                 ),
             preferredActionRole = PopupActionRole.POSITIVE,
             content = { dialogContext ->
                 val tv =
                     android.view.LayoutInflater.from(dialogContext)
                         .inflate(blbl.cat3399.R.layout.view_popup_message, null, false) as TextView
-                tv.text = SettingsConstants.PROJECT_URL
+                tv.text = url
                 tv
             },
         )

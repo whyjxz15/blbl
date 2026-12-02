@@ -107,6 +107,7 @@ enum class SettingId(
     PlayerKernelCheck("player_kernel_check"),
     AppVersion("app_version"),
     ProjectUrl("project_url"),
+    IssuesUrl("issues_url"),
     QqGroup("qq_group"),
     LogTag("log_tag"),
     ExportLogs("export_logs"),

@@ -506,7 +506,8 @@ class SettingsRenderer(
                 listOf(
                     SettingEntry(SettingId.AppVersion, "版本", BuildConfig.VERSION_NAME, null),
                     SettingEntry(SettingId.ProjectUrl, "项目地址", SettingsConstants.PROJECT_URL, null),
-                    SettingEntry(SettingId.QqGroup, "QQ交流群", SettingsConstants.QQ_GROUP, null),
+                    SettingEntry(SettingId.IssuesUrl, "问题反馈", SettingsConstants.ISSUES_URL, null),
+                    SettingEntry(SettingId.QqGroup, "上游QQ交流群", SettingsConstants.QQ_GROUP, "上游作者的交流群，合并版的问题请到「问题反馈」"),
                     SettingEntry(SettingId.LogTag, "日志标签", "BLBL", "用于 Logcat 过滤"),
                     SettingEntry(SettingId.ExportLogs, "导出日志", "保存文件", null),
                     SettingEntry(SettingId.UploadLogs, "上传日志", "点击上传", "打包并上传日志zip到开发者（含设备/版本/非登录配置元数据）"),
