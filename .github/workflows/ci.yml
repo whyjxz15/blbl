@@ -58,8 +58,15 @@ jobs:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
         run: |
+          # 复制粘贴时多带的空格、换行一律去掉（密钥是 base64，密码只有字母和数字，本来就不含空白）
+          SIGNING_STORE_PASSWORD="$(printf '%s' "$SIGNING_STORE_PASSWORD" | tr -d ' \t\r\n')"
           if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ]; then
-            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/signing.p12"
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/signing.p12"
+            if ! keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/signing.p12" -storepass "$SIGNING_STORE_PASSWORD" -alias blbl > /dev/null 2>&1; then
+              echo "::error::签名密钥打不开：检查 secrets 里的 SIGNING_KEYSTORE_BASE64 是否完整、SIGNING_STORE_PASSWORD 是否正确"
+              exit 1
+            fi
+            keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/signing.p12" -storepass "$SIGNING_STORE_PASSWORD" -alias blbl | grep -E "SHA256:" || true
             echo "SIGNING_STORE_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
             echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
             echo "has_key=true" >> "$GITHUB_OUTPUT"
