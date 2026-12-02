@@ -304,7 +304,10 @@ private fun PlayerActivity.preferredListPanelKindForPlaybackMode(): PlayerVideoL
                 currentBvid.isNotBlank() -> PlayerVideoListKind.RECOMMEND
                 else -> PlayerVideoListKind.PARTS
             }
-        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> PlayerVideoListKind.PARTS
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+        -> PlayerVideoListKind.PARTS
         else -> PlayerVideoListKind.PAGE
     }
 }

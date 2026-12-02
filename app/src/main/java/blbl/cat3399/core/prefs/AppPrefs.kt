@@ -1358,6 +1358,8 @@ class AppPrefs(context: Context) {
         const val PLAYER_PLAYBACK_MODE_LOOP_ONE = "loop_one"
         const val PLAYER_PLAYBACK_MODE_EXIT = "exit"
         const val PLAYER_PLAYBACK_MODE_PAGE_LIST = "page_list"
+        const val PLAYER_PLAYBACK_MODE_COLLECTION_LIST = "collection_list"
+        const val PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST = "multi_page_list"
         const val PLAYER_PLAYBACK_MODE_PARTS_LIST = "parts_list"
         const val PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND = "parts_list_then_recommend"
         const val PLAYER_PLAYBACK_MODE_RECOMMEND = "recommend"

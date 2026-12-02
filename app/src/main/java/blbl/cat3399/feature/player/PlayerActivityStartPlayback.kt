@@ -1090,6 +1090,33 @@ internal fun PlayerActivity.handlePlaybackEnded(engine: BlblPlayerEngine) {
 
     val mode = resolvedPlaybackMode()
 
+    // This mode means the current video's own multi-page list only. Do not send a single-page
+    // video or the final page through the OSD-blocked auto-next flow: both must close directly.
+    if (mode == AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST) {
+        if (!isPartsListAllowedByPlaybackMode(mode)) {
+            val loadingJob = partsListFetchJob
+            if (loadingJob?.isActive == true) {
+                val requestBvid = currentBvid
+                lifecycleScope.launch {
+                    loadingJob.join()
+                    if (currentBvid != requestBvid || player !== engine) return@launch
+                    val remainingDebounceMs = (lastEndedActionAtMs + 350L - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)
+                    if (remainingDebounceMs > 0L) delay(remainingDebounceMs)
+                    handlePlaybackEnded(engine)
+                }
+                return
+            }
+            finish()
+            return
+        }
+
+        val nextPartsIndex = partsListIndex + 1
+        if (nextPartsIndex !in partsListItems.indices && !hasMorePlaylistItems(PlayerVideoListKind.PARTS)) {
+            finish()
+            return
+        }
+    }
+
     when (mode) {
         AppPrefs.PLAYER_PLAYBACK_MODE_NONE -> Unit
 
@@ -1100,6 +1127,8 @@ internal fun PlayerActivity.handlePlaybackEnded(engine: BlblPlayerEngine) {
         AppPrefs.PLAYER_PLAYBACK_MODE_EXIT -> finish()
 
         AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND,
         AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND,

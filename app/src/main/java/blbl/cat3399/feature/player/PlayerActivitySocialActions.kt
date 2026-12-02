@@ -367,7 +367,10 @@ internal fun PlayerActivity.updatePlaylistControls() {
 
     val prevEnabled =
         when (playbackMode) {
-            AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> hasControlContext(PlayerVideoListKind.PARTS)
+            AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+            -> hasControlContext(PlayerVideoListKind.PARTS) && isPartsListAllowedByPlaybackMode(playbackMode)
             AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
                 hasControlContext(PlayerVideoListKind.PARTS) || hasControlContext(PlayerVideoListKind.PAGE)
             else -> hasControlContext(PlayerVideoListKind.PAGE)
@@ -375,7 +378,10 @@ internal fun PlayerActivity.updatePlaylistControls() {
     val nextEnabled =
         when (playbackMode) {
             AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND -> hasControlContext(PlayerVideoListKind.RECOMMEND)
-            AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> hasControlContext(PlayerVideoListKind.PARTS)
+            AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+            -> hasControlContext(PlayerVideoListKind.PARTS) && isPartsListAllowedByPlaybackMode(playbackMode)
             AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
                 hasControlContext(PlayerVideoListKind.PARTS) || hasControlContext(PlayerVideoListKind.RECOMMEND)
             AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST -> hasControlContext(PlayerVideoListKind.PAGE)
@@ -506,7 +512,10 @@ internal fun PlayerActivity.playNextByPlaybackMode(userInitiated: Boolean) {
     when (resolvedPlaybackMode()) {
         AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND -> playRecommendedNext(userInitiated = userInitiated)
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND -> playPartsNextThenRecommended(userInitiated = userInitiated)
-        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> playPartsNext(userInitiated = userInitiated)
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+        -> playPartsNextIfAllowed(userInitiated = userInitiated)
         AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST -> playNext(userInitiated = userInitiated)
 
         // Special rule: when mode is exit/none/loop-one, manual Next defaults to Page List.
@@ -521,7 +530,10 @@ internal fun PlayerActivity.playNextByPlaybackMode(userInitiated: Boolean) {
 
 internal fun PlayerActivity.playPrevByPlaybackMode(userInitiated: Boolean) {
     when (resolvedPlaybackMode()) {
-        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> playPartsPrev(userInitiated = userInitiated)
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+        -> playPartsPrevIfAllowed(userInitiated = userInitiated)
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
             if (partsListItems.isNotEmpty() && partsListIndex in partsListItems.indices) {
                 playPartsPrev(userInitiated = userInitiated)
@@ -530,6 +542,38 @@ internal fun PlayerActivity.playPrevByPlaybackMode(userInitiated: Boolean) {
             }
         else -> playPrev(userInitiated = userInitiated)
     }
+}
+
+private fun PlayerActivity.playPartsNextIfAllowed(userInitiated: Boolean) {
+    if (!isPartsListAllowedByPlaybackMode()) {
+        if (resolvedPlaybackMode() == AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST) {
+            val loadingJob = partsListFetchJob
+            if (loadingJob?.isActive == true) {
+                val requestBvid = currentBvid
+                lifecycleScope.launch {
+                    loadingJob.join()
+                    if (currentBvid != requestBvid) return@launch
+                    if (resolvedPlaybackMode() != AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST) return@launch
+                    playPartsNextIfAllowed(userInitiated)
+                }
+                return
+            }
+            if (userInitiated) AppToast.show(this, "无下一个分P，已退出播放器")
+            finish()
+            return
+        }
+        if (userInitiated) AppToast.show(this, "当前视频不属于所选播放列表")
+        return
+    }
+    playPartsNext(userInitiated = userInitiated)
+}
+
+private fun PlayerActivity.playPartsPrevIfAllowed(userInitiated: Boolean) {
+    if (!isPartsListAllowedByPlaybackMode()) {
+        if (userInitiated) AppToast.show(this, "当前视频不属于所选播放列表")
+        return
+    }
+    playPartsPrev(userInitiated = userInitiated)
 }
 
 internal fun PlayerActivity.playNext(userInitiated: Boolean) {

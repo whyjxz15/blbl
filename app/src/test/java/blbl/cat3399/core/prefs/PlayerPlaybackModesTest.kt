@@ -2,6 +2,7 @@ package blbl.cat3399.core.prefs
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerPlaybackModesTest {
@@ -12,6 +13,8 @@ class PlayerPlaybackModesTest {
             AppPrefs.PLAYER_PLAYBACK_MODE_EXIT,
             AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST,
             AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+            AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
             AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND,
             AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND,
         )
@@ -42,5 +45,23 @@ class PlayerPlaybackModesTest {
             AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST,
             AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST.takeIf { PlayerPlaybackModes.normalize(it) == it },
         )
+    }
+
+    @Test
+    fun every_picker_option_round_trips_and_has_distinct_label() {
+        for (code in PlayerPlaybackModes.ordered) {
+            assertEquals(code, PlayerPlaybackModes.normalize(code))
+        }
+        val labels = PlayerPlaybackModes.ordered.map(PlayerPlaybackModes::label)
+        assertEquals(labels.size, labels.toSet().size)
+    }
+
+    @Test
+    fun parts_list_stays_selectable_next_to_split_modes() {
+        // 番剧默认用 PARTS_LIST；它不在列表里时，播放器设置的选择框会高亮错项。
+        val ordered = PlayerPlaybackModes.ordered
+        assertTrue(AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST in ordered)
+        assertTrue(AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST in ordered)
+        assertTrue(AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST in ordered)
     }
 }

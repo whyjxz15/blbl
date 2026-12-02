@@ -41,10 +41,28 @@ internal sealed interface AutoNextTarget {
 private fun autoNextModeAllowsNext(mode: String): Boolean {
     return when (mode) {
         AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND,
         AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND,
         -> true
+
+        else -> false
+    }
+}
+
+internal fun PlayerActivity.isPartsListAllowedByPlaybackMode(mode: String = resolvedPlaybackMode()): Boolean {
+    return when (mode) {
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST ->
+            partsListItems.isNotEmpty() && partsListSource != "MultiPage"
+
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST ->
+            partsListItems.isNotEmpty() && partsListSource == "MultiPage"
+
+        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND,
+        -> partsListItems.isNotEmpty()
 
         else -> false
     }
@@ -73,6 +91,9 @@ private fun PlayerActivity.shouldShowAutoNextHintFallback(mode: String): Boolean
     val hasPendingRecommendResolution = hasPendingRecommendAutoNextResolution()
     return when (mode) {
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> hasPendingPartsResolution
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
+        -> hasPendingPartsResolution
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
             hasPendingPartsResolution || hasPendingRecommendResolution
         AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND -> hasPendingRecommendResolution
@@ -203,6 +224,8 @@ internal fun PlayerActivity.maybeWarmUpAutoNextTarget() {
 internal fun PlayerActivity.resolveAutoNextTargetByPlaybackMode(preloadRecommendation: Boolean): AutoNextTarget? {
     return when (resolvedPlaybackMode()) {
         AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST -> resolvePageAutoNextTarget()
+        AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
+        AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST,
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> resolvePartsAutoNextTarget()
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
             resolvePartsAutoNextTarget()
@@ -226,6 +249,7 @@ private fun PlayerActivity.resolvePageAutoNextTarget(): AutoNextTarget.Page? {
 }
 
 private fun PlayerActivity.resolvePartsAutoNextTarget(): AutoNextTarget.Parts? {
+    if (!isPartsListAllowedByPlaybackMode()) return null
     val list = partsListItems
     if (list.isEmpty() || partsListIndex !in list.indices) return null
     val nextIndex = partsListIndex + 1
