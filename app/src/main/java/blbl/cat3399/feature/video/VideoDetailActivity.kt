@@ -249,7 +249,7 @@ class VideoDetailActivity : BaseActivity() {
                     applyHeader()
                 },
                 onPartCardClick = { card, _ -> playPartByUiCard(card) },
-                onSeasonCardClick = { card, _ -> playSeasonByUiCard(card) },
+                onSeasonCardClick = { card, _ -> openSeasonDetailByUiCard(card) },
             )
 
         recommendAdapter =
@@ -771,7 +771,7 @@ class VideoDetailActivity : BaseActivity() {
         playPart(idx)
     }
 
-    private fun playSeasonByUiCard(card: blbl.cat3399.core.model.VideoCard) {
+    private fun openSeasonDetailByUiCard(card: blbl.cat3399.core.model.VideoCard) {
         val safeBvid = card.bvid.trim().takeIf { it.isNotBlank() }
         val safeCid = card.cid?.takeIf { it > 0L }
         val idx =
@@ -779,7 +779,17 @@ class VideoDetailActivity : BaseActivity() {
                 (safeCid != null && it.cid == safeCid) ||
                     (safeBvid != null && it.bvid.trim() == safeBvid)
             }.takeIf { it >= 0 } ?: return
-        playSeasonItem(idx)
+        val playlist = currentUgcSeasonItems
+        if (playlist.isEmpty()) return
+        val token =
+            PlayerPlaylistStore.put(
+                items = playlist,
+                index = idx,
+                source = "VideoDetail:ugc_season:${card.bvid}",
+                uiCards = currentUgcSeasonUiCards,
+                continuation = buildUgcSeasonPlaylistContinuation(currentUgcSeasonUiCards),
+            )
+        startActivity(buildVideoDetailIntent(card, playlistToken = token, playlistIndex = idx))
     }
 
     private fun cardStableKey(card: blbl.cat3399.core.model.VideoCard): String =

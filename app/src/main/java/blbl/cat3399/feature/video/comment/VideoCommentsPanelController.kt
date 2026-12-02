@@ -279,6 +279,7 @@ internal class VideoCommentsPanelController(
                     DpadGridController.Config(
                         isEnabled = { isActive() && !isThreadVisible() },
                         enableCenterLongPressToLongClick = true,
+                        requireFullyVisibleItemForFocus = true,
                     ),
             ).also { it.install() }
 
@@ -303,6 +304,7 @@ internal class VideoCommentsPanelController(
                     DpadGridController.Config(
                         isEnabled = { isActive() && isThreadVisible() },
                         enableCenterLongPressToLongClick = true,
+                        requireFullyVisibleItemForFocus = true,
                     ),
             ).also { it.install() }
     }

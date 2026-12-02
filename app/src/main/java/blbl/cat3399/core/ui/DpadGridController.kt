@@ -87,6 +87,11 @@ internal class DpadGridController(
          * move focus elsewhere). This helps prevent focus from "escaping" unexpectedly.
          */
         val consumeUpAtTopEdge: Boolean = true,
+        /**
+         * Require an item to be fully inside the RecyclerView viewport before it can receive
+         * focus. Use this for cards with focus-scale animations inside clipped containers.
+         */
+        val requireFullyVisibleItemForFocus: Boolean = false,
     )
 
     interface Callbacks {
@@ -724,6 +729,21 @@ internal class DpadGridController(
         val rootItem = recyclerView.findContainingItemView(itemView) ?: itemView
         val next = FocusFinder.getInstance().findNextFocus(recyclerView, rootItem, View.FOCUS_DOWN)
         if (next != null && FocusTreeUtils.isDescendantOf(next, recyclerView)) {
+            if (config.requireFullyVisibleItemForFocus) {
+                val nextItem = recyclerView.findContainingItemView(next) ?: next
+                if (!isFullyVisibleInRecycler(nextItem)) {
+                    val nextPosition = resolveAdapterPosition(next)
+                    if (nextPosition != null) {
+                        // FocusFinder can select the next card while it is still clipped at the
+                        // bottom edge. Route through the normal focus path so it scrolls fully
+                        // into the safe area before its focus-scale animation runs.
+                        // DPAD navigation must settle immediately. Smooth scrolling here leaves
+                        // focus on the old card during the animation and makes repeated DOWN
+                        // presses appear to stall.
+                        return scrollAndFocusAdapterPosition(nextPosition, smooth = false)
+                    }
+                }
+            }
             // Consume even when an in-grid next focus exists. Letting the system handle the event
             // can occasionally pick a "better" candidate outside the RecyclerView (e.g. sidebar),
             // especially during layout/adapter updates while the user is holding DPAD_DOWN.
@@ -944,6 +964,13 @@ internal class DpadGridController(
         val itemView = recyclerView.findContainingItemView(focused) ?: return false
         val next = FocusFinder.getInstance().findNextFocus(recyclerView, itemView, View.FOCUS_DOWN)
         if (next != null && FocusTreeUtils.isDescendantOf(next, recyclerView)) {
+            if (config.requireFullyVisibleItemForFocus) {
+                val nextItem = recyclerView.findContainingItemView(next) ?: next
+                if (!isFullyVisibleInRecycler(nextItem)) {
+                    val nextPosition = resolveAdapterPosition(next)
+                    if (nextPosition != null) return scrollAndFocusAdapterPosition(nextPosition, smooth = false)
+                }
+            }
             next.requestFocus()
             return true
         }
@@ -971,10 +998,15 @@ internal class DpadGridController(
         }
 
         recyclerView.findViewHolderForAdapterPosition(position)?.itemView?.let { itemView ->
-            // Avoid requesting focus while the target view is completely off-screen.
-            // RecyclerView will "jump" to make the focused view visible, which looks like a flash.
-            if (isPartiallyVisibleInRecycler(itemView) && itemView.requestFocus()) {
+            // A partially visible item is not sufficient for TV navigation: requesting focus here
+            // leaves the focused card clipped at the RecyclerView edge after its focus-scale runs.
+            if ((!config.requireFullyVisibleItemForFocus || isFullyVisibleInRecycler(itemView)) && itemView.requestFocus()) {
                 onFocused?.invoke()
+                return true
+            }
+            if (config.requireFullyVisibleItemForFocus && isPartiallyVisibleInRecycler(itemView)) {
+                scrollItemFullyIntoView(itemView, smooth)
+                retryFocusAdapterPosition(position, attemptsLeft = focusRetryMaxAttempts, onFocused = onFocused)
                 return true
             }
         }
@@ -1002,11 +1034,14 @@ internal class DpadGridController(
         }
 
         recyclerView.findViewHolderForAdapterPosition(position)?.itemView?.let { itemView ->
-            // Only request focus once the target is at least partially visible, otherwise RecyclerView
-            // may perform an immediate scroll-to-visible (no smooth animation) which looks like a flash.
-            if (isPartiallyVisibleInRecycler(itemView) && itemView.requestFocus()) {
+            // Do not focus a card until it is completely inside the viewport. In particular, this
+            // prevents the last card in a TV list from being focused while its lower edge is clipped.
+            if ((!config.requireFullyVisibleItemForFocus || isFullyVisibleInRecycler(itemView)) && itemView.requestFocus()) {
                 onFocused?.invoke()
                 return
+            }
+            if (config.requireFullyVisibleItemForFocus && isPartiallyVisibleInRecycler(itemView)) {
+                scrollItemFullyIntoView(itemView, smooth = true)
             }
         }
 
@@ -1047,6 +1082,27 @@ internal class DpadGridController(
         val childTop = itemView.top
         val childBottom = itemView.bottom
         return childBottom > parentTop && childTop < parentBottom
+    }
+
+    private fun isFullyVisibleInRecycler(itemView: View): Boolean {
+        val parentH = recyclerView.height
+        if (parentH <= 0) return false
+        val parentTop = recyclerView.paddingTop
+        val parentBottom = parentH - recyclerView.paddingBottom
+        return itemView.top >= parentTop && itemView.bottom <= parentBottom
+    }
+
+    private fun scrollItemFullyIntoView(itemView: View, smooth: Boolean) {
+        val parentTop = recyclerView.paddingTop
+        val parentBottom = recyclerView.height - recyclerView.paddingBottom
+        val delta =
+            when {
+                itemView.top < parentTop -> itemView.top - parentTop
+                itemView.bottom > parentBottom -> itemView.bottom - parentBottom
+                else -> 0
+            }
+        if (delta == 0) return
+        if (smooth) recyclerView.smoothScrollBy(0, delta) else recyclerView.scrollBy(0, delta)
     }
 
     private fun spanCountForLayoutManager(): Int? {
