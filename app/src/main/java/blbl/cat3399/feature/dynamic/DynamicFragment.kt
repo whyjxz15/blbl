@@ -86,6 +86,13 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     private val loadedFollowMids = HashSet<Long>()
     private var followingListController: DpadGridController? = null
 
+    // 热点预加载缓存
+    private var hotCache: MutableList<blbl.cat3399.core.model.VideoCard> = mutableListOf()
+    private var hotCacheOffset: String? = null
+    private var hotCacheEndReached: Boolean = false
+    private val hotCacheBvids = HashSet<String>()
+    private var hotPreloadJob: kotlinx.coroutines.Job? = null
+
     private var pendingFocusFirstFeedCardAfterRefresh: Boolean = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -267,8 +274,9 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
     }
 
     private fun buildFollowingUiList(): List<FollowingAdapter.FollowingUi> {
-        val items = ArrayList<FollowingAdapter.FollowingUi>(baseFollowings.size + 1)
+        val items = ArrayList<FollowingAdapter.FollowingUi>(baseFollowings.size + 2)
         items += FollowingAdapter.FollowingUi(FollowingAdapter.MID_ALL, "所有", null, isAll = true)
+        items += FollowingAdapter.FollowingUi(FollowingAdapter.MID_HOT, "热点", null, isHot = true)
         val orderedFollowings = orderedFollowings()
         for (following in orderedFollowings) {
             val mid = following.mid
@@ -339,6 +347,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 userMid = mid
                 resetAndLoadFollowings()
                 if (resetFeed) resetAndLoadFeed() else loadMoreFeed()
+                preloadHotCache()
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.e("Dynamic", "load failed", t)
@@ -457,6 +466,37 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         loadMoreFeed()
     }
 
+    private fun preloadHotCache() {
+        hotPreloadJob?.cancel()
+        hotCache.clear()
+        hotCacheBvids.clear()
+        hotCacheOffset = null
+        hotCacheEndReached = false
+        hotPreloadJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                repeat(10) {
+                    val page = BiliApi.dynamicAllVideo(offset = hotCacheOffset)
+                    hotCacheOffset = page.nextOffset
+                    hotCacheEndReached = hotCacheOffset == null
+                    page.items.forEach { card ->
+                        if (hotCacheBvids.add(card.bvid)) {
+                            if ((card.view ?: 0L) >= 100_000 || (card.danmaku ?: 0L) >= 500) {
+                                if (!BlacklistCache.isBlocked(card.ownerMid)) {
+                                    hotCache.add(card)
+                                }
+                            }
+                        }
+                    }
+                    if (hotCacheEndReached || hotCache.size >= 24) return@repeat
+                }
+                AppLog.d("Dynamic", "hot preload done: ${hotCache.size} items cached")
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLog.e("Dynamic", "hot preload failed", t)
+            }
+        }
+    }
+
     private fun loadMoreFeed() {
         if (isLoadingMore || endReached) return
         if (selectedMid == 0L) {
@@ -483,6 +523,51 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                             break
                         }
                         currentOffset = nextOffset
+                    }
+                } else if (selectedMid == FollowingAdapter.MID_HOT) {
+                    // 立即消费已有预加载缓存，不等全部预加载完成
+                    if (hotCache.isEmpty() && hotPreloadJob?.isActive == true) {
+                        context?.let { AppToast.show(it, "热点加载中…") }
+                        // 缓存为空但预加载在跑：短暂等待，每200ms检查一次，最多等2秒
+                        var waited = 0
+                        while (hotCache.isEmpty() && hotPreloadJob?.isActive == true && waited < 2000) {
+                            kotlinx.coroutines.delay(200)
+                            waited += 200
+                        }
+                    }
+                    if (hotCache.isNotEmpty()) {
+                        val cached = hotCache.toList()
+                        hotCache.clear()
+                        // 预加载未结束时不覆盖 offset，让后续 loadMore 走网络兜底
+                        if (hotPreloadJob?.isActive != true) {
+                            nextOffset = hotCacheOffset
+                            endReached = hotCacheEndReached
+                        }
+                        val fresh = VideoCardVisibilityFilter.filterVisibleFresh(cached, loadedStableKeys)
+                        fresh.forEach { loadedStableKeys.add(it.stableKey()) }
+                        videoAdapter.append(fresh)
+                    } else {
+                        if (videoAdapter.itemCount == 0) {
+                            context?.let { AppToast.show(it, "热点加载中…") }
+                        }
+                        val accumulated = mutableListOf<blbl.cat3399.core.model.VideoCard>()
+                        repeat(10) {
+                            val page = BiliApi.dynamicAllVideo(offset = nextOffset)
+                            if (token != requestToken) return@launch
+                            nextOffset = page.nextOffset
+                            endReached = nextOffset == null
+                            val fresh = VideoCardVisibilityFilter.filterVisibleFresh(page.items, loadedStableKeys)
+                            fresh.forEach { card ->
+                                loadedStableKeys.add(card.stableKey())
+                                if (!BlacklistCache.isBlocked(card.ownerMid) &&
+                                    ((card.view ?: 0L) >= 100_000 || (card.danmaku ?: 0L) >= 500)
+                                ) {
+                                    accumulated.add(card)
+                                }
+                            }
+                            if (endReached || accumulated.size >= 12) return@repeat
+                        }
+                        videoAdapter.append(accumulated)
                     }
                 } else {
                     var targetPage = nextPage.coerceAtLeast(1)
@@ -531,6 +616,15 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
             } finally {
                 if (token == requestToken) _binding?.swipeRefresh?.isRefreshing = false
                 isLoadingMore = false
+                // 热点模式预加载：加载完后如果内容不多，提前拉取下一批
+                if (token == requestToken && selectedMid == FollowingAdapter.MID_HOT && !endReached) {
+                    val lm = _binding?.recyclerDynamic?.layoutManager as? GridLayoutManager
+                    val total = videoAdapter.itemCount
+                    val lastVisible = lm?.findLastVisibleItemPosition() ?: 0
+                    if (total - lastVisible - 1 <= 16) {
+                        loadMoreFeed()
+                    }
+                }
             }
         }
     }
