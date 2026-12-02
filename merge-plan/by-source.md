@@ -20,7 +20,7 @@
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
-| [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | 手动 | 1 |
+| [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | 手动 | 2 |
 | [Adonis511/blbl](https://github.com/Adonis511/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 1（待定） |
 | [souno-io/blbl](https://github.com/souno-io/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
 | [Bais233/blbl](https://github.com/Bais233/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
@@ -168,8 +168,7 @@
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
 | 39 | Bangumi 新番表（TV 动画、其他动画两个 tab，评分、流派、总集数、隐藏无评分） | 确定 | 手动移植。参照 xiangagou163 的新番表测试补写单元测试。不要日剧、欧美剧、华语剧、韩剧、电影 tab。附带的默认值改动保留 8 项（弹幕字号、不全屏、每行卡片数、动态页卡片数、番剧卡片数、弹幕占屏比、播放模式、首页隐藏番剧 / 影视）；默认主题强调色紫→蓝待定，聊到主题时再定 |
-
-清单外：接入系统媒体会话（媒体键、车机方向盘），待讨论（见 by-feature 待定事项）。
+| 68 | 接入系统媒体会话（蓝牙耳机 / 音箱、车机、系统通知栏和媒体中心控制播放） | 确定 | 原样移植提交 `1d2bb36`。「上一首」= 播放超过 3 秒回到开头，3 秒内没反应；「下一首」= 按播放模式播下一个。只在播放页、只支持 ExoPlayer，不做后台播放 |
 
 ## Adonis511/blbl ‡
 
@@ -196,3 +195,9 @@
 | # | 功能 | 状态 | 备注 |
 |---|---|---|---|
 | 66 | 空降助手按 PiliPlus 补功能 | 确定 | 补 9 项：① 每类片段单独选处理方式（总是跳过 / 跳过一次 / 手动跳过并显示跳过按钮 / 仅显示 / 禁用）② 每类片段在进度条上用不同颜色，可改 ③ 最短片段时长 ④ 跳过后提示，可关 ⑤ 给片段投票（好 / 差）⑥ 上报跳过次数，可关 ⑦ 您的信息（从服务器查：您提交了几个片段、为大家节省了几次、节省多少时间）⑧ 服务器状态检查 ⑨ 用户 ID 查看、修改、随机重新生成（基础代码会自动生成但设置里看不到） |
+
+## 本仓库自己的改动（不是移植）
+
+| # | 改动 | 状态 | 备注 |
+|---|---|---|---|
+| 69 | 频道加键 = 上一曲键的功能，频道减键 = 下一曲键的功能 | 确定 | 只在播放页；上一曲、下一曲键保留原功能。同时写进 Wiki 遥控按键两页 |
