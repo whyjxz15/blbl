@@ -101,7 +101,7 @@
 
 ## 应用内检查更新
 
-> ⚠️ 内置的检查更新已改成查本仓库的 Releases（[合并清单](merge-plan/by-feature.md)第 69、60 项），但 Releases 还没发过正式版。在那之前，请从 Actions 下载安装包。
+> 安装包在本仓库的 [Releases](https://github.com/whyjxz15/blbl/releases) 下载：默认装普通包 `blbl-版本号-release.apk`；想和上游官方版同时装，装带「-clone-」的。签名和上游不同，装过上游版本又不用 clone 版的，要先卸载。App 内的检查更新查的也是这里（[合并清单](merge-plan/by-feature.md)第 69、60 项）。
 
 ## GitHub Actions
 

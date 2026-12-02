@@ -7,7 +7,7 @@ name: 编译和单元测试
 #   一共 4 个包，上传到本次运行页面的 Artifacts。不发 Releases。在网页上手动运行也一样。
 # - [发布]：正式版。和 [出包] 一样出 4 个包，测试全部通过后，在本仓库 Releases 发正式版（不标测试版），
 #   附带 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 releases.json。说明文字取这次提交说明第一行以下的内容。
-#   注意：只改 .md 的推送不会触发本工作流，带 [发布] 的提交要改到别的文件。
+#   注意：只改 .md 的推送不会触发本工作流（CHANGELOG.md 除外），带 [发布] 的提交要改到 CHANGELOG.md 或别的文件。
 #
 # 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
 # 文件名：blbl-<版本号>-[clone-]<release|debug>.apk，和 App 内检查更新认的一致（ApkUpdater.apkAssetNameFor）。
@@ -15,10 +15,13 @@ name: 编译和单元测试
 on:
   push:
     branches: ["**"]
-    paths-ignore:
-      - "**.md"
-      - "merge-plan/**"
-      - "example-pic/**"
+    # 只改说明文档的推送不运行；CHANGELOG.md 例外，发正式版时总要改它（后面的规则优先）
+    paths:
+      - "**"
+      - "!**.md"
+      - "!merge-plan/**"
+      - "!example-pic/**"
+      - "CHANGELOG.md"
   pull_request:
   workflow_dispatch:
 
