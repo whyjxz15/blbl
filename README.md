@@ -101,7 +101,7 @@
 
 ## GitHub Actions
 
-**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试。平时不保留安装包；需要试装时，推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行），两个包才会出现在该次运行页面的 Artifacts 里（`blbl-release-apk`、`blbl-debug-apk`）。不发布 Release。两个包用仓库里的固定签名（`app/signing/blbl-merge.p12`），可以直接覆盖安装、互相切换不丢数据；和上游签名不同，装过上游版本的要先卸载。
+**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试。平时不保留安装包；需要试装时，推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行），两个包才会出现在该次运行页面的 Artifacts 里（`blbl-release-apk`、`blbl-debug-apk`），这是试装包，不发布 Release。试装没问题后，才在本仓库 Releases 发正式版（还没做）。两个包用仓库里的固定签名（`app/signing/blbl-merge.p12`），可以直接覆盖安装、互相切换不丢数据；和上游签名不同，装过上游版本的要先卸载。
 
 以下是上游原有的工作流，都需要手动触发（workflow_dispatch）：
 
