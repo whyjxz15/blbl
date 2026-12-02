@@ -34,6 +34,9 @@ internal class PlayerDebugMetrics {
     var renderFpsLastAtMs: Long? = null
     var renderedFramesLastCount: Int? = null
     var renderedFramesLastAtMs: Long? = null
+    var droppedFramesLastCount: Long? = null
+    var droppedFramesLastAtMs: Long? = null
+    var droppedFramesPerSecond: Float? = null
 
     fun reset() {
         cdnHost = null
@@ -44,6 +47,9 @@ internal class PlayerDebugMetrics {
         videoInputHeight = null
         videoInputFps = null
         droppedFramesTotal = 0L
+        droppedFramesLastCount = null
+        droppedFramesLastAtMs = null
+        droppedFramesPerSecond = null
         rebufferCount = 0
         lastPlaybackState = Player.STATE_IDLE
         renderFps = null

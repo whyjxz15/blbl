@@ -2610,6 +2610,11 @@ class LivePlayerActivity : BaseActivity() {
 
             append("res=").append(buildDebugResolutionText(exo, trackFormat))
             append(" fps=").append(formatDebugFps(debug.renderFps) ?: formatDebugFps(debug.videoInputFps ?: trackFormat?.frameRate) ?: "-")
+            if (debug.renderFps != null) {
+                (debug.videoInputFps ?: trackFormat?.frameRate)?.takeIf { it > 0f }?.let { sourceFps ->
+                    append('/').append(formatDebugFps(sourceFps))
+                }
+            }
             append(" br=").append(formatBitrateKbps(brBps))
             appendCdnHostLine(this)
 
@@ -2620,7 +2625,13 @@ class LivePlayerActivity : BaseActivity() {
 
             append("decoder=").append(shortenDebugValue(debug.videoDecoderName ?: "-", maxChars = 64))
             append(" drop=").append(debug.droppedFramesTotal)
+            debug.droppedFramesPerSecond?.let { rate ->
+                append("(+").append(String.format(Locale.US, "%.1f", rate)).append("/s)")
+            }
             append(" rebuffer=").append(debug.rebufferCount)
+            liveLagMs?.let { lagMs ->
+                append(" lag=").append(String.format(Locale.US, "%.1fs", lagMs / 1000f))
+            }
             append('\n')
 
             appendLiveHlsDebug(this)
@@ -2673,6 +2684,9 @@ class LivePlayerActivity : BaseActivity() {
             }
             append(" vCache=").append(snap.videoCachedDurationMs.coerceAtLeast(0L)).append("ms")
             append(" aCache=").append(snap.audioCachedDurationMs.coerceAtLeast(0L)).append("ms")
+            liveLagMs?.let { lagMs ->
+                append(" lag=").append(String.format(Locale.US, "%.1fs", lagMs / 1000f))
+            }
             append('\n')
 
             appendDanmakuDebug(this)
@@ -2684,6 +2698,7 @@ class LivePlayerActivity : BaseActivity() {
         sb.append("room=").append(realRoomId)
         sb.append(" qn=").append(play?.currentQn ?: 0)
         sb.append(" line=").append(session.lineOrder)
+        sb.append(" fmt=").append(liveStreamFormat)
         sb.append(" state=").append(state)
         sb.append(" playing=").append(isPlaying)
         sb.append(" pwr=").append(playWhenReady)
@@ -2786,7 +2801,20 @@ class LivePlayerActivity : BaseActivity() {
         val nowMs = SystemClock.elapsedRealtime()
         val counters = exo.videoDecoderCounters ?: return
         counters.ensureUpdated()
-        debug.droppedFramesTotal = maxOf(debug.droppedFramesTotal, counters.droppedBufferCount.toLong())
+        val dropped = counters.droppedBufferCount.toLong()
+        debug.droppedFramesTotal = maxOf(debug.droppedFramesTotal, dropped)
+        val lastDropped = debug.droppedFramesLastCount
+        val lastDroppedAt = debug.droppedFramesLastAtMs
+        if (lastDropped != null && lastDroppedAt != null) {
+            val deltaMs = nowMs - lastDroppedAt
+            if (deltaMs in 1..10_000L) {
+                val instant = (dropped - lastDropped).coerceAtLeast(0L) * 1000f / deltaMs.toFloat()
+                debug.droppedFramesPerSecond =
+                    debug.droppedFramesPerSecond?.let { it * 0.6f + instant * 0.4f } ?: instant
+            }
+        }
+        debug.droppedFramesLastCount = dropped
+        debug.droppedFramesLastAtMs = nowMs
 
         val count = counters.renderedOutputBufferCount
         val lastCount = debug.renderedFramesLastCount
