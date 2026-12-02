@@ -7,7 +7,7 @@
 - 基础代码：上游 [cat3399/blbl](https://github.com/cat3399/blbl) 的 `main`，提交 `8aac673`（2026-11-17）。本仓库 `main` 与之相同。
 - 合并方式：能 cherry-pick 的按提交 cherry-pick；比较时拿衍生项目和它的分叉点比，不拿上游 HEAD 比。
 - 硬性要求：合并后 minSdk 不高于 23（Android 6.0）。
-- 移植顺序：先搬能直接 cherry-pick 的来源，一个来源搬完再搬下一个；再搬分叉点较老的（‡）；然后手动移植 y3881811、XingBili（†）；再照参照项目重写（§）；最后做 README「本仓库新增」里的几项。
+- 移植顺序：最先做 69（检查更新改查本仓库 Releases）和发 Releases 正式版需要的部分，Releases 等 69 搬进来以后才开始发；之后先搬能直接 cherry-pick 的来源，一个来源搬完再搬下一个；再搬分叉点较老的（‡）；然后手动移植 y3881811、XingBili（†）；再照参照项目重写（§）；最后做 README「本仓库新增」里的几项。
 - 版本号和 CHANGELOG：版本号为「0.1.29-merge.编译次数」；`CHANGELOG.md` 最上面一节「0.1.29-merge」，每搬完一个来源，按来源列出搬进来的功能并写明出处，本仓库新增的功能单独一组，上游原有记录不动。
 - 检查更新、applicationId、上传日志（原待定事项）：检查更新改查本仓库 Releases（69，镜像用 60）；applicationId 保持 `blbl.cat3399`，另出 `blbl.cat3399.clone` 版，文件名中间带「-clone-」，桌面名字不改；安装包里没有原生代码，不分 universal / arm64-v8a / armeabi-v7a / x86，每种都只出一个通用包（上游也是）；IjkPlayer 插件依次从本仓库 Releases、上游作者的服务器、上游作者的 IjkPlayer 发布页下载（记在 README）；上传日志去掉（各来源都没有自己的日志服务器，13 个仍发到上游，Bais233、XingBili 关掉，bswy311 删掉），导出日志和局域网日志保留。后两项是本仓库新增，记在 README
 - 提交方式：每个功能一个提交，cherry-pick 的保留原作者；都提交在本分支上，每搬完一个来源推送一次；不另开 PR。
@@ -141,7 +141,7 @@
 | 60 | 更新时自动选最快的下载源 | bswy311 | 确定 | 镜像用在 69 的本仓库 Releases 上 |
 | 61 | 性能监控 | y3881811 † | 确定 | |
 | 62 | 输入诊断 | y3881811 † | 确定 | |
-| 69 | 检查更新改查本仓库的 GitHub Releases | xiangagou163 | 确定 | 用 xiangagou163（提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`），地址改成本仓库；国内镜像用 60（bswy311 的测速选最快下载源）。69 搬进来后，CI 出包时同时在本仓库 Releases 发布一个版本，包的文件名要和它认的一致；clone 版要下载带「-clone-」的包；它比较版本时只认「0.1.29」，要改成连「-merge.」后面的编译次数一起比；它跳过测试版（pre-release），更新说明用 Release 的说明文字 |
+| 69 | 检查更新改查本仓库的 GitHub Releases | xiangagou163 | 确定 | 用 xiangagou163（提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`），地址改成本仓库；国内镜像用 60（bswy311 的测速选最快下载源）。69 搬进来后，CI 出包时同时在本仓库 Releases 发布一个版本，包的文件名要和它认的一致；clone 版要下载带「-clone-」的包；它比较版本时只认「0.1.29」，要改成连「-merge.」后面的编译次数一起比；它跳过测试版（pre-release），更新说明用 Release 的说明文字【已搬：`4253945`（原提交）、`85bc896`（适配）；国内镜像等 60】 |
 
 ## 十二、外观
 

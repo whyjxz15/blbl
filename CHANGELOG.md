@@ -4,7 +4,13 @@
 
 合并版，进行中。基于上游 0.1.29 之后的 `main`（提交 `8aac673`），合并多个衍生项目的功能。版本号后面的数字是编译次数。每搬完一个来源，就把搬进来的功能按来源列在下面，并写明出处。
 
-还没有搬进来的功能。
+### 搬进来的功能
+
+- xiangagou163：检查更新改查本仓库的 GitHub Releases（[xiangagou163/blbl](https://github.com/xiangagou163/blbl)）
+
+### 本仓库新增
+
+- 另出 clone 版（applicationId `blbl.cat3399.clone`），能和上游官方版同时装
 
 ## 0.1.29
 
