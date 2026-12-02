@@ -123,6 +123,7 @@ class VideoGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTarget {
         }
         binding.recycler.adapter = adapter
         binding.recycler.setHasFixedSize(true)
+        binding.recycler.setItemViewCacheSize(6)
         binding.recycler.layoutManager = GridLayoutManager(requireContext(), spanCountForWidth())
         (binding.recycler.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
         binding.recycler.clearOnScrollListeners()
@@ -138,7 +139,7 @@ class VideoGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTarget {
                     val total = adapter.itemCount
                     if (total <= 0) return
 
-                    if (total - lastVisible - 1 <= 8) {
+                    if (total - lastVisible - 1 <= 20) {
                         AppLog.d("VideoGrid", "near end source=$source rid=$rid t=${SystemClock.uptimeMillis()}")
                         loadNextPage()
                     }
@@ -324,6 +325,16 @@ class VideoGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTarget {
                 context?.let { AppToast.show(it, getString(R.string.error_load_retry)) }
             } finally {
                 if (isRefresh && paging.snapshot().generation == startGen) _binding?.swipeRefresh?.isRefreshing = false
+                // 加载完成后立即检查是否需要预取下一页
+                val lm = _binding?.recycler?.layoutManager as? GridLayoutManager
+                val s = paging.snapshot()
+                if (lm != null && !s.isLoading && !s.endReached) {
+                    val lastVisible = lm.findLastVisibleItemPosition()
+                    val total = adapter.itemCount
+                    if (total > 0 && total - lastVisible - 1 <= 20) {
+                        loadNextPage()
+                    }
+                }
                 AppLog.d(
                     "VideoGrid",
                     "loadNextPage end source=$source rid=$rid page=${paging.snapshot().nextKey.page} refresh=$isRefresh t=${SystemClock.uptimeMillis()}",

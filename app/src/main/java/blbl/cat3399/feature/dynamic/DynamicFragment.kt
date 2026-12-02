@@ -194,6 +194,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 actionDelegate = actionController,
             )
         binding.recyclerDynamic.setHasFixedSize(true)
+        binding.recyclerDynamic.setItemViewCacheSize(6)
         binding.recyclerDynamic.layoutManager = GridLayoutManager(requireContext(), spanCountForWidth())
         binding.recyclerDynamic.adapter = videoAdapter
         (binding.recyclerDynamic.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
@@ -345,8 +346,13 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                 }
 
                 userMid = mid
-                resetAndLoadFollowings()
-                if (resetFeed) resetAndLoadFeed() else loadMoreFeed()
+                // 并行加载关注列表和 Feed，减少等待时间
+                val followingsJob = async { resetAndLoadFollowings() }
+                val feedJob = async {
+                    if (resetFeed) resetAndLoadFeed() else loadMoreFeed()
+                }
+                followingsJob.await()
+                feedJob.await()
                 preloadHotCache()
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
@@ -453,6 +459,8 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         }
     }
 
+    private var pendingResetSubmit: Boolean = false
+
     private fun resetAndLoadFeed() {
         dynamicGridController?.clearPendingFocusAfterLoadMore()
         loadedStableKeys.clear()
@@ -461,9 +469,19 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
         endReached = false
         isLoadingMore = false
         requestToken++
-        videoAdapter.submit(emptyList())
+        pendingResetSubmit = true  // 延迟清空，等新数据到达后再 submit
         _binding?.swipeRefresh?.isRefreshing = true
         loadMoreFeed()
+    }
+
+    /** 刷新时用 submit 替换旧数据（避免闪空），翻页用 append 追加。 */
+    private fun VideoCardAdapter.appendOrSubmit(list: List<blbl.cat3399.core.model.VideoCard>) {
+        if (pendingResetSubmit) {
+            pendingResetSubmit = false
+            submit(list)
+        } else {
+            append(list)
+        }
     }
 
     private fun preloadHotCache() {
@@ -519,7 +537,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         endReached = nextOffset == null
                         if (visibleItems.isNotEmpty() || endReached || nextOffset == currentOffset || page.items.isEmpty()) {
                             visibleItems.forEach { loadedStableKeys.add(it.stableKey()) }
-                            videoAdapter.append(visibleItems)
+                            videoAdapter.appendOrSubmit(visibleItems)
                             break
                         }
                         currentOffset = nextOffset
@@ -545,7 +563,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         }
                         val fresh = VideoCardVisibilityFilter.filterVisibleFresh(cached, loadedStableKeys)
                         fresh.forEach { loadedStableKeys.add(it.stableKey()) }
-                        videoAdapter.append(fresh)
+                        videoAdapter.appendOrSubmit(fresh)
                     } else {
                         if (videoAdapter.itemCount == 0) {
                             context?.let { AppToast.show(it, "热点加载中…") }
@@ -567,7 +585,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                             }
                             if (endReached || accumulated.size >= 12) return@repeat
                         }
-                        videoAdapter.append(accumulated)
+                        videoAdapter.appendOrSubmit(accumulated)
                     }
                 } else {
                     var targetPage = nextPage.coerceAtLeast(1)
@@ -586,7 +604,7 @@ class DynamicFragment : Fragment(), RefreshKeyHandler, BackPressHandler {
                         endReached = !page.hasMore
                         if (visibleItems.isNotEmpty() || endReached || page.items.isEmpty()) {
                             visibleItems.forEach { loadedStableKeys.add(it.stableKey()) }
-                            videoAdapter.append(visibleItems)
+                            videoAdapter.appendOrSubmit(visibleItems)
                             break
                         }
                         targetPage = nextPage
