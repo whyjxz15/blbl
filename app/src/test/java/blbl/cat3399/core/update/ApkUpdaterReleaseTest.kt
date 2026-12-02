@@ -1,6 +1,7 @@
 package blbl.cat3399.core.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,36 +58,81 @@ class ApkUpdaterReleaseTest {
     @Test
     fun apkAssetNameFor_selects_debug_or_release_asset() {
         assertEquals(
-            "blbl-android-0.3.0-debug.apk",
-            ApkUpdater.apkAssetNameFor("v0.3.0", isDebugBuild = true),
+            "blbl-0.3.0-debug.apk",
+            ApkUpdater.apkAssetNameFor("v0.3.0", isDebugBuild = true, isCloneBuild = false),
         )
         assertEquals(
-            "blbl-android-0.3.0-release.apk",
-            ApkUpdater.apkAssetNameFor("v0.3.0", isDebugBuild = false),
+            "blbl-0.3.0-release.apk",
+            ApkUpdater.apkAssetNameFor("v0.3.0", isDebugBuild = false, isCloneBuild = false),
         )
+    }
+
+    @Test
+    fun apkAssetNameFor_puts_clone_in_the_middle_for_clone_builds() {
+        assertEquals(
+            "blbl-0.1.29-merge.15-clone-release.apk",
+            ApkUpdater.apkAssetNameFor("v0.1.29-merge.15", isDebugBuild = false, isCloneBuild = true),
+        )
+        assertEquals(
+            "blbl-0.1.29-merge.15-clone-debug.apk",
+            ApkUpdater.apkAssetNameFor("0.1.29-merge.15", isDebugBuild = true, isCloneBuild = true),
+        )
+    }
+
+    @Test
+    fun parseReleases_clone_build_requires_the_clone_apk() {
+        val withoutClone = "[${release("v0.3.0", prerelease = false)}]"
+        val withClone = "[${release("v0.3.0", prerelease = false, includeCloneApks = true)}]"
+
+        assertThrows(IllegalStateException::class.java) {
+            ApkUpdater.parseReleases(withoutClone, isDebugBuild = false, isCloneBuild = true)
+        }
+        assertEquals(
+            "0.3.0",
+            ApkUpdater.parseReleases(withClone, isDebugBuild = false, isCloneBuild = true).versionName,
+        )
+    }
+
+    @Test
+    fun isRemoteNewer_compares_merge_build_numbers() {
+        assertTrue(ApkUpdater.isRemoteNewer("0.1.29-merge.16", "0.1.29-merge.15"))
+        assertTrue(ApkUpdater.isRemoteNewer("0.1.29-merge.10", "0.1.29-merge.9"))
+        assertFalse(ApkUpdater.isRemoteNewer("0.1.29-merge.9", "0.1.29-merge.10"))
+        assertFalse(ApkUpdater.isRemoteNewer("0.1.29-merge.15", "0.1.29-merge.15"))
+        assertTrue(ApkUpdater.isRemoteNewer("0.1.29-merge.1", "0.1.29"))
+        assertFalse(ApkUpdater.isRemoteNewer("0.1.29", "0.1.29-merge.1"))
+        assertTrue(ApkUpdater.isRemoteNewer("v0.1.30-merge.1", "0.1.29-merge.99"))
     }
 
     @Test
     fun apkUrlFor_uses_this_repository_release_asset() {
         assertTrue(
             ApkUpdater.apkUrlFor("v0.3.0")
-                .startsWith("https://github.com/xiangagou163/blbl/releases/download/v0.3.0/"),
+                .startsWith("https://github.com/whyjxz15/blbl/releases/download/v0.3.0/"),
         )
-        assertTrue(ApkUpdater.apkUrlFor("0.3.0").endsWith("-debug.apk"))
+        // 单元测试跑的是 debug、非 clone 版
+        assertTrue(ApkUpdater.apkUrlFor("0.3.0").endsWith("/blbl-0.3.0-debug.apk"))
     }
 
     private fun release(
         tagName: String,
         prerelease: Boolean,
         includeDebugApk: Boolean = true,
+        includeCloneApks: Boolean = false,
     ): String {
+        val version = tagName.removePrefix("v")
         val debugAsset =
             if (includeDebugApk) {
-                """{"name":"blbl-android-${tagName.removePrefix("v")}-debug.apk"},"""
+                """{"name":"blbl-$version-debug.apk"},"""
             } else {
                 ""
             }
-        val version = tagName.removePrefix("v")
+        val cloneAssets =
+            if (includeCloneApks) {
+                """{"name":"blbl-$version-clone-debug.apk"},{"name":"blbl-$version-clone-release.apk"},"""
+            } else {
+                ""
+            }
         return """
             {
               "tag_name": "$tagName",
@@ -95,7 +141,8 @@ class ApkUpdaterReleaseTest {
               "prerelease": $prerelease,
               "assets": [
                 $debugAsset
-                {"name":"blbl-android-$version-release.apk"}
+                $cloneAssets
+                {"name":"blbl-$version-release.apk"}
               ]
             }
         """.trimIndent()

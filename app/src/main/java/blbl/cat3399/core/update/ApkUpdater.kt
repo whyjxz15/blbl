@@ -28,10 +28,11 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 object ApkUpdater {
+    private const val UPDATE_REPO = "whyjxz15/blbl"
     private const val LATEST_RELEASES_URL =
-        "https://api.github.com/repos/xiangagou163/blbl/releases?per_page=100"
+        "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=100"
     private const val RELEASE_DOWNLOAD_URL =
-        "https://github.com/xiangagou163/blbl/releases/download"
+        "https://github.com/$UPDATE_REPO/releases/download"
 
     private const val COOLDOWN_MS = 5_000L
 
@@ -146,6 +147,7 @@ object ApkUpdater {
     internal fun parseReleases(
         raw: String,
         isDebugBuild: Boolean = BuildConfig.DEBUG,
+        isCloneBuild: Boolean = BuildConfig.IS_CLONE,
     ): RemoteUpdate {
         val releases = JSONArray(raw)
         check(releases.length() > 0) { "暂无可用版本" }
@@ -162,17 +164,17 @@ object ApkUpdater {
 
         val latestRelease = stableReleases.first()
         val latest =
-            parseRelease(latestRelease, isDebugBuild)
+            parseRelease(latestRelease, isDebugBuild, isCloneBuild)
                 ?: error(
                     "稳定版 Release 缺少 APK：${
-                        apkAssetNameFor(latestRelease.optString("tag_name"), isDebugBuild)
+                        apkAssetNameFor(latestRelease.optString("tag_name"), isDebugBuild, isCloneBuild)
                     }",
                 )
         val versions =
             buildList {
                 add(latest)
                 stableReleases.drop(1).forEach { release ->
-                    parseRelease(release, isDebugBuild)?.let(::add)
+                    parseRelease(release, isDebugBuild, isCloneBuild)?.let(::add)
                 }
             }
         return latest.copy(versions = versions)
@@ -181,11 +183,12 @@ object ApkUpdater {
     private fun parseRelease(
         release: JSONObject,
         isDebugBuild: Boolean,
+        isCloneBuild: Boolean,
     ): RemoteUpdate? {
         val versionName = release.optString("tag_name").trim().removePrefix("v")
         check(versionName.isNotBlank()) { "Release 缺少版本标签" }
 
-        val assetName = apkAssetNameFor(versionName, isDebugBuild)
+        val assetName = apkAssetNameFor(versionName, isDebugBuild, isCloneBuild)
         val assets = release.optJSONArray("assets") ?: JSONArray()
         val hasMatchingAsset =
             (0 until assets.length()).any { index ->
@@ -200,11 +203,20 @@ object ApkUpdater {
         )
     }
 
-    internal fun apkAssetNameFor(versionName: String, isDebugBuild: Boolean): String {
+    /**
+     * Release 里的安装包文件名：blbl-<版本>-[clone-]<debug|release>.apk，
+     * 例如 blbl-0.1.29-merge.15-release.apk、blbl-0.1.29-merge.15-clone-debug.apk。
+     */
+    internal fun apkAssetNameFor(
+        versionName: String,
+        isDebugBuild: Boolean,
+        isCloneBuild: Boolean = BuildConfig.IS_CLONE,
+    ): String {
         val cleanVersion = versionName.trim().removePrefix("v")
         require(cleanVersion.isNotBlank()) { "版本号不能为空" }
         val channel = if (isDebugBuild) "debug" else "release"
-        return "blbl-android-$cleanVersion-$channel.apk"
+        val clone = if (isCloneBuild) "clone-" else ""
+        return "blbl-$cleanVersion-$clone$channel.apk"
     }
 
     internal fun parseChangelog(raw: String): RemoteUpdate {
@@ -389,6 +401,12 @@ object ApkUpdater {
         return String.format(Locale.US, "%.2fGB", gb)
     }
 
+    private val MERGE_SUFFIX = Regex("""^-merge\.(\d+)""")
+
+    /**
+     * 「0.1.29」→ [0, 1, 29]；合并版「0.1.29-merge.15」→ [0, 1, 29, 15]，
+     * 编译次数当作第 4 位参与比较，所以合并版之间能比出新旧，也比同基础版本的上游版本新。
+     */
     private fun parseVersion(raw: String): List<Int>? {
         val cleaned = raw.trim().removePrefix("v")
         val digitsOnly =
@@ -399,7 +417,13 @@ object ApkUpdater {
         val parts = digitsOnly.split('.').filter { it.isNotBlank() }
         if (parts.isEmpty()) return null
         val nums = parts.map { it.toIntOrNull() ?: return null }
-        return nums
+        val mergeBuild =
+            MERGE_SUFFIX.find(cleaned.substring(digitsOnly.length))
+                ?.groupValues
+                ?.get(1)
+                ?.toIntOrNull()
+                ?: return nums
+        return nums + List((3 - nums.size).coerceAtLeast(0)) { 0 } + mergeBuild
     }
 
     private fun compareVersion(a: List<Int>, b: List<Int>): Int {

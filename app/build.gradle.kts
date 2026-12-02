@@ -16,8 +16,12 @@ android {
         return null
     }
 
+    // clone 版：编译时加 -PcloneBuild=true，applicationId 变成 blbl.cat3399.clone，能和上游官方版同时装；桌面名字不变。
+    val isCloneBuild = (project.findProperty("cloneBuild") as String?)?.toBoolean() == true
+
     defaultConfig {
-        applicationId = "blbl.cat3399"
+        applicationId = if (isCloneBuild) "blbl.cat3399.clone" else "blbl.cat3399"
+        buildConfigField("boolean", "IS_CLONE", isCloneBuild.toString())
         minSdk = 21
         targetSdk = 36
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
