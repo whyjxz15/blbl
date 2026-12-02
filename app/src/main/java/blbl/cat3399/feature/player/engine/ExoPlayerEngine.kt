@@ -68,6 +68,10 @@ internal data class LiveHlsDebugInfo(
     val lastSegmentBytes: Long?,
     val lastSegmentSequence: Long?,
     val lastAuxRaw: String?,
+    /** Host serving the playlist; used to compare sequence continuity per cdn. */
+    val playlistHost: String? = null,
+    /** True when the playlist carries #EXT-X-ENDLIST, i.e. it is not a live window. */
+    val playlistEnded: Boolean = false,
 )
 
 internal class ExoPlayerEngine(
@@ -903,7 +907,11 @@ private class ExtXStartStrippingParser(
     override fun parse(uri: Uri, inputStream: InputStream): HlsPlaylist {
         val bytes = inputStream.readBytes()
         val text = String(bytes, Charsets.UTF_8)
-        parseLiveHlsDebugInfo(text = text)?.let { info -> onPlaylistParsed?.invoke(info) }
+        parseLiveHlsDebugInfo(text = text)?.let { info ->
+            onPlaylistParsed?.invoke(
+                info.copy(playlistHost = uri.host?.trim()?.lowercase(Locale.US)?.ifBlank { null }),
+            )
+        }
         if (!text.contains("#EXT-X-START", ignoreCase = true)) {
             return delegate.parse(uri, ByteArrayInputStream(bytes))
         }
@@ -928,6 +936,7 @@ private fun parseLiveHlsDebugInfo(text: String): LiveHlsDebugInfo? {
     var mediaSequence: Long? = null
     var targetDurationSec: Double? = null
     var mapUri: String? = null
+    var playlistEnded = false
     var pendingDurationSec: Double? = null
     var pendingAuxRaw: String? = null
     val segments = ArrayList<ParsedLiveHlsSegment>()
@@ -946,6 +955,10 @@ private fun parseLiveHlsDebugInfo(text: String): LiveHlsDebugInfo? {
 
             line.startsWith("#EXT-X-MAP:", ignoreCase = true) -> {
                 mapUri = parseHlsQuotedAttr(line = line, key = "URI")
+            }
+
+            line.startsWith("#EXT-X-ENDLIST", ignoreCase = true) -> {
+                playlistEnded = true
             }
 
             line.startsWith("#EXT-BILI-AUX:", ignoreCase = true) -> {
@@ -1006,6 +1019,7 @@ private fun parseLiveHlsDebugInfo(text: String): LiveHlsDebugInfo? {
             lastSegmentBytes = last?.bytes,
             lastSegmentSequence = lastSegmentSequence,
             lastAuxRaw = last?.auxRaw,
+            playlistEnded = playlistEnded,
         )
     return if (
         info.mediaSequence != null ||

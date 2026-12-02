@@ -1,10 +1,12 @@
 package blbl.cat3399.feature.live
 
+import android.os.SystemClock
 import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.api.LiveSuperChatJsonParser
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.LiveSuperChat
 import blbl.cat3399.core.net.BiliClient
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -34,11 +36,30 @@ class LiveMessageClient(
         val eventTimeMs: Long,
         val sendTimeMs: Long?,
         val rndTimeMs: Long?,
+        val uname: String = "",
+        val faceUrl: String = "",
+        val emoticons: List<LiveEmoticon> = emptyList(),
+    )
+
+    /** One emoticon available in a single danmaku message, keyed by its [text] token. */
+    data class LiveEmoticon(
+        val text: String,
+        val url: String,
+        val width: Int,
+        val height: Int,
     )
 
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "blbl-live-ws").apply { isDaemon = true }
     }
+
+    // Protocol level pings: OkHttp fails the socket when they go unanswered, which surfaces as
+    // onFailure and triggers the normal reconnect instead of a silently dead connection.
+    private val wsOkHttp: OkHttpClient =
+        BiliClient.apiOkHttp.newBuilder()
+            .pingInterval(WS_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
+            .build()
+
     private var heartbeatTask: ScheduledFuture<*>? = null
     private var authTimeoutTask: ScheduledFuture<*>? = null
     private var reconnectTask: ScheduledFuture<*>? = null
@@ -49,6 +70,9 @@ class LiveMessageClient(
     @Volatile private var closed: Boolean = false
     @Volatile private var reconnectAttempt: Int = 0
     @Volatile private var hostIndex: Int = 0
+    /** Uptime of the last received byte (any packet, including heartbeat replies). */
+    @Volatile private var lastPacketAtMs: Long = 0L
+    private var danmakuLogCount: Int = 0
 
     private var token: String = ""
     private var hosts: List<BiliApi.LiveDanmuHost> = emptyList()
@@ -98,6 +122,7 @@ class LiveMessageClient(
         }
 
         authed = false
+        lastPacketAtMs = 0L
         heartbeatTask?.cancel(true)
         heartbeatTask = null
         authTimeoutTask?.cancel(true)
@@ -128,7 +153,7 @@ class LiveMessageClient(
                 .header("Referer", "https://live.bilibili.com/")
                 .header("Origin", "https://www.bilibili.com")
                 .build()
-        ws = BiliClient.apiOkHttp.newWebSocket(req, Listener())
+        ws = wsOkHttp.newWebSocket(req, Listener())
     }
 
     private fun scheduleReconnect(reason: String) {
@@ -158,8 +183,23 @@ class LiveMessageClient(
         heartbeatTask =
             scheduler.scheduleWithFixedDelay(
                 {
-                    val hb = "[object Object]".toByteArray(Charsets.UTF_8)
-                    ws?.send(ByteString.of(*buildPacket(op = OP_HEARTBEAT, ver = 1, body = hb)))
+                    val nowMs = SystemClock.elapsedRealtime()
+                    val lastPacketMs = lastPacketAtMs
+                    val silent = authed && lastPacketMs > 0L && nowMs - lastPacketMs > HEARTBEAT_SILENCE_TIMEOUT_MS
+                    if (silent) {
+                        // Half-open connections (nat timeout, wifi roaming) keep the socket usable
+                        // for writes while nothing arrives. Without this the room loses danmaku
+                        // until the activity is recreated.
+                        onStatus("弹幕连接无响应，准备重连")
+                        AppLog.w("LiveWs", "heartbeat silence ${nowMs - lastPacketMs}ms roomId=$roomId")
+                        scheduleReconnect("heartbeat silence")
+                        runCatching { ws?.close(1000, "heartbeat timeout") }
+                    } else {
+                        val hb = "[object Object]".toByteArray(Charsets.UTF_8)
+                        runCatching {
+                            ws?.send(ByteString.of(*buildPacket(op = OP_HEARTBEAT, ver = 1, body = hb)))
+                        }
+                    }
                 },
                 30,
                 30,
@@ -171,6 +211,7 @@ class LiveMessageClient(
     ) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             onStatus("弹幕已连接")
+            lastPacketAtMs = SystemClock.elapsedRealtime()
             val uid =
                 if (!BiliClient.cookies.hasSessData()) {
                     0L
@@ -239,6 +280,7 @@ class LiveMessageClient(
     }
 
     private fun handlePacketBytes(bytes: ByteArray) {
+        lastPacketAtMs = SystemClock.elapsedRealtime()
         parsePackets(bytes).forEach { packet ->
             when (packet.op) {
                 OP_MESSAGE -> {
@@ -296,10 +338,27 @@ class LiveMessageClient(
                 }.getOrNull()
             val sendTimeMs = obj.optLong("send_time", 0L).takeIf { it > 0L }
             val eventTimeMs = rndTimeMs ?: sendTimeMs ?: System.currentTimeMillis()
-            AppLog.i(
-                "LiveDanmaku",
-                "ws room=$roomId event=$eventTimeMs send=$sendTimeMs rnd=$rndTimeMs color=$color textLen=${msg.length}",
-            )
+            val uname = info.optJSONArray(2)?.optString(1, "").orEmpty().trim()
+            // info[0][15] carries the sender profile (extra + user). Current protocol nests the
+            // avatar as user.base.face; older payloads use user.face directly.
+            val profile = info.optJSONArray(0)?.optJSONObject(15)
+            val userObj = profile?.optJSONObject("user")
+            val faceUrl =
+                userObj
+                    ?.optJSONObject("base")
+                    ?.optString("face", "")
+                    .orEmpty()
+                    .ifBlank { userObj?.optString("face", "").orEmpty() }
+                    .trim()
+            val emoticons = parseLiveEmoticons(profile?.optString("extra", ""))
+            danmakuLogCount += 1
+            if (danmakuLogCount == 1 || danmakuLogCount % DANMAKU_LOG_SAMPLE == 0) {
+                AppLog.d(
+                    "LiveDanmaku",
+                    "ws room=$roomId count=$danmakuLogCount event=$eventTimeMs send=$sendTimeMs " +
+                        "rnd=$rndTimeMs color=$color textLen=${msg.length}",
+                )
+            }
             onDanmaku(
                 LiveDanmakuEvent(
                     text = msg,
@@ -307,6 +366,9 @@ class LiveMessageClient(
                     eventTimeMs = eventTimeMs,
                     sendTimeMs = sendTimeMs,
                     rndTimeMs = rndTimeMs,
+                    uname = uname,
+                    faceUrl = faceUrl,
+                    emoticons = emoticons,
                 ),
             )
             return
@@ -332,6 +394,31 @@ class LiveMessageClient(
                 if (ids.isNotEmpty()) onSuperChatDelete(ids)
             }
         }
+    }
+
+    private fun parseLiveEmoticons(extraJson: String?): List<LiveEmoticon> {
+        val raw = extraJson?.trim().takeIf { !it.isNullOrBlank() } ?: return emptyList()
+        val emots =
+            runCatching { JSONObject(raw).optJSONObject("emots") }.getOrNull()
+                ?: return emptyList()
+        if (emots.length() <= 0) return emptyList()
+        val out = ArrayList<LiveEmoticon>(emots.length())
+        val keys = emots.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val item = emots.optJSONObject(key) ?: continue
+            val url = item.optString("url", "").trim()
+            if (url.isEmpty()) continue
+            out.add(
+                LiveEmoticon(
+                    text = key,
+                    url = url,
+                    width = item.optInt("width", 20).coerceAtLeast(1),
+                    height = item.optInt("height", 20).coerceAtLeast(1),
+                ),
+            )
+        }
+        return out
     }
 
     private data class Packet(
@@ -419,5 +506,8 @@ class LiveMessageClient(
         private const val OP_MESSAGE = 5
         private const val OP_AUTH = 7
         private const val OP_AUTH_REPLY = 8
+        private const val WS_PING_INTERVAL_SECONDS = 30L
+        private const val HEARTBEAT_SILENCE_TIMEOUT_MS = 90_000L
+        private const val DANMAKU_LOG_SAMPLE = 200
     }
 }

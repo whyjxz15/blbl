@@ -9,6 +9,7 @@ import blbl.cat3399.R
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,6 +77,64 @@ object ImageLoader {
             }
         }
         inFlight[view] = job
+    }
+
+    fun peekBitmap(url: String?): Bitmap? {
+        val normalized = normalizeImageUrl(url) ?: return null
+        return cache.get(normalized)
+    }
+
+    /**
+     * Bitmap-only variant used for inline emoticon spans, where there is no ImageView to bind to.
+     * [onReady] runs on the main thread; it gets null when the url is empty or loading failed.
+     */
+    fun loadBitmap(
+        url: String?,
+        targetWidth: Int,
+        targetHeight: Int,
+        onReady: (Bitmap?) -> Unit,
+    ) {
+        val normalized = normalizeImageUrl(url)
+        if (normalized == null) {
+            onReady(null)
+            return
+        }
+        cache.get(normalized)?.let { cached ->
+            onReady(cached)
+            return
+        }
+        scope.launch {
+            val bmp =
+                try {
+                    val bytes = withContext(Dispatchers.IO) { BiliClient.getBytes(normalized) }
+                    withContext(Dispatchers.Default) {
+                        decodeSampledBitmap(
+                            bytes = bytes,
+                            targetWidth = targetWidth.coerceAtLeast(1),
+                            targetHeight = targetHeight.coerceAtLeast(1),
+                        )
+                    }
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    AppLog.w(TAG, "loadBitmap failed url=$normalized", t)
+                    null
+                }
+            if (bmp != null) cache.put(normalized, bmp)
+            onReady(bmp)
+        }
+    }
+
+    private fun decodeSampledBitmap(bytes: ByteArray, targetWidth: Int, targetHeight: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sampleSize = 1
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            while (bounds.outWidth / (sampleSize * 2) >= targetWidth && bounds.outHeight / (sampleSize * 2) >= targetHeight) {
+                sampleSize *= 2
+            }
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 
     private fun normalizeImageUrl(url: String?): String? {

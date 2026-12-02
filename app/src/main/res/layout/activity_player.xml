@@ -1399,6 +1399,62 @@
     </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/live_danmaku_panel"
+        android:layout_width="@dimen/player_side_panel_width"
+        android:layout_height="0dp"
+        android:layout_margin="@dimen/player_side_panel_margin"
+        android:layout_marginTop="@dimen/player_side_panel_margin_top"
+        android:layout_marginBottom="@dimen/player_side_panel_margin_bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        app:cardBackgroundColor="#CC1E1E1E"
+        app:cardCornerRadius="@dimen/player_side_panel_corner_radius"
+        app:cardElevation="@dimen/player_side_panel_elevation"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:padding="@dimen/player_side_panel_padding">
+
+            <TextView
+                android:id="@+id/tv_live_danmaku_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="@dimen/player_settings_recycler_padding_h"
+                android:paddingEnd="@dimen/player_settings_recycler_padding_h"
+                android:text="@string/live_danmaku_list"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/player_setting_item_title_text_size"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recycler_live_danmaku"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:clipToPadding="false"
+                android:focusable="true"
+                android:paddingTop="@dimen/focus_safe_padding_v"
+                android:paddingBottom="@dimen/focus_safe_padding_v"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tv_live_danmaku_title" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/comments_panel"
         android:layout_width="@dimen/player_comments_panel_width"
         android:layout_height="0dp"

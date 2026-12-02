@@ -88,6 +88,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -111,7 +112,11 @@ class LivePlayerActivity : BaseActivity() {
     private var ijkRenderView: View? = null
     private var ijkTextureSurface: Surface? = null
     private val settingsPanelReturnFocus = FocusReturn()
+    private val liveDanmakuPanelReturnFocus = FocusReturn()
     private val osdFocusReturn = FocusReturn()
+    private val liveDanmakuListAdapter = LiveDanmakuListAdapter()
+    private val liveDanmakuHistory = ArrayDeque<LiveDanmakuListItem>()
+    private var liveDanmakuTotalCount: Int = 0
     private var autoHideJob: Job? = null
     private var seekHintJob: Job? = null
     private var superChatLoadJob: Job? = null
@@ -154,13 +159,18 @@ class LivePlayerActivity : BaseActivity() {
     }
     private var debugJob: Job? = null
     private var autoFailoverJob: Job? = null
+    private var autoFailoverStablePlaybackJob: Job? = null
+    private var playbackHealthJob: Job? = null
+    private val bufferingTransferBytes = AtomicLong()
+    private var playbackHealthGraceUntilMs: Long = 0L
+    private var liveEnded: Boolean = false
+    private var fatalPlaybackError: Boolean = false
+    private var offlineReconnectChecks: Int = 0
     private var liveEntryReportedRoomId: Long = 0L
     private var finishOnBackKeyUp: Boolean = false
     private var controlsVisible: Boolean = false
     private var lastInteractionAtMs: Long = 0L
-    private var autoFailoverWindowStartAtMs: Long = 0L
     private var autoFailoverSwitchCount: Int = 0
-    private var autoFailoverLastSwitchAtMs: Long = 0L
     private var autoFailoverInFlight: Boolean = false
     private var behindLiveWindowWindowStartAtMs: Long = 0L
     private var behindLiveWindowRecoverCount: Int = 0
@@ -191,6 +201,28 @@ class LivePlayerActivity : BaseActivity() {
     private var session: LiveSession = LiveSession()
     private val debug = PlayerDebugMetrics()
     @Volatile private var liveHlsDebugInfo: LiveHlsDebugInfo? = null
+    @Volatile private var liveHlsAwaitingPlaylistRef: Boolean = false
+    @Volatile private var liveHlsPlaylistRefSeq: Long? = null
+    @Volatile private var liveHlsLastEdgeSeq: Long? = null
+    @Volatile private var liveHlsSeqAdvancedAtMs: Long = 0L
+    @Volatile private var liveHlsStaleEdge: Boolean = false
+    @Volatile private var liveLagMs: Long? = null
+    /** Progressive live only: last time the backlog was trimmed, keeps catch-up from nagging. */
+    private var lastProgressiveLagCatchUpAtMs: Long = 0L
+    /** Set once playback really started for the current source; startup buffering is not a rebuffer. */
+    private var livePlaybackStarted: Boolean = false
+    private var rebufferWindowStartMs: Long = 0L
+    private var rebufferWindowCount: Int = 0
+    private var stormSwitchWindowStartMs: Long = 0L
+    private var stormSwitchCount: Int = 0
+    private var stormHintShown: Boolean = false
+    /** Learned segment cadence (ms) for the current cdn, used to estimate the live edge. */
+    @Volatile private var liveHlsSegmentMs: Long = 0L
+    /** Newest segment sequence seen per cdn host, kept across reconnects to spot stale edges. */
+    private val liveHlsEdgeSeqByHost = HashMap<String, Long>()
+    private var lastLiveEdgeSeekAtMs: Long = 0L
+    /** Transport of the url being played: hls / flv / fmp4 / stream. */
+    @Volatile private var liveStreamFormat: String = "-"
 
     private var lastPlay: BiliApi.LivePlayUrl? = null
     private var lastLiveStatus: Int = 0
@@ -280,9 +312,8 @@ class LivePlayerActivity : BaseActivity() {
         binding.btnFav.visibility = View.GONE
         binding.btnListPanel.visibility = View.GONE
         binding.btnClosePlayer.visibility = View.GONE
-        binding.btnComments.visibility = View.GONE
-
         setupUpQuickCard()
+        setupLiveDanmakuPanel()
         binding.btnBack.setOnClickListener { finish() }
 
         val desiredEngineKind = session.engineKind
@@ -321,7 +352,7 @@ class LivePlayerActivity : BaseActivity() {
                             recordBufferingTransferBytes(bytes)
                         },
                         onLiveHlsDebugInfo = { info ->
-                            liveHlsDebugInfo = info
+                            onLivePlaylistParsed(info)
                         },
                         audioBalanceLevel = AudioBalanceLevel.fromPrefValue(prefs.playerAudioBalanceLevel),
                     )
@@ -365,15 +396,25 @@ class LivePlayerActivity : BaseActivity() {
         liveDanmakuBaseUptimeMs = SystemClock.elapsedRealtime()
         liveDanmakuLastAppendMs = Int.MIN_VALUE
         binding.danmakuView.setPositionProvider { liveDanmakuPositionMs() }
-        binding.danmakuView.setIsPlayingProvider { player?.isPlaying == true }
+        // Live danmaku follows the wall clock, so it should freeze only for a user pause. Using
+        // `isPlaying` would also freeze it on every seek/rebuffer and, worse, leave it frozen until
+        // the next comment forces a redraw.
+        binding.danmakuView.setIsPlayingProvider { player?.playWhenReady == true }
         binding.danmakuView.setPlaybackSpeedProvider { player?.playbackSpeed ?: 1.0f }
         binding.danmakuView.setConfigProvider { session.danmaku.toConfig() }
 
         engine.addListener(
             object : BlblPlayerEngine.Listener {
                 override fun onPlayerError(error: Throwable) {
+                    cancelAutoFailoverStablePlaybackReset()
                     if (shouldSuppressPlayerError(error)) {
                         resetBufferingOverlayState()
+                        return
+                    }
+                    if (autoFailoverInFlight) {
+                        // The old player is kept alive (so its last frame stays visible) until the
+                        // reconnect job swaps the source; its late failures are not new problems.
+                        AppLog.d("LivePlayer", "ignorePlayerError reconnectInFlight")
                         return
                     }
                     AppLog.e("LivePlayer", "onPlayerError", error)
@@ -386,6 +427,9 @@ class LivePlayerActivity : BaseActivity() {
                     }
                     resetBufferingOverlayState()
                     if (playbackException != null) {
+                        // Not retryable (decoder / DRM / ...): park the stall monitor until the
+                        // user asks for a reload instead of hammering the same failing stream.
+                        fatalPlaybackError = true
                         AppToast.show(this@LivePlayerActivity, "播放失败：${playbackException.errorCodeName}")
                         return
                     }
@@ -393,22 +437,45 @@ class LivePlayerActivity : BaseActivity() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    AppLog.d(
+                        "LivePlayer",
+                        "isPlaying=$isPlaying pwr=${engine.playWhenReady} state=${playbackStateName(engine.playbackState)}",
+                    )
                     updatePlayPauseIcon(isPlaying)
+                    if (isPlaying) {
+                        livePlaybackStarted = true
+                        binding.danmakuView.startIfNeeded()
+                        scheduleAutoFailoverStablePlaybackReset()
+                    } else {
+                        cancelAutoFailoverStablePlaybackReset()
+                    }
                     noteUserInteraction()
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    AppLog.d(
+                        "LivePlayer",
+                        "state=${playbackStateName(playbackState)} playing=${engine.isPlaying} pwr=${engine.playWhenReady}",
+                    )
                     if (playbackState == Player.STATE_BUFFERING && debug.lastPlaybackState != Player.STATE_BUFFERING && engine.playWhenReady) {
                         debug.rebufferCount++
+                        noteRebufferForStorm()
                     }
                     when (playbackState) {
-                        Player.STATE_BUFFERING ->
+                        Player.STATE_BUFFERING -> {
                             showBufferingOverlay(
                                 resetSpeedSample = debug.lastPlaybackState != Player.STATE_BUFFERING,
                             )
+                        }
                         Player.STATE_READY,
                         Player.STATE_IDLE,
                         Player.STATE_ENDED -> resetBufferingOverlayState()
+                    }
+                    // A live HLS stream that stops publishing ends up here (ENDED) instead of
+                    // reporting an error, so the stall monitor alone cannot cover it.
+                    if (playbackState == Player.STATE_ENDED) {
+                        AppLog.w("LivePlayer", "playbackEnded liveStatus=$lastLiveStatus")
+                        tryAutoFailoverOnError(LiveStreamEndedException)
                     }
                     debug.lastPlaybackState = playbackState
                 }
@@ -422,16 +489,21 @@ class LivePlayerActivity : BaseActivity() {
                 }
             },
         )
+        startPlaybackHealthMonitor()
 
         binding.btnPlayPause.setOnClickListener {
             val p = player ?: return@setOnClickListener
-            if (p.isPlaying) p.pause() else p.play()
+            toggleLivePlayPause(p)
             setControlsVisible(true)
         }
         binding.btnAdvanced.setOnClickListener {
             val willShow = binding.settingsPanel.visibility != View.VISIBLE
             setControlsVisible(true)
             if (willShow) {
+                if (isLiveDanmakuPanelVisible()) {
+                    liveDanmakuPanelReturnFocus.clear()
+                    binding.liveDanmakuPanel.visibility = View.GONE
+                }
                 settingsPanelReturnFocus.capture(currentFocus)
                 binding.settingsPanel.visibility = View.VISIBLE
                 onTouchOverlayStateChanged()
@@ -452,13 +524,7 @@ class LivePlayerActivity : BaseActivity() {
         }
 
         binding.playerView.setOnClickListener {
-            if (binding.settingsPanel.visibility == View.VISIBLE) {
-                setControlsVisible(true)
-                settingsPanelReturnFocus.restoreAndClear(fallback = binding.btnAdvanced, postOnFail = false)
-                binding.settingsPanel.visibility = View.GONE
-                onTouchOverlayStateChanged()
-                return@setOnClickListener
-            }
+            if (closeSidePanels()) return@setOnClickListener
             toggleControls()
         }
         initTouchGestures()
@@ -489,6 +555,7 @@ class LivePlayerActivity : BaseActivity() {
         val engine = player ?: return
         if (shouldResume) {
             engine.playWhenReady = true
+            binding.danmakuView.startIfNeeded()
         }
     }
 
@@ -498,6 +565,11 @@ class LivePlayerActivity : BaseActivity() {
         PlayerUiMode.applyLive(this, binding)
         initTouchGestures()
         consumeTransientPlaybackResumeIfNeeded()
+        // Returning to the foreground is a fresh start for the retry budget.
+        if (!autoFailoverInFlight && autoFailoverSwitchCount > 0) {
+            autoFailoverSwitchCount = 0
+            AppLog.i("LivePlayer", "autoReconnect counter reset onResume")
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -552,6 +624,8 @@ class LivePlayerActivity : BaseActivity() {
         seekHintJob?.cancel()
         debugJob?.cancel()
         autoFailoverJob?.cancel()
+        autoFailoverStablePlaybackJob?.cancel()
+        stopPlaybackHealthMonitor()
         autoFailoverInFlight = false
         autoHideJob?.cancel()
         upQuickCard.release()
@@ -574,6 +648,7 @@ class LivePlayerActivity : BaseActivity() {
         exitRequested = true
         transientPlaybackResumeRequested = null
         autoFailoverJob?.cancel()
+        autoFailoverStablePlaybackJob?.cancel()
         autoFailoverInFlight = false
         runCatching { player?.pause() }
         if (::binding.isInitialized) {
@@ -594,6 +669,9 @@ class LivePlayerActivity : BaseActivity() {
 
         val exo = (engine as? ExoPlayerEngine)?.exoPlayer
         if (engine.kind == PlayerEngineKind.ExoPlayer) {
+            // Keep the last decoded frame on screen while a reconnect swaps the live source,
+            // otherwise the surface is cleared and the user sees black until the new stream starts.
+            runCatching { binding.playerView.setKeepContentOnPlayerReset(true) }
             binding.playerView.player = exo
             return
         }
@@ -746,7 +824,7 @@ class LivePlayerActivity : BaseActivity() {
             KeyEvent.KEYCODE_INFO,
             KeyEvent.KEYCODE_GUIDE,
             -> {
-                if (binding.settingsPanel.visibility == View.VISIBLE) return true
+                if (isSidePanelVisible()) return true
                 setControlsVisible(true)
                 focusLastOsdControlOrFirst()
                 return true
@@ -764,7 +842,7 @@ class LivePlayerActivity : BaseActivity() {
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             -> {
-                if (binding.settingsPanel.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
+                if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
                 setControlsVisible(true)
                 if (!hasControlsFocus()) {
                     focusLastOsdControlOrFirst()
@@ -776,12 +854,12 @@ class LivePlayerActivity : BaseActivity() {
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER,
             -> {
-                if (binding.settingsPanel.visibility != View.VISIBLE && !hasControlsFocus()) {
+                if (!isSidePanelVisible() && !hasControlsFocus()) {
                     setControlsVisible(true)
                     focusLastOsdControlOrFirst()
                     return true
                 }
-                if (!controlsVisible && binding.settingsPanel.visibility != View.VISIBLE) {
+                if (!controlsVisible && !isSidePanelVisible()) {
                     setControlsVisible(true)
                     focusLastOsdControlOrFirst()
                     return true
@@ -799,7 +877,7 @@ class LivePlayerActivity : BaseActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT,
             -> {
-                if (binding.settingsPanel.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
+                if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
                 if (!controlsVisible) {
                     setControlsVisible(true)
                     // Align with UP/DOWN/CENTER behavior: show OSD and move focus to controls in one press.
@@ -814,13 +892,7 @@ class LivePlayerActivity : BaseActivity() {
         }
         if (isExitKey(keyCode)) {
             finishOnBackKeyUp = false
-            if (binding.settingsPanel.visibility == View.VISIBLE) {
-                setControlsVisible(true)
-                settingsPanelReturnFocus.restoreAndClear(fallback = binding.btnAdvanced, postOnFail = false)
-                binding.settingsPanel.visibility = View.GONE
-                onTouchOverlayStateChanged()
-                return true
-            }
+            if (closeSidePanels()) return true
             if (controlsVisible) {
                 setControlsVisible(false)
                 return true
@@ -844,7 +916,7 @@ class LivePlayerActivity : BaseActivity() {
     private fun canDispatchLiveCustomShortcut(): Boolean =
         PlayerCustomShortcutInputPolicy.canDispatchInLive(
             hasInteractiveOsd = controlsVisible,
-            hasSettingsPanel = binding.settingsPanel.visibility == View.VISIBLE,
+            hasSettingsPanel = isSidePanelVisible(),
         )
 
     private fun clearLiveCustomShortcutPending() {
@@ -882,7 +954,11 @@ class LivePlayerActivity : BaseActivity() {
             PlayerCustomShortcutAction.OpenSettings -> {
                 noteUserInteraction()
                 setControlsVisible(true)
-                if (this.binding.settingsPanel.visibility != View.VISIBLE) {
+                if (!isSettingsPanelVisible()) {
+                    if (isLiveDanmakuPanelVisible()) {
+                        liveDanmakuPanelReturnFocus.clear()
+                        this.binding.liveDanmakuPanel.visibility = View.GONE
+                    }
                     settingsPanelReturnFocus.capture(currentFocus)
                     this.binding.settingsPanel.visibility = View.VISIBLE
                     onTouchOverlayStateChanged()
@@ -895,7 +971,7 @@ class LivePlayerActivity : BaseActivity() {
                 noteUserInteraction()
                 val engine = player ?: return true
                 val willPlay = !engine.isPlaying
-                if (willPlay) engine.play() else engine.pause()
+                toggleLivePlayPause(engine)
                 showSeekHint(if (willPlay) "播放" else "暂停")
                 return true
             }
@@ -1148,10 +1224,18 @@ class LivePlayerActivity : BaseActivity() {
     private fun resetPlaybackRecoveryState() {
         autoFailoverJob?.cancel()
         autoFailoverJob = null
-        autoFailoverWindowStartAtMs = 0L
+        cancelAutoFailoverStablePlaybackReset()
         autoFailoverSwitchCount = 0
-        autoFailoverLastSwitchAtMs = 0L
         autoFailoverInFlight = false
+        liveEnded = false
+        fatalPlaybackError = false
+        offlineReconnectChecks = 0
+        rebufferWindowStartMs = 0L
+        rebufferWindowCount = 0
+        stormSwitchWindowStartMs = 0L
+        stormSwitchCount = 0
+        stormHintShown = false
+        resetPlaybackHealthBaseline()
         behindLiveWindowWindowStartAtMs = 0L
         behindLiveWindowRecoverCount = 0
         behindLiveWindowLastRecoverAtMs = 0L
@@ -1195,14 +1279,17 @@ class LivePlayerActivity : BaseActivity() {
     private fun toggleControls() {
         if (isTouchLocked()) return
         val willShow = !controlsVisible
-        if (!willShow) binding.settingsPanel.visibility = View.GONE
+        if (!willShow) {
+            binding.settingsPanel.visibility = View.GONE
+            binding.liveDanmakuPanel.visibility = View.GONE
+        }
         setControlsVisible(willShow)
     }
 
     private fun setControlsVisible(visible: Boolean) {
         val hadControlsFocus = hasControlsFocus()
         val nextControlsVisible = visible && !isTouchLocked()
-        val show = nextControlsVisible || binding.settingsPanel.visibility == View.VISIBLE
+        val show = nextControlsVisible || isSidePanelVisible()
         if (!show && controlsVisible) rememberOsdFocusBeforeHide()
         controlsVisible = nextControlsVisible
         binding.topBar.visibility = if (show) View.VISIBLE else View.GONE
@@ -1218,13 +1305,13 @@ class LivePlayerActivity : BaseActivity() {
         autoHideJob?.cancel()
         if (isTouchLocked()) return
         if (!controlsVisible) return
-        if (binding.settingsPanel.visibility == View.VISIBLE) return
+        if (isSidePanelVisible()) return
         val token = lastInteractionAtMs
         autoHideJob =
             lifecycleScope.launch {
                 delay(AUTO_HIDE_MS)
                 if (token != lastInteractionAtMs) return@launch
-                if (binding.settingsPanel.visibility == View.VISIBLE) return@launch
+                if (isSidePanelVisible()) return@launch
                 if (controlsVisible) setControlsVisible(false)
             }
     }
@@ -1260,6 +1347,116 @@ class LivePlayerActivity : BaseActivity() {
         return binding.btnAdvanced.requestFocus()
     }
 
+    private fun isSettingsPanelVisible(): Boolean = binding.settingsPanel.visibility == View.VISIBLE
+
+    private fun isLiveDanmakuPanelVisible(): Boolean = binding.liveDanmakuPanel.visibility == View.VISIBLE
+
+    private fun isSidePanelVisible(): Boolean = isSettingsPanelVisible() || isLiveDanmakuPanelVisible()
+
+    /** Closes whichever side panel is open; returns true when it closed one. */
+    private fun closeSidePanels(): Boolean {
+        if (isLiveDanmakuPanelVisible()) {
+            closeLiveDanmakuPanel()
+            return true
+        }
+        if (isSettingsPanelVisible()) {
+            setControlsVisible(true)
+            settingsPanelReturnFocus.restoreAndClear(fallback = binding.btnAdvanced, postOnFail = false)
+            binding.settingsPanel.visibility = View.GONE
+            onTouchOverlayStateChanged()
+            return true
+        }
+        return false
+    }
+
+    private fun setupLiveDanmakuPanel() {
+        binding.recyclerLiveDanmaku.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        binding.recyclerLiveDanmaku.adapter = liveDanmakuListAdapter
+        binding.recyclerLiveDanmaku.itemAnimator = null
+        // The list is read-only, so items are not focusable and D-pad scrolls the list itself.
+        binding.recyclerLiveDanmaku.setOnKeyListener { view, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            val step = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                DANMAKU_LIST_SCROLL_STEP_DP,
+                resources.displayMetrics,
+            ).toInt()
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    view.scrollBy(0, step)
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    view.scrollBy(0, -step)
+                    true
+                }
+                else -> false
+            }
+        }
+        binding.btnComments.setOnClickListener { toggleLiveDanmakuPanel() }
+        binding.btnComments.contentDescription = getString(blbl.cat3399.R.string.live_danmaku_list)
+    }
+
+    private fun toggleLiveDanmakuPanel() {
+        setControlsVisible(true)
+        if (isLiveDanmakuPanelVisible()) {
+            closeLiveDanmakuPanel()
+            return
+        }
+        // Only one side panel at a time.
+        if (isSettingsPanelVisible()) {
+            settingsPanelReturnFocus.clear()
+            binding.settingsPanel.visibility = View.GONE
+        }
+        liveDanmakuPanelReturnFocus.capture(currentFocus ?: binding.btnComments)
+        // Chat order: oldest at the top, newest at the bottom.
+        liveDanmakuListAdapter.submit(liveDanmakuHistory.toList())
+        updateLiveDanmakuPanelTitle()
+        binding.liveDanmakuPanel.visibility = View.VISIBLE
+        onTouchOverlayStateChanged()
+        binding.recyclerLiveDanmaku.post {
+            binding.recyclerLiveDanmaku.scrollToPosition(liveDanmakuListAdapter.itemCount - 1)
+            if (!binding.recyclerLiveDanmaku.requestFocus()) {
+                binding.liveDanmakuPanel.requestFocus()
+            }
+        }
+    }
+
+    private fun closeLiveDanmakuPanel() {
+        if (!isLiveDanmakuPanelVisible()) return
+        setControlsVisible(true)
+        liveDanmakuPanelReturnFocus.restoreAndClear(fallback = binding.btnComments, postOnFail = false)
+        binding.liveDanmakuPanel.visibility = View.GONE
+        onTouchOverlayStateChanged()
+    }
+
+    private fun updateLiveDanmakuPanelTitle() {
+        binding.tvLiveDanmakuTitle.text =
+            getString(blbl.cat3399.R.string.live_danmaku_list_count, liveDanmakuTotalCount)
+    }
+
+    private fun recordLiveDanmaku(ev: LiveMessageClient.LiveDanmakuEvent) {
+        val item =
+            LiveDanmakuListItem(
+                uname = ev.uname,
+                text = ev.text,
+                color = ev.color,
+                faceUrl = ev.faceUrl,
+                emoticons = ev.emoticons,
+            )
+        liveDanmakuTotalCount += 1
+        liveDanmakuHistory.addLast(item)
+        while (liveDanmakuHistory.size > LIVE_DANMAKU_HISTORY_MAX) {
+            liveDanmakuHistory.removeFirst()
+        }
+        if (!isLiveDanmakuPanelVisible()) return
+        val atBottom = !binding.recyclerLiveDanmaku.canScrollVertically(1)
+        liveDanmakuListAdapter.addLast(item)
+        // Keep the newest comment visible unless the user scrolled up to read history.
+        if (atBottom) binding.recyclerLiveDanmaku.scrollToPosition(liveDanmakuListAdapter.itemCount - 1)
+        updateLiveDanmakuPanelTitle()
+    }
+
     private fun focusSettingsPanel() {
         binding.recyclerSettings.post {
             val child = binding.recyclerSettings.getChildAt(0)
@@ -1277,7 +1474,7 @@ class LivePlayerActivity : BaseActivity() {
     }
 
     private fun hasControlsFocus(): Boolean {
-        if (binding.settingsPanel.visibility == View.VISIBLE) return true
+        if (isSidePanelVisible()) return true
         return binding.topBar.hasFocus() ||
             binding.cardUpQuick.hasFocus() ||
             binding.bottomBar.hasFocus()
@@ -1319,7 +1516,7 @@ class LivePlayerActivity : BaseActivity() {
             override val controlsVisibleForTouch: Boolean
                 get() = controlsVisible
             override val isSidePanelVisible: Boolean
-                get() = this@LivePlayerActivity.binding.settingsPanel.visibility == View.VISIBLE
+                get() = this@LivePlayerActivity.isSidePanelVisible()
             override val isBottomCardPanelVisible: Boolean = false
             override val isCommentImageViewerVisible: Boolean = false
 
@@ -1327,14 +1524,7 @@ class LivePlayerActivity : BaseActivity() {
                 setControlsVisible(visible)
             }
 
-            override fun closeSidePanelFromTouch(): Boolean {
-                if (this@LivePlayerActivity.binding.settingsPanel.visibility != View.VISIBLE) return false
-                setControlsVisible(true)
-                settingsPanelReturnFocus.restoreAndClear(fallback = this@LivePlayerActivity.binding.btnAdvanced, postOnFail = false)
-                this@LivePlayerActivity.binding.settingsPanel.visibility = View.GONE
-                onTouchOverlayStateChanged()
-                return true
-            }
+            override fun closeSidePanelFromTouch(): Boolean = closeSidePanels()
 
             override fun togglePlayPauseFromTouch() {
                 val engine = player ?: return
@@ -1415,14 +1605,42 @@ class LivePlayerActivity : BaseActivity() {
 
     private fun shouldAutoFailoverOnError(error: PlaybackException): Boolean {
         // Limit to errors where switching CDN host (or resetting live edge) is likely to help.
+        // Decoding / audio-sink / DRM failures are excluded on purpose: another line will not fix
+        // them and retrying would only burn traffic.
         return when (error.errorCode) {
             PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
             PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_TIMEOUT,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
             -> true
             else -> false
         }
+    }
+
+    private fun scheduleAutoFailoverStablePlaybackReset() {
+        autoFailoverStablePlaybackJob?.cancel()
+        if (autoFailoverSwitchCount == 0) return
+        autoFailoverStablePlaybackJob =
+            lifecycleScope.launch {
+                delay(AUTO_RECONNECT_RESET_AFTER_STABLE_PLAYBACK_MS)
+                if (player?.isPlaying != true || autoFailoverInFlight) return@launch
+                autoFailoverSwitchCount = 0
+                stormSwitchWindowStartMs = 0L
+                stormSwitchCount = 0
+                stormHintShown = false
+                AppLog.i("LivePlayer", "autoReconnect reset after stable playback")
+            }
+    }
+
+    private fun cancelAutoFailoverStablePlaybackReset() {
+        autoFailoverStablePlaybackJob?.cancel()
+        autoFailoverStablePlaybackJob = null
     }
 
     private fun tryRecoverBehindLiveWindow(error: PlaybackException): Boolean {
@@ -1479,11 +1697,10 @@ class LivePlayerActivity : BaseActivity() {
         if (isFinishing || isDestroyed) return false
         if (autoFailoverInFlight) return false
 
-        val play = lastPlay ?: return false
-        val lines = play.lines
-        if (lines.size <= 1) return false
-
-        val currentIndex = (session.lineOrder - 1).coerceIn(0, lines.lastIndex)
+        // `lastPlay` is still null when the very first room/url request failed; a fresh request is
+        // exactly what recovers that case, so an empty line list must not stop the retry.
+        val lines = lastPlay?.lines.orEmpty()
+        val currentIndex = if (lines.isEmpty()) 0 else (session.lineOrder - 1).coerceIn(0, lines.lastIndex)
 
         val signedStartIndex =
             lines.indexOfFirst { isSignedLiveUrl(it.url) }.let { idx ->
@@ -1496,37 +1713,29 @@ class LivePlayerActivity : BaseActivity() {
 
         // Decide whether we should auto failover for this error:
         // - For ExoPlayer errors, only on IO/network failures.
-        // - For other engines (Ijk), we only auto-switch while trying origin urls.
+        // - Ijk does not expose a reliable error category; its bounded backoff makes retry safe.
         val shouldFailover =
             when (error) {
                 is PlaybackException -> shouldAutoFailoverOnError(error)
-                else ->
-                    // Keep it conservative to avoid endless loops on non-network errors.
-                    hasSigned && hasOrigin && currentIndex < signedStartIndex
+                else -> true
             }
         if (!shouldFailover) return false
 
-        val nowMs = SystemClock.elapsedRealtime()
-        if (autoFailoverWindowStartAtMs <= 0L || nowMs - autoFailoverWindowStartAtMs > AUTO_FAILOVER_WINDOW_MS) {
-            autoFailoverWindowStartAtMs = nowMs
-            autoFailoverSwitchCount = 0
-        }
-        if (nowMs - autoFailoverLastSwitchAtMs < AUTO_FAILOVER_MIN_INTERVAL_MS) return false
-
-        // Avoid endless loops if the room is not playable (region/permission/not live).
-        val maxSwitches = (lines.size - 1).coerceIn(1, AUTO_FAILOVER_MAX_SWITCHES)
-        if (autoFailoverSwitchCount >= maxSwitches) return false
+        // Keep retrying: a live room can drop for minutes. The attempt counter only drives the
+        // backoff and how often the user is told about it; it must never stop recovery for good.
+        if (liveEnded || fatalPlaybackError) return false
 
         val inSigned = currentIndex >= signedStartIndex
         val preferSigned = session.originFailCount >= ORIGIN_FAIL_BEFORE_SIGNED
         val phaseSigned = inSigned || !hasOrigin || (preferSigned && hasSigned)
 
         val nextIndex =
-            if (!phaseSigned) {
+            if (lines.isEmpty()) {
+                0
+            } else if (!phaseSigned) {
                 // Origin phase: count failures; once we hit threshold (or exhaust origin), switch to signed.
                 if (originCount <= 1) {
-                    if (!hasSigned) return false
-                    signedStartIndex
+                    if (hasSigned) signedStartIndex else currentIndex
                 } else {
                 val nextOriginIndex = currentIndex + 1
                 val reachEnd = nextOriginIndex >= originCount
@@ -1541,36 +1750,47 @@ class LivePlayerActivity : BaseActivity() {
                 }
             } else {
                 // Signed phase: only rotate inside signed urls.
-                if (!hasSigned) return false
                 if (currentIndex < signedStartIndex) {
                     signedStartIndex
                 } else {
-                    if (signedCount <= 1) return false
-                    val nextSignedIndex = currentIndex + 1
-                    if (nextSignedIndex < lines.size) nextSignedIndex else signedStartIndex
+                    if (signedCount <= 1) {
+                        currentIndex
+                    } else {
+                        val nextSignedIndex = currentIndex + 1
+                        if (nextSignedIndex < lines.size) nextSignedIndex else signedStartIndex
+                    }
                 }
             }
-        if (nextIndex == currentIndex) return false
 
-        val fromOrder = lines[currentIndex].order
-        val toOrder = lines[nextIndex].order
+        val fromOrder = lines.getOrNull(currentIndex)?.order ?: session.lineOrder.coerceAtLeast(1)
+        val toOrder = lines.getOrNull(nextIndex)?.order ?: fromOrder
+        val reconnectSameLine = nextIndex == currentIndex
         val errorLabel =
             when (error) {
                 is PlaybackException -> error.errorCodeName
                 else -> error::class.java.simpleName
             }
-        AppLog.w("LivePlayer", "autoFailover error=$errorLabel line=$fromOrder -> $toOrder")
-
         autoFailoverSwitchCount += 1
-        autoFailoverLastSwitchAtMs = nowMs
+        val reconnectAttempt = autoFailoverSwitchCount
+        val retryDelayMs = autoReconnectDelayMs(reconnectAttempt)
+        // Long outages are common; after the first few attempts stop nagging and retry quietly.
+        val silentRetry = reconnectAttempt > AUTO_RECONNECT_MAX_ATTEMPTS
+        AppLog.w(
+            "LivePlayer",
+            "autoReconnect error=$errorLabel line=$fromOrder->$toOrder attempt=$reconnectAttempt " +
+                "delayMs=$retryDelayMs sameLine=${if (reconnectSameLine) 1 else 0}",
+        )
         autoFailoverInFlight = true
         autoFailoverJob?.cancel()
 
-        // Stop current load attempts to avoid duplicate error callbacks while we are switching.
-        runCatching { player?.stop() }
+        // The old player is intentionally left running: stopping it here would clear the video
+        // surface and leave a black screen for the whole backoff delay. The reconnect job replaces
+        // the source, and duplicate failures are ignored while `autoFailoverInFlight` is set.
 
         session =
-            if (!phaseSigned) {
+            if (lines.isEmpty()) {
+                session
+            } else if (!phaseSigned) {
                 val nextFail = (session.originFailCount + 1).coerceAtLeast(0)
                 val switchedToSigned = nextIndex >= signedStartIndex && hasSigned
                 session.copy(
@@ -1581,11 +1801,21 @@ class LivePlayerActivity : BaseActivity() {
                 session.copy(lineOrder = nextIndex + 1)
             }
         refreshSettings()
-        AppToast.show(this, "线路 $fromOrder 失败，尝试线路 $toOrder")
+        if (!silentRetry) {
+            AppToast.show(
+                this,
+                if (reconnectSameLine) {
+                    "线路 $fromOrder 断流，${retryDelayMs / 1_000L} 秒后重连（$reconnectAttempt/$AUTO_RECONNECT_MAX_ATTEMPTS）"
+                } else {
+                    "线路 $fromOrder 失败，尝试线路 $toOrder"
+                },
+            )
+        }
 
         autoFailoverJob =
             lifecycleScope.launch {
                 try {
+                    delay(retryDelayMs)
                     loadAndPlay(initial = false)
                 } finally {
                     autoFailoverInFlight = false
@@ -1594,6 +1824,27 @@ class LivePlayerActivity : BaseActivity() {
         return true
     }
 
+    private fun autoReconnectDelayMs(attempt: Int): Long {
+        return when (attempt) {
+            1 -> 1_000L
+            2 -> 2_000L
+            3 -> 4_000L
+            4 -> 8_000L
+            5 -> 15_000L
+            else -> AUTO_RECONNECT_MAX_DELAY_MS
+        }
+    }
+
+    private object LivePlaybackStallException : RuntimeException("playback made no progress")
+
+    private object LiveStreamEndedException : RuntimeException("live stream ended")
+
+    private object LivePlaylistStalledException : RuntimeException("live playlist stopped publishing")
+
+    private object LiveStaleEdgeException : RuntimeException("stale cdn edge")
+
+    private object LiveRebufferStormException : RuntimeException("rebuffer storm")
+
     private suspend fun loadAndPlay(initial: Boolean) {
         val engine = player ?: return
         try {
@@ -1601,6 +1852,23 @@ class LivePlayerActivity : BaseActivity() {
             realRoomId = info.roomId
             lastLiveStatus = info.liveStatus
             updateLiveUpQuickCardOwner(info)
+
+            if (info.liveStatus == 0) {
+                if (!initial) offlineReconnectChecks += 1
+                // Ask twice before giving up on a reconnect: a transient room-info hiccup must
+                // not lock a still-live room into "ended" for the rest of the session.
+                if (initial || offlineReconnectChecks >= OFFLINE_CHECKS_BEFORE_END) {
+                    liveEnded = true
+                    resetBufferingOverlayState()
+                    AppLog.i("LivePlayer", "liveEnded room=$realRoomId status=0 checks=$offlineReconnectChecks")
+                    AppToast.showLong(this, "直播已结束")
+                    return
+                }
+            } else {
+                offlineReconnectChecks = 0
+            }
+            liveEnded = false
+            fatalPlaybackError = false
 
             val title = info.title.ifBlank { roomTitle }
             binding.tvTitle.text =
@@ -1637,10 +1905,23 @@ class LivePlayerActivity : BaseActivity() {
 
             debug.reset()
             debug.cdnHost = runCatching { Uri.parse(pickedLine.url).host?.lowercase(Locale.US) }.getOrNull()
+            liveStreamFormat = liveStreamFormatOf(pickedLine.url)
             liveHlsDebugInfo = null
+            liveHlsPlaylistRefSeq = null
+            liveHlsAwaitingPlaylistRef = true
+            liveHlsLastEdgeSeq = null
+            liveHlsSeqAdvancedAtMs = 0L
+            liveHlsStaleEdge = false
+            liveLagMs = null
+            lastProgressiveLagCatchUpAtMs = 0L
+            livePlaybackStarted = false
+            rebufferWindowStartMs = 0L
+            rebufferWindowCount = 0
+            lastLiveEdgeSeekAtMs = 0L
             engine.setSource(PlaybackSource.Live(url = pickedLine.url))
             engine.prepare()
             engine.playWhenReady = true
+            resetPlaybackHealthBaseline()
             reportLiveRoomEntry(realRoomId)
 
             if (initial) {
@@ -1653,12 +1934,21 @@ class LivePlayerActivity : BaseActivity() {
             resetBufferingOverlayState()
             AppLog.e("LivePlayer", "loadAndPlay failed", t)
             val e = t as? BiliApiException
-            val msg = e?.let { "B 站返回：${it.apiCode} / ${it.apiMessage}" } ?: (t.message ?: "未知错误")
-            AppToast.showLong(this, msg)
+            if (e != null) {
+                // API-level rejections (risk control, bad params, region) will not fix
+                // themselves by downloading the same url again.
+                fatalPlaybackError = true
+                AppToast.showLong(this, "B 站返回：${e.apiCode} / ${e.apiMessage}")
+                return
+            }
+            // Network / timeout: the playback health monitor schedules the next attempt once the
+            // reconnect job clears its in-flight flag.
+            AppToast.showLong(this, t.message ?: "未知错误")
         }
     }
 
     private fun recordBufferingTransferBytes(bytes: Long) {
+        if (bytes > 0L) bufferingTransferBytes.addAndGet(bytes)
         bufferingOverlayController.recordTransferBytes(bytes)
     }
 
@@ -1668,6 +1958,297 @@ class LivePlayerActivity : BaseActivity() {
 
     private fun showBufferingOverlay(resetSpeedSample: Boolean = true) {
         bufferingOverlayController.onBufferingStarted(resetSpeedSample = resetSpeedSample)
+    }
+
+    /**
+     * Watches playback health for the whole session instead of only while buffering.
+     *
+     * A live HLS stream that stops publishing can end up in ENDED, IDLE or a frozen READY state
+     * without ever reporting an error, and in those states `isPlaying` is false (which is why the
+     * pause button turns into a play button) yet no callback asks for a reconnect. Sampling the
+     * progress triple covers all of them, while `playWhenReady` keeps a user pause from looking
+     * like a stall.
+     */
+    private fun startPlaybackHealthMonitor() {
+        if (playbackHealthJob?.isActive == true) return
+        val engine = player ?: return
+        playbackHealthJob =
+            lifecycleScope.launch {
+                var lastPositionMs = engine.currentPosition
+                var lastBufferedPositionMs = engine.bufferedPosition
+                var lastTransferBytes = bufferingTransferBytes.get()
+                var lastProgressAtMs = SystemClock.elapsedRealtime()
+                while (true) {
+                    delay(PLAYBACK_HEALTH_SAMPLE_INTERVAL_MS)
+                    if (player !== engine) return@launch
+
+                    val positionMs = engine.currentPosition
+                    val bufferedPositionMs = engine.bufferedPosition
+                    val transferBytes = bufferingTransferBytes.get()
+                    val nowMs = SystemClock.elapsedRealtime()
+                    val parked =
+                        isPlayerTeardownInProgress() ||
+                            autoFailoverInFlight ||
+                            liveEnded ||
+                            fatalPlaybackError ||
+                            !engine.playWhenReady
+                    if (parked) {
+                        // Paused / reconnecting / done: restart the stall clock so the next
+                        // healthy stretch is measured from zero.
+                        lastPositionMs = positionMs
+                        lastBufferedPositionMs = bufferedPositionMs
+                        lastTransferBytes = transferBytes
+                        lastProgressAtMs = nowMs
+                        continue
+                    }
+
+                    val progressed =
+                        positionMs != lastPositionMs ||
+                            bufferedPositionMs != lastBufferedPositionMs ||
+                            transferBytes != lastTransferBytes
+                    if (progressed) {
+                        lastPositionMs = positionMs
+                        lastBufferedPositionMs = bufferedPositionMs
+                        lastTransferBytes = transferBytes
+                        lastProgressAtMs = nowMs
+                    } else if (nowMs >= playbackHealthGraceUntilMs) {
+                        val stalledForMs = nowMs - lastProgressAtMs
+                        if (stalledForMs >= PLAYBACK_STALL_TIMEOUT_MS) {
+                            AppLog.w(
+                                "LivePlayer",
+                                "playbackStall stalledFor=${stalledForMs}ms state=${playbackStateName(engine.playbackState)} " +
+                                    "playing=${engine.isPlaying} pwr=${engine.playWhenReady}",
+                            )
+                            if (!tryAutoFailoverOnError(LivePlaybackStallException)) {
+                                // Nothing can be attempted right now; keep the clock moving to
+                                // avoid logging the same stall every sample.
+                                lastProgressAtMs = nowMs
+                            }
+                        }
+                    }
+
+                    // Runs even while playback advances: a frozen picture with crawling audio, or
+                    // a cdn edge that went backwards, look perfectly healthy to the checks above.
+                    if (!autoFailoverInFlight) {
+                        if (liveStreamFormat == "hls") {
+                            checkLivePlaylistHealth(engine = engine, positionMs = positionMs, nowMs = nowMs)
+                        } else {
+                            checkProgressiveLiveHealth(
+                                engine = engine,
+                                positionMs = positionMs,
+                                bufferedPositionMs = bufferedPositionMs,
+                                nowMs = nowMs,
+                            )
+                        }
+                    }
+                }
+            }
+    }
+
+    /**
+     * Live-HLS specific corrections, evaluated once per sample while playback is progressing.
+     *
+     * - a playlist that stops publishing while we keep playing the buffered tail (frozen picture,
+     *   audio still running) is caught earlier than the buffering watchdog;
+     * - a playlist whose sequence went backwards means we rejoined a stale cdn edge, i.e. we are
+     *   about to replay content we already watched, so switch lines right away;
+     * - a growing distance from the live edge (lag) is corrected with a jump back to the edge.
+     */
+    private fun checkLivePlaylistHealth(engine: BlblPlayerEngine, positionMs: Long, nowMs: Long) {
+        val info = liveHlsDebugInfo ?: return
+        // #EXT-X-ENDLIST means the playlist is not a live window (round-play rooms); nothing to do.
+        if (info.playlistEnded) return
+        val edgeSeq = info.lastSegmentSequence ?: return
+        val segmentMs = resolveLiveSegmentMs(info)
+        if (segmentMs <= 0L) return
+
+        val seqAdvancedAtMs = liveHlsSeqAdvancedAtMs
+        if (seqAdvancedAtMs > 0L && engine.isPlaying) {
+            val stalledForMs = nowMs - seqAdvancedAtMs
+            val limitMs = maxOf(PLAYLIST_STALL_SEGMENTS * segmentMs, PLAYLIST_STALL_MIN_MS)
+            if (stalledForMs >= limitMs) {
+                AppLog.w("LivePlayer", "playlistStalled stalledFor=${stalledForMs}ms seq=$edgeSeq")
+                if (tryAutoFailoverOnError(LivePlaylistStalledException)) return
+            }
+        }
+
+        if (liveHlsStaleEdge) {
+            liveHlsStaleEdge = false
+            AppLog.w("LivePlayer", "staleEdgeDetected seq=$edgeSeq host=${info.playlistHost}")
+            if (tryAutoFailoverOnError(LiveStaleEdgeException)) return
+        }
+
+        val refSeq = liveHlsPlaylistRefSeq
+        val lagMs =
+            if (refSeq != null) {
+                // Sequence values are treated as boundaries: position 0 sits exactly at `refSeq`,
+                // and the live edge (the end of the newest segment) is `lastSegmentSequence + 1`.
+                val seqAtPosition = refSeq + positionMs.toDouble() / segmentMs.toDouble()
+                val elapsedMs = (nowMs - seqAdvancedAtMs).coerceAtLeast(0L)
+                val edgeSeqNow = edgeSeq + 1.0 + elapsedMs.toDouble() / segmentMs.toDouble()
+                val estimate = ((edgeSeqNow - seqAtPosition) * segmentMs).toLong()
+                estimate.takeIf { it >= -segmentMs && it <= LIVE_LAG_MAX_VALID_MS }
+            } else {
+                null
+            }
+        liveLagMs = lagMs
+        if (
+            lagMs != null &&
+                lagMs >= LIVE_LAG_CATCH_UP_MS &&
+                nowMs - lastLiveEdgeSeekAtMs >= LIVE_LAG_CATCH_UP_COOLDOWN_MS &&
+                nowMs >= playbackHealthGraceUntilMs &&
+                engine.playbackState == Player.STATE_READY
+        ) {
+            val exo = (engine as? ExoPlayerEngine)?.exoPlayer ?: return
+            lastLiveEdgeSeekAtMs = nowMs
+            AppLog.w("LivePlayer", "lagCatchUp lagMs=$lagMs")
+            runCatching { exo.seekToDefaultPosition() }
+        }
+    }
+
+    /**
+     * Progressive live (flv/fmp4) has no playlist, so the backlog the cdn sends is played as-is.
+     * On some lines that backlog creeps up slowly (the server delivers slightly faster than
+     * realtime), so a one-shot correction is not enough: whenever the distance reaches the
+     * threshold we jump to just before the buffered edge, then wait for the cooldown.
+     */
+    private fun checkProgressiveLiveHealth(
+        engine: BlblPlayerEngine,
+        positionMs: Long,
+        bufferedPositionMs: Long,
+        nowMs: Long,
+    ) {
+        if (!engine.isPlaying) return
+        val aheadMs = (bufferedPositionMs - positionMs).coerceAtLeast(0L)
+        liveLagMs = aheadMs
+        if (engine.kind != PlayerEngineKind.ExoPlayer) return
+        // Only real live rooms: a round-play / file source would "catch up" to its end.
+        if (lastLiveStatus != 1) return
+        if (aheadMs < PROGRESSIVE_LAG_CATCH_UP_MS) return
+        if (nowMs - lastProgressiveLagCatchUpAtMs < PROGRESSIVE_LAG_CATCH_UP_COOLDOWN_MS) return
+        if (engine.playbackState != Player.STATE_READY) return
+
+        val targetMs = (bufferedPositionMs - PROGRESSIVE_LAG_CATCH_UP_CUSHION_MS).coerceAtLeast(0L)
+        if (targetMs <= positionMs) return
+        lastProgressiveLagCatchUpAtMs = nowMs
+        AppLog.w("LivePlayer", "progressiveLagCatchUp aheadMs=$aheadMs target=$targetMs")
+        runCatching { engine.seekTo(targetMs) }
+    }
+
+    /**
+     * A stream that keeps draining and refilling its buffer ("转一下卡一下") never trips the stall
+     * watchdog, because every cycle makes a little progress. Treat a burst of rebuffers as "this
+     * line cannot keep up" and rotate lines, but only a bounded number of times so a source that is
+     * genuinely broken (push side) does not make us hop lines forever.
+     */
+    private fun noteRebufferForStorm() {
+        if (!livePlaybackStarted) return
+        val nowMs = SystemClock.elapsedRealtime()
+        if (rebufferWindowStartMs <= 0L || nowMs - rebufferWindowStartMs > REBUFFER_STORM_WINDOW_MS) {
+            rebufferWindowStartMs = nowMs
+            rebufferWindowCount = 0
+        }
+        rebufferWindowCount += 1
+        if (rebufferWindowCount < REBUFFER_STORM_COUNT) return
+        rebufferWindowCount = 0
+        rebufferWindowStartMs = nowMs
+        onRebufferStorm()
+    }
+
+    private fun onRebufferStorm() {
+        if (autoFailoverInFlight || liveEnded || fatalPlaybackError) return
+        val nowMs = SystemClock.elapsedRealtime()
+        if (stormSwitchWindowStartMs <= 0L || nowMs - stormSwitchWindowStartMs > REBUFFER_STORM_SWITCH_WINDOW_MS) {
+            stormSwitchWindowStartMs = nowMs
+            stormSwitchCount = 0
+            stormHintShown = false
+        }
+        if (stormSwitchCount >= REBUFFER_STORM_MAX_SWITCHES) {
+            if (!stormHintShown) {
+                stormHintShown = true
+                AppLog.w("LivePlayer", "rebufferStorm giveUp switches=$stormSwitchCount")
+                AppToast.showLong(this, "当前直播源不稳定，已尝试多条线路")
+            }
+            return
+        }
+        stormSwitchCount += 1
+        AppLog.w(
+            "LivePlayer",
+            "rebufferStorm count=$REBUFFER_STORM_COUNT/${REBUFFER_STORM_WINDOW_MS / 1000}s " +
+                "switch=$stormSwitchCount/$REBUFFER_STORM_MAX_SWITCHES",
+        )
+        tryAutoFailoverOnError(LiveRebufferStormException)
+    }
+
+    private fun resolveLiveSegmentMs(info: LiveHlsDebugInfo): Long {
+        val learned = liveHlsSegmentMs
+        if (learned in LIVE_SEGMENT_MS_MIN..LIVE_SEGMENT_MS_MAX) return learned
+        val targetMs = ((info.targetDurationSec ?: 0.0) * 1000.0).toLong()
+        return targetMs.takeIf { it in LIVE_SEGMENT_MS_MIN..LIVE_SEGMENT_MS_MAX } ?: 0L
+    }
+
+    /**
+     * Called from the HLS loading thread on every playlist refresh.
+     *
+     * Keeps the reference sequence of the current playback, learns the real segment cadence (used
+     * to estimate where the live edge is right now) and remembers the newest sequence per cdn so a
+     * later regression can be spotted.
+     */
+    private fun onLivePlaylistParsed(info: LiveHlsDebugInfo) {
+        liveHlsDebugInfo = info
+        val nowMs = SystemClock.elapsedRealtime()
+
+        if (liveHlsAwaitingPlaylistRef) {
+            liveHlsPlaylistRefSeq = info.mediaSequence
+            liveHlsAwaitingPlaylistRef = false
+        }
+
+        val edgeSeq = info.lastSegmentSequence ?: return
+        val previousEdgeSeq = liveHlsLastEdgeSeq
+        if (previousEdgeSeq != null && edgeSeq > previousEdgeSeq) {
+            val advance = edgeSeq - previousEdgeSeq
+            val advancedAtMs = liveHlsSeqAdvancedAtMs
+            if (advance in 1..10 && advancedAtMs > 0L) {
+                val perSegmentMs = (nowMs - advancedAtMs) / advance
+                if (perSegmentMs in LIVE_SEGMENT_MS_MIN..LIVE_SEGMENT_MS_MAX) {
+                    liveHlsSegmentMs =
+                        if (liveHlsSegmentMs <= 0L) {
+                            perSegmentMs
+                        } else {
+                            (liveHlsSegmentMs * 7 + perSegmentMs * 3) / 10
+                        }
+                }
+            }
+            // Always restart the stall clock, even for a large jump: the playlist is alive.
+            liveHlsSeqAdvancedAtMs = nowMs
+        } else if (previousEdgeSeq == null) {
+            liveHlsSeqAdvancedAtMs = nowMs
+        }
+        liveHlsLastEdgeSeq = maxOf(previousEdgeSeq ?: edgeSeq, edgeSeq)
+
+        val host = info.playlistHost ?: return
+        val knownEdge = liveHlsEdgeSeqByHost[host]
+        if (knownEdge == null) {
+            liveHlsEdgeSeqByHost[host] = edgeSeq
+            return
+        }
+        if (edgeSeq < knownEdge - STALE_EDGE_REGRESSION_SEGMENTS) {
+            if (!liveHlsStaleEdge) {
+                AppLog.w("LivePlayer", "staleEdge host=$host seq=$edgeSeq known=$knownEdge")
+            }
+            liveHlsStaleEdge = true
+            return
+        }
+        if (edgeSeq > knownEdge) liveHlsEdgeSeqByHost[host] = edgeSeq
+    }
+
+    private fun stopPlaybackHealthMonitor() {
+        playbackHealthJob?.cancel()
+        playbackHealthJob = null
+    }
+
+    private fun resetPlaybackHealthBaseline() {
+        playbackHealthGraceUntilMs = SystemClock.elapsedRealtime() + PLAYBACK_HEALTH_GRACE_AFTER_LOAD_MS
     }
 
     private fun connectDanmaku() {
@@ -1731,8 +2312,10 @@ class LivePlayerActivity : BaseActivity() {
     }
 
     private fun appendLiveDanmakuEvent(ev: LiveMessageClient.LiveDanmakuEvent) {
-        if (!session.danmaku.enabled) return
         if (player == null) return
+        // The list keeps working even with on-screen danmaku disabled.
+        recordLiveDanmaku(ev)
+        if (!session.danmaku.enabled) return
         val timeMs = liveDanmakuAppendTimeMs()
 
         val d =
@@ -1923,6 +2506,41 @@ class LivePlayerActivity : BaseActivity() {
         binding.btnPlayPause.setImageResource(icon)
     }
 
+    /**
+     * Play/pause button: when playback already died (ENDED / IDLE / frozen), a bare
+     * [BlblPlayerEngine.play] is a no-op, so the button has to fetch a fresh url and prepare again.
+     */
+    private fun toggleLivePlayPause(engine: BlblPlayerEngine) {
+        if (engine.isPlaying) {
+            engine.pause()
+            return
+        }
+        val needsReload =
+            engine.playbackState == Player.STATE_IDLE ||
+                engine.playbackState == Player.STATE_ENDED ||
+                liveEnded ||
+                fatalPlaybackError ||
+                // Should be playing but nothing advances: a bare play() would be a no-op.
+                (engine.playWhenReady && engine.playbackState == Player.STATE_READY && !engine.isPlaying)
+        if (needsReload) {
+            AppLog.i("LivePlayer", "manualReload state=${playbackStateName(engine.playbackState)}")
+            resetPlaybackRecoveryState()
+            lifecycleScope.launch { loadAndPlay(initial = false) }
+            return
+        }
+        engine.play()
+        binding.danmakuView.startIfNeeded()
+    }
+
+    private fun playbackStateName(state: Int): String =
+        when (state) {
+            Player.STATE_IDLE -> "IDLE"
+            Player.STATE_BUFFERING -> "BUFFERING"
+            Player.STATE_READY -> "READY"
+            Player.STATE_ENDED -> "ENDED"
+            else -> state.toString()
+        }
+
     private fun updateDanmakuButton() {
         binding.btnDanmaku.imageTintList = null
         binding.btnDanmaku.isSelected = session.danmaku.enabled
@@ -2055,6 +2673,17 @@ class LivePlayerActivity : BaseActivity() {
         sb.append(" playing=").append(isPlaying)
         sb.append(" pwr=").append(playWhenReady)
         sb.append('\n')
+    }
+
+    /** Which transport the current url uses; the HLS-only diagnostics are meaningless otherwise. */
+    private fun liveStreamFormatOf(url: String): String {
+        val path = url.substringBefore('?').trim().lowercase(Locale.US)
+        return when {
+            path.endsWith(".m3u8") -> "hls"
+            path.endsWith(".flv") -> "flv"
+            path.endsWith(".m4s") || path.endsWith(".mp4") -> "fmp4"
+            else -> path.substringAfterLast('.', "stream")
+        }
     }
 
     private fun appendCdnHostLine(sb: StringBuilder) {
@@ -2342,15 +2971,36 @@ class LivePlayerActivity : BaseActivity() {
         private const val LIVE_QN_ORIGINAL = 10_000
 
         private const val AUTO_HIDE_MS = 4_000L
+        private const val LIVE_DANMAKU_HISTORY_MAX = 300
+        private const val DANMAKU_LIST_SCROLL_STEP_DP = 64f
         private const val SEEK_HINT_HIDE_DELAY_MS = 900L
         // Temporary visual review hook. Remove after the SuperChat design is approved.
         private const val TEMPORARY_SUPER_CHAT_PREVIEW_ENABLED = false
         private const val TEMPORARY_SUPER_CHAT_DURATION_SECONDS = 5L
         private const val TEMPORARY_SUPER_CHAT_EXPIRY_SECONDS = 5 * 60L
         private const val BACK_DOUBLE_PRESS_WINDOW_MS = 2_500L
-        private const val AUTO_FAILOVER_WINDOW_MS = 12_000L
-        private const val AUTO_FAILOVER_MIN_INTERVAL_MS = 1_200L
-        private const val AUTO_FAILOVER_MAX_SWITCHES = 6
+        private const val AUTO_RECONNECT_MAX_ATTEMPTS = 10
+        private const val AUTO_RECONNECT_MAX_DELAY_MS = 30_000L
+        private const val AUTO_RECONNECT_RESET_AFTER_STABLE_PLAYBACK_MS = 30_000L
+        private const val PLAYBACK_HEALTH_SAMPLE_INTERVAL_MS = 1_000L
+        private const val PLAYBACK_STALL_TIMEOUT_MS = 12_000L
+        private const val PLAYBACK_HEALTH_GRACE_AFTER_LOAD_MS = 15_000L
+        private const val OFFLINE_CHECKS_BEFORE_END = 2
+        private const val PLAYLIST_STALL_SEGMENTS = 4L
+        private const val PLAYLIST_STALL_MIN_MS = 10_000L
+        private const val STALE_EDGE_REGRESSION_SEGMENTS = 2L
+        private const val LIVE_SEGMENT_MS_MIN = 300L
+        private const val LIVE_SEGMENT_MS_MAX = 20_000L
+        private const val LIVE_LAG_CATCH_UP_MS = 20_000L
+        private const val LIVE_LAG_CATCH_UP_COOLDOWN_MS = 30_000L
+        private const val LIVE_LAG_MAX_VALID_MS = 300_000L
+        private const val PROGRESSIVE_LAG_CATCH_UP_MS = 10_000L
+        private const val PROGRESSIVE_LAG_CATCH_UP_CUSHION_MS = 2_000L
+        private const val PROGRESSIVE_LAG_CATCH_UP_COOLDOWN_MS = 20_000L
+        private const val REBUFFER_STORM_WINDOW_MS = 20_000L
+        private const val REBUFFER_STORM_COUNT = 4
+        private const val REBUFFER_STORM_SWITCH_WINDOW_MS = 120_000L
+        private const val REBUFFER_STORM_MAX_SWITCHES = 3
         private const val ORIGIN_FAIL_BEFORE_SIGNED = 5
         private const val BEHIND_LIVE_WINDOW_RECOVER_WINDOW_MS = 15_000L
         private const val BEHIND_LIVE_WINDOW_RECOVER_MIN_INTERVAL_MS = 1_200L

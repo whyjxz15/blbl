@@ -279,4 +279,9 @@
     <dimen name="player_setting_item_title_text_size">18sp</dimen>
     <dimen name="player_setting_item_subtitle_text_size">15sp</dimen>
     <dimen name="player_setting_item_subtitle_margin_start">16dp</dimen>
+
+    <!-- Player: live danmaku list -->
+    <dimen name="live_danmaku_avatar_size">28dp</dimen>
+    <dimen name="live_danmaku_avatar_margin_end">10dp</dimen>
+    <dimen name="live_danmaku_item_padding_v">6dp</dimen>
 </resources>

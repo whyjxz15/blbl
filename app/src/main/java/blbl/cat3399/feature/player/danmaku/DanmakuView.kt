@@ -156,6 +156,16 @@ class DanmakuView @JvmOverloads constructor(
         isPlayingProvider = provider
     }
 
+    /**
+     * The render loop is only (re)started from [onDraw], which needs an invalidate. After a short
+     * non-playing window (seek / rebuffer) nothing invalidates the view, so a frozen danmaku used
+     * to stay on screen until the next incoming comment forced a redraw. Callers that know playback
+     * resumed should poke it explicitly.
+     */
+    fun startIfNeeded() {
+        player.startIfNeeded()
+    }
+
     fun setPlaybackSpeedProvider(provider: () -> Float) {
         playbackSpeedProvider = provider
     }
