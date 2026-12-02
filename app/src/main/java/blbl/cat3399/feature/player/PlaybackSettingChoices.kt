@@ -25,7 +25,7 @@ internal object PlaybackSettingChoices {
     val danmakuTextSizes: List<Int> = subtitleTextSizes
     val danmakuAreas: List<Pair<Float, String>> = AppPrefs.DANMAKU_AREA_OPTIONS.map { it to "${(it * 100f).roundToInt()}%" }
     val danmakuStrokeWidths: List<Int> = listOf(0, 2, 4, 6)
-    val danmakuFontWeights: List<DanmakuFontWeight> = listOf(DanmakuFontWeight.Normal, DanmakuFontWeight.Bold)
+    val danmakuFontWeights: List<DanmakuFontWeight> = listOf(DanmakuFontWeight.Normal, DanmakuFontWeight.Bold, DanmakuFontWeight.Black)
     val danmakuLaneDensities: List<DanmakuLaneDensity> =
         listOf(DanmakuLaneDensity.Sparse, DanmakuLaneDensity.Standard, DanmakuLaneDensity.Dense)
     val danmakuSpeeds: List<Int> = (1..10).toList()

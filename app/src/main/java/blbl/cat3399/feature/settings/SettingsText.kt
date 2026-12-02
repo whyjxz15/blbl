@@ -95,6 +95,7 @@ object SettingsText {
     fun danmakuFontWeightText(prefValue: String): String =
         when (prefValue.trim()) {
             blbl.cat3399.core.prefs.AppPrefs.DANMAKU_FONT_WEIGHT_NORMAL -> "常规"
+            blbl.cat3399.core.prefs.AppPrefs.DANMAKU_FONT_WEIGHT_BLACK -> "特粗"
             else -> "加粗"
         }
 

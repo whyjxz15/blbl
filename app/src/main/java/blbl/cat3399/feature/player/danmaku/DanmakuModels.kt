@@ -28,12 +28,16 @@ enum class DanmakuFontWeight(
 ) {
     Normal(AppPrefs.DANMAKU_FONT_WEIGHT_NORMAL, Typeface.DEFAULT),
     Bold(AppPrefs.DANMAKU_FONT_WEIGHT_BOLD, Typeface.DEFAULT_BOLD),
+
+    // Heavier than Bold; systems without the black font family fall back to the default typeface.
+    Black(AppPrefs.DANMAKU_FONT_WEIGHT_BLACK, Typeface.create("sans-serif-black", Typeface.NORMAL)),
     ;
 
     companion object {
         fun fromPrefValue(value: String): DanmakuFontWeight =
             when (value.trim()) {
                 AppPrefs.DANMAKU_FONT_WEIGHT_NORMAL -> Normal
+                AppPrefs.DANMAKU_FONT_WEIGHT_BLACK -> Black
                 else -> Bold
             }
     }

@@ -373,6 +373,7 @@ class AppPrefs(context: Context) {
             return when (v) {
                 DANMAKU_FONT_WEIGHT_NORMAL,
                 DANMAKU_FONT_WEIGHT_BOLD,
+                DANMAKU_FONT_WEIGHT_BLACK,
                 -> v
 
                 else -> DANMAKU_FONT_WEIGHT_BOLD
@@ -383,6 +384,7 @@ class AppPrefs(context: Context) {
             val normalized =
                 when (v) {
                     DANMAKU_FONT_WEIGHT_NORMAL -> DANMAKU_FONT_WEIGHT_NORMAL
+                    DANMAKU_FONT_WEIGHT_BLACK -> DANMAKU_FONT_WEIGHT_BLACK
                     else -> DANMAKU_FONT_WEIGHT_BOLD
                 }
             prefs.edit().putString(KEY_DANMAKU_FONT_WEIGHT, normalized).apply()
@@ -1345,6 +1347,7 @@ class AppPrefs(context: Context) {
 
         const val DANMAKU_FONT_WEIGHT_NORMAL = "normal"
         const val DANMAKU_FONT_WEIGHT_BOLD = "bold"
+        const val DANMAKU_FONT_WEIGHT_BLACK = "black"
 
         const val PLAYER_RENDER_VIEW_SURFACE_VIEW = "surface_view"
         const val PLAYER_RENDER_VIEW_TEXTURE_VIEW = "texture_view"
