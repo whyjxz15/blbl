@@ -10,6 +10,8 @@ data class Danmaku(
     val midHash: String? = null,
     val dmid: Long? = null,
     val attr: Int = 0,
+    /** Per-message emote urls, keyed by the `[name]` token (live danmaku carries its own set). */
+    val emoteUrls: Map<String, String> = emptyMap(),
 )
 
 val Danmaku.isHighLiked: Boolean

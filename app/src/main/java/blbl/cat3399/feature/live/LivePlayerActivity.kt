@@ -36,6 +36,7 @@ import blbl.cat3399.BuildConfig
 import blbl.cat3399.R
 import blbl.cat3399.core.api.BiliApi
 import blbl.cat3399.core.api.BiliApiException
+import blbl.cat3399.core.emote.EmoteBitmapLoader
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.model.Danmaku
 import blbl.cat3399.core.model.LiveSuperChat
@@ -2318,6 +2319,19 @@ class LivePlayerActivity : BaseActivity() {
         if (!session.danmaku.enabled) return
         val timeMs = liveDanmakuAppendTimeMs()
 
+        val emoteUrls =
+            if (ev.emoticons.isEmpty()) {
+                emptyMap()
+            } else {
+                val map = HashMap<String, String>(ev.emoticons.size)
+                ev.emoticons.forEach { emote ->
+                    map[emote.text] = emote.url
+                    // Warm the shared emote cache so the drawn comment shows the image right away.
+                    EmoteBitmapLoader.prefetch(emote.url)
+                }
+                map
+            }
+
         val d =
             Danmaku(
                 timeMs = timeMs,
@@ -2327,6 +2341,7 @@ class LivePlayerActivity : BaseActivity() {
                 fontSize = 25,
                 weight = 0,
                 attr = 0,
+                emoteUrls = emoteUrls,
             )
         binding.danmakuView.appendDanmakus(listOf(d), maxItems = 2000, alreadySorted = true)
     }

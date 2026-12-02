@@ -38,6 +38,11 @@ internal class DanmakuPlayer(
         private const val MSG_OP_VIEWPORT = 3201
         private const val MSG_OP_CONFIG = 3202
         private const val MSG_OP_RELEASE = 3999
+        /**
+         * Trimming copies the whole item list, so only do it once we exceed the cap by a margin
+         * instead of on every single append (live appends one item per comment).
+         */
+        private const val APPEND_TRIM_SLACK = 256
     }
 
     private val cacheManager =
@@ -337,7 +342,7 @@ internal class DanmakuPlayer(
                 MSG_OP_APPEND -> {
                     val p = msg.obj as? AppendPayload ?: return
                     engineAction.appendDanmakus(p.list, alreadySorted = p.alreadySorted)
-                    if (p.maxItems > 0) engineAction.trimToMax(p.maxItems)
+                    if (p.maxItems > 0) engineAction.trimToMax(p.maxItems + APPEND_TRIM_SLACK)
                     renderOnceIfPaused()
                 }
 

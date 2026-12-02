@@ -1151,8 +1151,8 @@ internal class DanmakuEngine(
                 w += paint.measureText(text, i, open)
             }
             val token = text.substring(open, close + 1)
-            val url = ReplyEmotePanelRepository.urlForToken(token)
-            if (url != null && url.startsWith("http")) {
+            val url = item.data.emoteUrlForToken(token)
+            if (url != null) {
                 w += emoteSizePx
             } else {
                 w += paint.measureText(text, open, close + 1)
@@ -1178,8 +1178,8 @@ internal class DanmakuEngine(
             val close = text.indexOf(']', startIndex = open + 1)
             if (close < 0) break
             val token = text.substring(open, close + 1)
-            val url = ReplyEmotePanelRepository.urlForToken(token)
-            if (url != null && url.startsWith("http")) {
+            val url = item.data.emoteUrlForToken(token)
+            if (url != null) {
                 hasInline = true
                 if (open > lastTextStart) out.add(DanmakuInlineSegment.Text(start = lastTextStart, end = open))
                 out.add(DanmakuInlineSegment.Emote(url = url))
@@ -1266,7 +1266,9 @@ internal class DanmakuEngine(
 
     private fun shouldCacheInlineSegments(item: DanmakuItem): Boolean {
         val text = item.data.text
-        return !text.contains('[') || ReplyEmotePanelRepository.version() > 0
+        return !text.contains('[') ||
+            item.data.emoteUrls.isNotEmpty() ||
+            ReplyEmotePanelRepository.version() > 0
     }
 
     private fun inlineIconGapPx(iconSizePx: Float): Float = (iconSizePx * 0.14f).coerceAtLeast(density * 2f)

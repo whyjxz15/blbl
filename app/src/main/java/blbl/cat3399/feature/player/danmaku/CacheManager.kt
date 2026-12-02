@@ -234,6 +234,7 @@ internal class CacheManager(
         val baseline = outlinePad - fontMetrics.ascent
         val text = danmaku.text
         val drawStrokeEnabled = strokeWidth > 0.01f
+        var missingEmote = false
         if (text.isNotBlank()) {
             val segments =
                 item.inlineSegments
@@ -267,6 +268,7 @@ internal class CacheManager(
                                 canvas.drawBitmap(eb, null, emoteRect, emotePaint)
                             } else {
                                 // Best-effort prefetch; loader deduplicates.
+                                missingEmote = true
                                 EmoteBitmapLoader.prefetch(seg.url)
                                 emoteRect.set(cursorX, emoteTop, cursorX + emoteSizePx, emoteTop + emoteSizePx)
                                 canvas.drawRoundRect(emoteRect, r, r, placeholderFill)
@@ -281,6 +283,14 @@ internal class CacheManager(
                     }
                 }
             }
+        }
+
+        if (missingEmote) {
+            // Never cache a frame that still holds emote placeholders: leave the item uncached so
+            // the renderer draws it directly and picks the image up as soon as it is loaded.
+            item.cacheState = blbl.cat3399.feature.player.danmaku.model.DanmakuCacheState.Measured
+            enqueueRelease(bmp, releaseAtFrameId = req.releaseAtFrameId)
+            return
         }
 
         val old = item.cacheBitmap
@@ -310,7 +320,9 @@ internal class CacheManager(
             out.add(DanmakuInlineSegment.HighLikeIcon)
             hasInline = true
         }
-        val canParseEmote = ReplyEmotePanelRepository.version() > 0 && text.contains('[')
+        val canParseEmote =
+            (item.data.emoteUrls.isNotEmpty() || ReplyEmotePanelRepository.version() > 0) &&
+                text.contains('[')
         while (i < text.length) {
             if (!canParseEmote) break
             val open = text.indexOf('[', startIndex = i)
@@ -318,8 +330,8 @@ internal class CacheManager(
             val close = text.indexOf(']', startIndex = open + 1)
             if (close < 0) break
             val token = text.substring(open, close + 1)
-            val url = ReplyEmotePanelRepository.urlForToken(token)
-            if (url != null && url.startsWith("http")) {
+            val url = item.data.emoteUrlForToken(token)
+            if (url != null) {
                 hasInline = true
                 if (open > lastTextStart) out.add(DanmakuInlineSegment.Text(start = lastTextStart, end = open))
                 out.add(DanmakuInlineSegment.Emote(url = url))
