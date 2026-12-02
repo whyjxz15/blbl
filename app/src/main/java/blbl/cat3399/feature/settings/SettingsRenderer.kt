@@ -338,6 +338,12 @@ class SettingsRenderer(
                         if (prefs.playerSeamlessQualitySwitchEnabled) "开" else "关",
                         null,
                     ),
+                    SettingEntry(
+                        SettingId.PlayerPreloadNextVideo,
+                        "预加载下一个视频",
+                        if (prefs.playerPreloadNextVideo) "开" else "关",
+                        "快播完时提前加载下一个视频，切换更快；分 P 之间直接接着播",
+                    ),
                     SettingEntry(SettingId.PlayerSpeed, "默认播放速度", String.format(java.util.Locale.US, "%.2fx", prefs.playerSpeed), null),
                     SettingEntry(
                         SettingId.PlayerShortSeekStepSeconds,

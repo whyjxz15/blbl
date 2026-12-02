@@ -429,6 +429,14 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_SEAMLESS_QUALITY_SWITCH_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_SEAMLESS_QUALITY_SWITCH_ENABLED, value).apply()
 
+    /**
+     * 快播完时提前加载下一个视频：同一视频的分 P 追加进播放器的播放列表、由播放器直接接着播；
+     * 其他情况（合集、推荐、视频列表）提前取播放地址并预加载开头一段。
+     */
+    var playerPreloadNextVideo: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_PRELOAD_NEXT_VIDEO, true)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_PRELOAD_NEXT_VIDEO, value).apply()
+
     var playerRenderViewType: String
         get() {
             val raw = prefs.getString(KEY_PLAYER_RENDER_VIEW, PLAYER_RENDER_VIEW_SURFACE_VIEW) ?: PLAYER_RENDER_VIEW_SURFACE_VIEW
@@ -1196,6 +1204,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_PREFERRED_QN_PORTRAIT = "player_preferred_qn_portrait"
         private const val KEY_PLAYER_CODEC = "player_codec"
         private const val KEY_PLAYER_SEAMLESS_QUALITY_SWITCH_ENABLED = "player_seamless_quality_switch_enabled"
+        private const val KEY_PLAYER_PRELOAD_NEXT_VIDEO = "player_preload_next_video"
         private const val KEY_PLAYER_RENDER_VIEW = "player_render_view"
         private const val KEY_PLAYER_ENGINE_KIND = "player_engine_kind"
         private const val KEY_PLAYER_STYLE = "player_style"

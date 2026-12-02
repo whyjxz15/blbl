@@ -4,6 +4,7 @@ package blbl.cat3399.feature.player.engine
 
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
 import androidx.media3.common.C
@@ -35,6 +36,8 @@ import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParserFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
+import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.ParsingLoadable
 import blbl.cat3399.core.api.video.VideoMediaRequestProfile
@@ -78,6 +81,9 @@ internal class ExoPlayerEngine(
     private val appContext: Context = context.applicationContext
     private val seamlessManifestFile: File = File(appContext.cacheDir, "blbl_seamless_dash_${System.identityHashCode(this)}.mpd")
 
+    // Preloaded next-video manifests must not overwrite the manifest the current video is using.
+    private val preloadManifestFile: File = File(appContext.cacheDir, "blbl_preload_dash_${System.identityHashCode(this)}.mpd")
+
     private val volumeBalanceProcessor = VolumeBalanceAudioProcessor(level = audioBalanceLevel)
     private val loadControl: DefaultLoadControl =
         DefaultLoadControl.Builder()
@@ -89,6 +95,14 @@ internal class ExoPlayerEngine(
         ExtXStartStrippingHlsPlaylistParserFactory(onPlaylistParsed = onLiveHlsDebugInfo)
     private val seamlessQualityController = SeamlessQualitySelectionController()
     private val trackSelector = DefaultTrackSelector(context, SeamlessQualityTrackSelectionFactory(seamlessQualityController))
+    private var preloadManager: DefaultPreloadManager? = null
+    private var preloadDisabled = false
+    private val targetPreloadStatusControl =
+        TargetPreloadStatusControl<Int, DefaultPreloadManager.PreloadStatus> { rankingData ->
+            rankingData.takeIf { it > 0 }?.let { preloadMs ->
+                DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(preloadMs.toLong())
+            }
+        }
 
     val exoPlayer: ExoPlayer =
         ExoPlayer.Builder(context, BlblRenderersFactory(context.applicationContext, volumeBalanceProcessor))
@@ -227,6 +241,11 @@ internal class ExoPlayerEngine(
                     listeners.forEach { it.onPlaybackStateChanged(playbackState) }
                 }
 
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                    listeners.forEach { it.onPlaylistItemTransition() }
+                }
+
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                     AppLog.i(
                         "QualitySwitch",
@@ -298,12 +317,39 @@ internal class ExoPlayerEngine(
         )
     }
 
-    override fun setSource(source: PlaybackSource) {
-        AppLog.i(
-            "QualitySwitch",
-            "setSource type=${source.javaClass.simpleName} seamlessRequested=${(source as? PlaybackSource.Vod)?.seamlessQualitySwitchEnabled == true} " +
-                "playable=${(source as? PlaybackSource.Vod)?.playable?.javaClass?.simpleName ?: "-"}",
-        )
+    override fun appendVodSource(source: PlaybackSource.Vod): Boolean {
+        return runCatching {
+            // Playlist items use the legacy (non-seamless) source so they never share the local MPD
+            // file of the currently playing seamless source.
+            val mediaSource = buildLegacyVodSource(source.playable, source.subtitle)
+            // The queue must always be "current item + next part". A stale queued item (for example
+            // one left over from a part that was skipped) would replay the wrong part after the
+            // current one ends.
+            clearPlaylistAfterCurrentItem()
+            exoPlayer.addMediaSource(mediaSource)
+            // Let the player warm the next playlist item while the current one is still playing.
+            exoPlayer.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(8_000_000L))
+            true
+        }.onFailure { AppLog.w("Playlist", "append source failed", it) }.getOrDefault(false)
+    }
+
+    override fun clearPlaylistQueue() {
+        runCatching { clearPlaylistAfterCurrentItem() }
+    }
+
+    private fun clearPlaylistAfterCurrentItem() {
+        val count = exoPlayer.mediaItemCount
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        if (currentIndex + 1 < count) {
+            exoPlayer.removeMediaItems(currentIndex + 1, count - currentIndex - 1)
+        }
+    }
+
+    override fun setPauseAtEndOfMediaItems(enabled: Boolean) {
+        exoPlayer.setPauseAtEndOfMediaItems(enabled)
+    }
+
+    override fun markCurrentSourceNonSeamless() {
         seamlessQualitySource = false
         seamlessAvailableQns = emptySet()
         seamlessAvailableTracks = emptySet()
@@ -312,44 +358,23 @@ internal class ExoPlayerEngine(
         currentSeamlessCodecid = null
         appliedSeamlessQn = null
         appliedSeamlessCodecid = null
-        qualitySwitchTargetQn = null
-        qualitySwitchStartedAtMs = 0L
-        qualitySwitchStartedPositionMs = 0L
-        qualitySwitchFormatChangedAtMs = 0L
+    }
+
+    override fun setSource(source: PlaybackSource) {
+        AppLog.i(
+            "QualitySwitch",
+            "setSource type=${source.javaClass.simpleName} seamlessRequested=${(source as? PlaybackSource.Vod)?.seamlessQualitySwitchEnabled == true} " +
+                "playable=${(source as? PlaybackSource.Vod)?.playable?.javaClass?.simpleName ?: "-"}",
+        )
+        resetSeamlessState()
         when (source) {
             is PlaybackSource.Vod -> {
-                val dash = source.playable as? Playable.Dash
-                AppLog.i(
-                    "QualitySwitch",
-                    "source eligibility enabled=${source.seamlessQualitySwitchEnabled} dash=${dash != null} " +
-                        "representations=${dash?.videoRepresentations?.size ?: 0} " +
-                        "segmentRepresentations=${dash?.videoRepresentations?.count { it.videoTrackInfo.segmentBase != null } ?: 0} " +
-                        "qns=${dash?.videoRepresentations?.map { it.qn }?.distinct().orEmpty()} " +
-                        "audioSegmentBase=${dash?.audioTrackInfo?.segmentBase != null}",
+                val built = buildVodSource(source)
+                applyBuiltVodState(
+                    built = built,
+                    mediaSource = built.mediaSource,
+                    initialPositionMs = source.initialPositionMs,
                 )
-                val seamlessApplied =
-                    if (source.seamlessQualitySwitchEnabled && dash != null) {
-                        runCatching {
-                            setSeamlessVodDash(
-                                dash = dash,
-                                subtitle = source.subtitle,
-                                durationMs = source.durationMs,
-                                initialPositionMs = source.initialPositionMs,
-                            )
-                        }.onFailure { throwable ->
-                            AppLog.w("QualitySwitch", "build seamless DASH source failed; fallback to legacy source", throwable)
-                        }.isSuccess
-                    } else {
-                        false
-                    }
-                if (!seamlessApplied) {
-                    AppLog.w("QualitySwitch", "using legacy source seamlessRequested=${source.seamlessQualitySwitchEnabled} dash=${dash != null}")
-                    setVodPlayable(
-                        playable = source.playable,
-                        subtitle = source.subtitle,
-                        initialPositionMs = source.initialPositionMs,
-                    )
-                }
             }
 
             is PlaybackSource.Live -> {
@@ -373,6 +398,193 @@ internal class ExoPlayerEngine(
         }
     }
 
+    override fun setVodSource(source: PlaybackSource.Vod, preloaded: PreloadedVodSource?) {
+        if (preloaded == null) {
+            setSource(source)
+            return
+        }
+        resetSeamlessState()
+        val built = runCatching { buildVodSource(source) }.getOrNull()
+        if (built == null) {
+            releasePreloadedVod(preloaded)
+            setSource(source)
+            return
+        }
+        if (preloaded.seamless != (built.seamlessDash != null)) {
+            // The preloaded source was built with a different source structure than the player
+            // would build now: fall back rather than applying mismatched seamless state.
+            AppLog.w("Preload", "preloaded source structure mismatch; rebuilding normally")
+            releasePreloadedVod(preloaded)
+            applyBuiltVodState(
+                built = built,
+                mediaSource = built.mediaSource,
+                initialPositionMs = source.initialPositionMs,
+            )
+            return
+        }
+        AppLog.i("Preload", "play preloaded source seamless=${built.seamlessDash != null}")
+        applyBuiltVodState(
+            built = built,
+            mediaSource = preloaded.mediaSource,
+            initialPositionMs = source.initialPositionMs,
+        )
+    }
+
+    override fun preloadVod(source: PlaybackSource.Vod, preloadMs: Long): PreloadedVodSource? {
+        if (preloadDisabled) return null
+        if (!BiliClient.prefs.playerPreloadNextVideo) return null
+        return runCatching {
+            val built = buildVodSource(source, preload = true)
+            val manager = ensurePreloadManager() ?: return null
+            val originalSource = built.mediaSource
+            val mediaItem = originalSource.mediaItem
+            // BasePreloadManager.add() wraps the source itself; getMediaSource() returns the wrapper
+            // that must be handed to the player. invalidate() starts the actual preloading.
+            manager.add(originalSource, preloadMs.toInt().coerceAtLeast(1000))
+            manager.invalidate()
+            val preloadSource = manager.getMediaSource(mediaItem) ?: return null
+            AppLog.i("Preload", "preloading next video preloadMs=$preloadMs seamless=${built.seamlessDash != null}")
+            PreloadedVodSource(
+                mediaSource = preloadSource,
+                createdAtMs = SystemClock.elapsedRealtime(),
+                seamless = built.seamlessDash != null,
+            )
+        }.onFailure {
+            preloadDisabled = true
+            AppLog.w("Preload", "preload failed; disabled for this session", it)
+        }.getOrNull()
+    }
+
+    override fun releasePreloadedVod(preloaded: PreloadedVodSource?) {
+        val source = preloaded ?: return
+        if (source.released) return
+        source.released = true
+        preloadManager?.let { manager -> runCatching { manager.remove(source.mediaSource) } }
+    }
+
+    private fun resetSeamlessState() {
+        seamlessQualitySource = false
+        seamlessAvailableQns = emptySet()
+        seamlessAvailableTracks = emptySet()
+        seamlessQualityController.setTarget(0, 0)
+        pendingSeamlessQn = null
+        currentSeamlessCodecid = null
+        appliedSeamlessQn = null
+        appliedSeamlessCodecid = null
+        qualitySwitchTargetQn = null
+        qualitySwitchStartedAtMs = 0L
+        qualitySwitchStartedPositionMs = 0L
+        qualitySwitchFormatChangedAtMs = 0L
+    }
+
+    private data class BuiltVodSource(
+        val mediaSource: MediaSource,
+        val seamlessDash: Playable.Dash?,
+        val seamlessVideos: List<Playable.DashVideoRepresentation>,
+    )
+
+    private fun buildVodSource(source: PlaybackSource.Vod, preload: Boolean = false): BuiltVodSource {
+        val dash = source.playable as? Playable.Dash
+        AppLog.i(
+            "QualitySwitch",
+            "source eligibility enabled=${source.seamlessQualitySwitchEnabled} dash=${dash != null} " +
+                "representations=${dash?.videoRepresentations?.size ?: 0} " +
+                "segmentRepresentations=${dash?.videoRepresentations?.count { it.videoTrackInfo.segmentBase != null } ?: 0} " +
+                "qns=${dash?.videoRepresentations?.map { it.qn }?.distinct().orEmpty()} " +
+                "audioSegmentBase=${dash?.audioTrackInfo?.segmentBase != null}",
+        )
+        if (source.seamlessQualitySwitchEnabled && dash != null) {
+            runCatching { return buildSeamlessVodSource(dash, source.subtitle, source.durationMs, preload = preload) }
+                .onFailure { AppLog.w("QualitySwitch", "build seamless DASH source failed; fallback to legacy source", it) }
+        }
+        AppLog.w(
+            "QualitySwitch",
+            "using legacy source seamlessRequested=${source.seamlessQualitySwitchEnabled} dash=${dash != null}",
+        )
+        return BuiltVodSource(
+            mediaSource = buildLegacyVodSource(source.playable, source.subtitle),
+            seamlessDash = null,
+            seamlessVideos = emptyList(),
+        )
+    }
+
+    private fun buildSeamlessVodSource(
+        dash: Playable.Dash,
+        subtitle: MediaItem.SubtitleConfiguration?,
+        durationMs: Long?,
+        preload: Boolean = false,
+    ): BuiltVodSource {
+        val videos = dash.videoRepresentations.filter { it.videoTrackInfo.segmentBase != null }
+        require(videos.size > 1) { "Seamless DASH needs at least two video representations" }
+        require(videos.any { it.qn == dash.qn && it.codecid == dash.codecid }) { "Selected DASH video representation is missing" }
+        require(dash.audioTrackInfo.segmentBase != null) { "Selected DASH audio representation is missing SegmentBase" }
+
+        val routeFactories = LinkedHashMap<String, DataSource.Factory>()
+        videos.forEach { video ->
+            routeFactories[video.videoUrl] =
+                createCdnFactory(
+                    kind = DebugStreamKind.VIDEO,
+                    urlCandidates = video.videoUrlCandidates,
+                    mediaRequestProfile = video.videoMediaRequestProfile,
+                )
+        }
+        routeFactories[dash.audioUrl] =
+            createCdnFactory(
+                kind = DebugStreamKind.AUDIO,
+                urlCandidates = dash.audioUrlCandidates,
+                mediaRequestProfile = dash.audioMediaRequestProfile,
+            )
+
+        val routedHttpFactory =
+            RoutedHttpDataSourceFactory(
+                routeFactories = routeFactories,
+                fallbackFactory = createCdnFactory(DebugStreamKind.MAIN),
+            )
+        val dataSourceFactory = DefaultDataSource.Factory(appContext, routedHttpFactory)
+        val mpd = DashMpdGenerator.buildAdaptiveOnDemandMpd(dash = dash, durationMs = durationMs)
+        val manifestFile = if (preload) preloadManifestFile else seamlessManifestFile
+        manifestFile.writeText(mpd, Charsets.UTF_8)
+        val item =
+            MediaItem.Builder()
+                .setUri(Uri.fromFile(manifestFile))
+                .setMimeType(MimeTypes.APPLICATION_MPD)
+                .setSubtitleConfigurations(listOfNotNull(subtitle))
+                .build()
+        val mediaSource = DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(item)
+        return BuiltVodSource(mediaSource = mediaSource, seamlessDash = dash, seamlessVideos = videos)
+    }
+
+    private fun applyBuiltVodState(
+        built: BuiltVodSource,
+        mediaSource: MediaSource,
+        initialPositionMs: Long?,
+    ) {
+        val dash = built.seamlessDash
+        if (dash != null) {
+            exoPlayer.trackSelectionParameters =
+                exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    .build()
+            seamlessQualitySource = true
+            seamlessAvailableQns = built.seamlessVideos.mapTo(LinkedHashSet()) { it.qn }
+            seamlessAvailableTracks = built.seamlessVideos.mapTo(LinkedHashSet()) { it.qn to it.codecid }
+            pendingSeamlessQn = dash.qn
+            currentSeamlessCodecid = dash.codecid
+            seamlessQualityController.setTarget(dash.qn, dash.codecid)
+            AppLog.i(
+                "QualitySwitch",
+                "seamless DASH source ready qns=${seamlessAvailableQns.toList()} representations=${built.seamlessVideos.size} " +
+                    "allRepresentations=${dash.videoRepresentations.size} initialQn=${dash.qn} codecid=${dash.codecid} " +
+                    "audioSegmentBase=true",
+            )
+        } else {
+            seamlessQualitySource = false
+        }
+        setMediaSource(mediaSource = mediaSource, initialPositionMs = initialPositionMs)
+    }
+
+
     override fun prepare() {
         exoPlayer.prepare()
     }
@@ -390,6 +602,8 @@ internal class ExoPlayerEngine(
     }
 
     override fun release() {
+        preloadManager?.let { manager -> runCatching { manager.release() } }
+        preloadManager = null
         exoPlayer.release()
     }
 
@@ -476,71 +690,6 @@ internal class ExoPlayerEngine(
         return DefaultMediaSourceFactory(DefaultDataSource.Factory(appContext, factory)).createMediaSource(item)
     }
 
-    private fun setSeamlessVodDash(
-        dash: Playable.Dash,
-        subtitle: MediaItem.SubtitleConfiguration?,
-        durationMs: Long?,
-        initialPositionMs: Long?,
-    ) {
-        val videos = dash.videoRepresentations.filter { it.videoTrackInfo.segmentBase != null }
-        require(videos.size > 1) { "Seamless DASH needs at least two video representations" }
-        require(videos.any { it.qn == dash.qn && it.codecid == dash.codecid }) { "Selected DASH video representation is missing" }
-        require(dash.audioTrackInfo.segmentBase != null) { "Selected DASH audio representation is missing SegmentBase" }
-
-        val routeFactories = LinkedHashMap<String, DataSource.Factory>()
-        videos.forEach { video ->
-            routeFactories[video.videoUrl] =
-                createCdnFactory(
-                    kind = DebugStreamKind.VIDEO,
-                    urlCandidates = video.videoUrlCandidates,
-                    mediaRequestProfile = video.videoMediaRequestProfile,
-                )
-        }
-        routeFactories[dash.audioUrl] =
-            createCdnFactory(
-                kind = DebugStreamKind.AUDIO,
-                urlCandidates = dash.audioUrlCandidates,
-                mediaRequestProfile = dash.audioMediaRequestProfile,
-            )
-
-        val routedHttpFactory =
-            RoutedHttpDataSourceFactory(
-                routeFactories = routeFactories,
-                fallbackFactory = createCdnFactory(DebugStreamKind.MAIN),
-            )
-        val dataSourceFactory = DefaultDataSource.Factory(appContext, routedHttpFactory)
-        val mpd = DashMpdGenerator.buildAdaptiveOnDemandMpd(dash = dash, durationMs = durationMs)
-        seamlessManifestFile.writeText(mpd, Charsets.UTF_8)
-        val item =
-            MediaItem.Builder()
-                .setUri(Uri.fromFile(seamlessManifestFile))
-                .setMimeType(MimeTypes.APPLICATION_MPD)
-                .setSubtitleConfigurations(listOfNotNull(subtitle))
-                .build()
-
-        exoPlayer.trackSelectionParameters =
-            exoPlayer.trackSelectionParameters
-                .buildUpon()
-                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                .build()
-        setMediaSource(
-            mediaSource = DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(item),
-            initialPositionMs = initialPositionMs,
-        )
-        seamlessQualitySource = true
-        seamlessAvailableQns = videos.mapTo(LinkedHashSet()) { it.qn }
-        seamlessAvailableTracks = videos.mapTo(LinkedHashSet()) { it.qn to it.codecid }
-        pendingSeamlessQn = dash.qn
-        currentSeamlessCodecid = dash.codecid
-        seamlessQualityController.setTarget(dash.qn, dash.codecid)
-        AppLog.i(
-            "QualitySwitch",
-            "seamless DASH source ready qns=${seamlessAvailableQns.toList()} representations=${videos.size} " +
-                "allRepresentations=${dash.videoRepresentations.size} initialQn=${dash.qn} codecid=${dash.codecid} " +
-                "audioSegmentBase=true",
-        )
-    }
-
     private fun applyPendingSeamlessVideoOverride(tracks: Tracks) {
         val targetQn = pendingSeamlessQn ?: return
         if (!seamlessQualitySource) return
@@ -612,12 +761,11 @@ internal class ExoPlayerEngine(
         return "videoGroups=${groups.joinToString()}"
     }
 
-    private fun setVodPlayable(
+    private fun buildLegacyVodSource(
         playable: Playable,
         subtitle: MediaItem.SubtitleConfiguration?,
-        initialPositionMs: Long?,
-    ) {
-        when (playable) {
+    ): MediaSource {
+        return when (playable) {
             is Playable.Dash -> {
                 val videoFactory =
                     createCdnFactory(
@@ -631,10 +779,7 @@ internal class ExoPlayerEngine(
                         urlCandidates = playable.audioUrlCandidates,
                         mediaRequestProfile = playable.audioMediaRequestProfile,
                     )
-                setMediaSource(
-                    mediaSource = buildMerged(videoFactory, audioFactory, playable.videoUrl, playable.audioUrl, subtitle),
-                    initialPositionMs = initialPositionMs,
-                )
+                buildMerged(videoFactory, audioFactory, playable.videoUrl, playable.audioUrl, subtitle)
             }
 
             is Playable.VideoOnly -> {
@@ -644,10 +789,7 @@ internal class ExoPlayerEngine(
                         urlCandidates = playable.videoUrlCandidates,
                         mediaRequestProfile = playable.videoMediaRequestProfile,
                     )
-                setMediaSource(
-                    mediaSource = buildProgressive(mainFactory, playable.videoUrl, subtitle),
-                    initialPositionMs = initialPositionMs,
-                )
+                buildProgressive(mainFactory, playable.videoUrl, subtitle)
             }
 
             is Playable.Progressive -> {
@@ -657,12 +799,26 @@ internal class ExoPlayerEngine(
                         urlCandidates = playable.urlCandidates,
                         mediaRequestProfile = playable.mediaRequestProfile,
                     )
-                setMediaSource(
-                    mediaSource = buildProgressive(mainFactory, playable.url, subtitle),
-                    initialPositionMs = initialPositionMs,
-                )
+                buildProgressive(mainFactory, playable.url, subtitle)
             }
         }
+    }
+
+    private fun ensurePreloadManager(): DefaultPreloadManager? {
+        preloadManager?.let { return it }
+        return runCatching {
+            DefaultPreloadManager.Builder(appContext, targetPreloadStatusControl)
+                // Do NOT call setPreloadLooper(main): the builder rejects the main looper and
+                // throws an IllegalStateException; the default background preload looper is right.
+                .build()
+                .also {
+                    preloadManager = it
+                    AppLog.i("Preload", "preload manager ready")
+                }
+        }.onFailure {
+            preloadDisabled = true
+            AppLog.w("Preload", "create preload manager failed", it)
+        }.getOrNull()
     }
 
     private fun setMediaSource(mediaSource: MediaSource, initialPositionMs: Long?) {

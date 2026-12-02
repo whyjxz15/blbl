@@ -275,6 +275,8 @@ class PlayerActivity : BaseActivity() {
     internal var relatedVideosFetchJob: kotlinx.coroutines.Job? = null
     internal var relatedVideosFetchToken: Int = 0
     internal var currentVideoDetail: VideoDetail? = null
+    internal var prefetchedVideoDetail: PrefetchedVideoDetail? = null
+    internal var appendedPlaylistPart: AppendedPlaylistPart? = null
     internal var subtitleAvailabilityKnown: Boolean = false
     internal var subtitleAvailable: Boolean = false
     internal var subtitleConfig: MediaItem.SubtitleConfiguration? = null
@@ -302,6 +304,9 @@ class PlayerActivity : BaseActivity() {
     internal var autoSkipPending: PendingAutoSkip? = null
     internal var autoNextPending: AutoNextTarget? = null
     internal var autoNextCancelledByUser: Boolean = false
+    internal var prefetchedAutoNextMedia: PrefetchedAutoNextMedia? = null
+    internal var prefetchAutoNextJob: Job? = null
+    internal var prefetchAutoNextKey: String? = null
     internal var autoSkipMarkersDirty: Boolean = true
     internal var autoSkipMarkersDurationMs: Long = -1L
     internal var autoSkipMarkersShown: Boolean = false
@@ -1046,6 +1051,10 @@ class PlayerActivity : BaseActivity() {
                     if (traceFirstFrameLogged) return
                     traceFirstFrameLogged = true
                     trace?.log("ijk:firstFrame", "pos=${engine.currentPosition}ms")
+                }
+
+                override fun onPlaylistItemTransition() {
+                    onPlaylistItemAutoTransition()
                 }
             },
         )
@@ -1967,6 +1976,13 @@ class PlayerActivity : BaseActivity() {
             )
         }
         trace?.log("activity:onDestroy:start")
+        prefetchAutoNextJob?.cancel()
+        prefetchAutoNextJob = null
+        prefetchedAutoNextMedia?.preloaded?.let { preloaded -> player?.releasePreloadedVod(preloaded) }
+        prefetchedAutoNextMedia = null
+        prefetchedVideoDetail = null
+        appendedPlaylistPart?.let { player?.clearPlaylistQueue() }
+        appendedPlaylistPart = null
         debugJob?.cancel()
         progressJob?.cancel()
         autoResumeJob?.cancel()

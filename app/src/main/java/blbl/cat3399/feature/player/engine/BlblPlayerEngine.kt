@@ -2,6 +2,7 @@ package blbl.cat3399.feature.player.engine
 
 import android.view.Surface
 import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.source.MediaSource
 import blbl.cat3399.feature.player.Playable
 
 internal data class EngineCapabilities(
@@ -20,6 +21,16 @@ internal sealed interface PlaybackSource {
     data class Live(
         val url: String,
     ) : PlaybackSource
+}
+
+/** A media source that has already been prepared/preloaded ahead of playback. */
+internal class PreloadedVodSource(
+    val mediaSource: MediaSource,
+    val createdAtMs: Long,
+    val seamless: Boolean,
+) {
+    var released: Boolean = false
+        internal set
 }
 
 internal interface BlblPlayerEngine {
@@ -49,6 +60,32 @@ internal interface BlblPlayerEngine {
     var repeatMode: Int
 
     fun setSource(source: PlaybackSource)
+
+    /**
+     * Appends the next video to the player's playlist so the player can advance internally instead
+     * of recreating the whole playback session. Returns false when the engine cannot do it.
+     */
+    fun appendVodSource(source: PlaybackSource.Vod): Boolean = false
+
+    /** Pauses at the end of the current playlist item instead of advancing to the next one. */
+    fun setPauseAtEndOfMediaItems(enabled: Boolean) {}
+
+    /** Marks the currently playing source as a non-seamless one (playlist items use legacy sources). */
+    fun markCurrentSourceNonSeamless() {}
+
+    /** Drops queued playlist items that were appended for an auto-advance that will not happen. */
+    fun clearPlaylistQueue() {}
+
+    /** Starts a VOD using [preloaded] when it is available, otherwise falls back to [setSource]. */
+    fun setVodSource(source: PlaybackSource.Vod, preloaded: PreloadedVodSource? = null) {
+        setSource(source)
+    }
+
+    /** Prepares the next video's media source without touching playback. */
+    fun preloadVod(source: PlaybackSource.Vod, preloadMs: Long): PreloadedVodSource? = null
+
+    fun releasePreloadedVod(preloaded: PreloadedVodSource?) {}
+
     fun prepare()
     fun play()
     fun pause()
@@ -72,5 +109,8 @@ internal interface BlblPlayerEngine {
         fun onVideoTrackChanged(qn: Int, codecid: Int) {}
 
         fun onRenderedFirstFrame() {}
+
+        /** The player advanced to the next item of its playlist by itself (auto transition). */
+        fun onPlaylistItemTransition() {}
     }
 }

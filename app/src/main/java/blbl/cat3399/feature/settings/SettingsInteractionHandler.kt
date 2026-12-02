@@ -1387,6 +1387,11 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.PlayerPreloadNextVideo -> {
+                prefs.playerPreloadNextVideo = !prefs.playerPreloadNextVideo
+                renderer.refreshSection(entry.id)
+            }
+
             SettingId.PlayerCdnPreference -> {
                 val options =
                     listOf(
