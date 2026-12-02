@@ -41,6 +41,7 @@ class VideoCardActionController(
     private val onOpenDetail: (VideoCard, Int) -> Unit,
     private val onOpenUp: (VideoCard) -> Unit,
     private val onCardRemoved: (String) -> Unit = {},
+    private val onWatchProgressCleared: (String) -> Unit = {},
     private val longPressActionProvider: () -> String = { BiliClient.prefs.videoCardLongPressAction },
 ) : VideoCardActionDelegate {
     private val inFlightActionKeys = HashSet<String>()
@@ -48,14 +49,32 @@ class VideoCardActionController(
     override fun resolveLongPressAction(
         card: VideoCard,
         position: Int,
-    ): VideoCardConfiguredLongPressAction = VideoCardConfiguredLongPressAction.fromPref(longPressActionProvider())
+    ): VideoCardConfiguredLongPressAction {
+        val configured = VideoCardConfiguredLongPressAction.fromPref(longPressActionProvider())
+        // 稍后再看页的第一个动作是「删除观看记录」而不是「稍后再看」：
+        // 配置为「稍后再看」的长按在该页回退为手动选择（弹出 4 按钮），避免长按变死键。
+        if (configured == VideoCardConfiguredLongPressAction.WATCH_LATER &&
+            dismissBehavior is VideoCardDismissBehavior.DeleteToView
+        ) {
+            return VideoCardConfiguredLongPressAction.MANUAL
+        }
+        return configured
+    }
 
     override fun manualActions(
         card: VideoCard,
         position: Int,
     ): List<VideoCardQuickAction> {
+        // 稍后再看页：第一个按钮是「清除观看进度」（只在本机隐藏，不删服务端记录），
+        // 其余页面仍是「添加到稍后再看」。
+        val firstAction =
+            if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
+                VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress))
+            } else {
+                VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later))
+            }
         return listOf(
-            VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later)),
+            firstAction,
             VideoCardQuickAction.openDetail(context.getString(R.string.video_card_action_open_detail)),
             VideoCardQuickAction.openUp(context.getString(R.string.video_card_action_open_up)),
             VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes())),
@@ -68,6 +87,7 @@ class VideoCardActionController(
         action: VideoCardQuickAction,
     ) {
         when (action.id) {
+            VideoCardQuickActionId.CLEAR_PROGRESS -> clearLocalWatchProgress(card)
             VideoCardQuickActionId.WATCH_LATER -> addToWatchLater(card)
             VideoCardQuickActionId.OPEN_DETAIL -> openDetail(card, position)
             VideoCardQuickActionId.OPEN_UP -> onOpenUp(card)
@@ -115,6 +135,21 @@ class VideoCardActionController(
         }
     }
 
+    /**
+     * 只在本机把这视频当成"没看过"（不碰服务端观看记录，B站其它端仍会显示进度）。
+     * 记一笔标记让重新进页面也不再显示，点开播放时会自动撤掉标记。
+     */
+    private fun clearLocalWatchProgress(card: VideoCard) {
+        val bvid = card.bvid.trim()
+        if (bvid.isBlank()) {
+            AppToast.show(context, context.getString(R.string.video_card_action_missing_video_id))
+            return
+        }
+        BiliClient.prefs.markToViewProgressCleared(bvid)
+        onWatchProgressCleared(card.stableKey())
+        AppToast.show(context, context.getString(R.string.video_card_action_clear_progress_done))
+    }
+
     private fun dismissCard(card: VideoCard) {
         when (dismissBehavior) {
             VideoCardDismissBehavior.LocalNotInterested -> {
@@ -159,6 +194,7 @@ class VideoCardActionController(
                             when (val behavior = dismissBehavior) {
                                 VideoCardDismissBehavior.DeleteHistory -> {
                                     BiliApi.historyDelete(kid = buildHistoryKid(card))
+                                    BiliClient.prefs.markHistoryDeleted(card.bvid)
                                 }
 
                                 VideoCardDismissBehavior.DeleteToView -> {
@@ -204,13 +240,14 @@ class VideoCardActionController(
 
     private suspend fun buildHistoryKid(card: VideoCard): String {
         return when (card.business?.trim()) {
-            "archive" -> "archive_${resolveAid(card)}"
             "pgc" -> {
                 val seasonId = card.seasonId?.takeIf { it > 0L } ?: throw BiliApiException(apiCode = -400, apiMessage = "missing_history_kid")
                 "pgc_$seasonId"
             }
 
-            else -> throw BiliApiException(apiCode = -400, apiMessage = "missing_history_kid")
+            // 历史页的卡片一定带 business；稍后再看等列表解析出的卡片没有该字段，
+            // 按普通稿件处理（观看记录 kid 为 archive_<aid>）。
+            else -> "archive_${resolveAid(card)}"
         }
     }
 

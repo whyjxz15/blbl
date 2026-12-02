@@ -27,6 +27,7 @@ enum class VideoCardConfiguredLongPressAction {
 }
 
 enum class VideoCardQuickActionId {
+    CLEAR_PROGRESS,
     WATCH_LATER,
     OPEN_DETAIL,
     OPEN_UP,
@@ -39,6 +40,14 @@ data class VideoCardQuickAction(
     val contentDescription: CharSequence,
 ) {
     companion object {
+        /** 只在稍后再看页出现：本机隐藏该视频的观看进度（不碰服务端观看记录）。 */
+        fun clearProgress(label: CharSequence): VideoCardQuickAction =
+            VideoCardQuickAction(
+                id = VideoCardQuickActionId.CLEAR_PROGRESS,
+                iconResId = R.drawable.ic_video_card_delete_history,
+                contentDescription = label,
+            )
+
         fun watchLater(label: CharSequence): VideoCardQuickAction =
             VideoCardQuickAction(
                 id = VideoCardQuickActionId.WATCH_LATER,
