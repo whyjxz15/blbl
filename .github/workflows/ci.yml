@@ -3,6 +3,7 @@ name: 编译和单元测试
 # 每次推送自动运行：编译 debug 包和普通（release）包，再跑全部单元测试。
 # 平时不上传安装包；推送的最后一个提交说明里带 [出包]，或在网页上手动运行时，
 # 才把两个包上传到本次运行页面的 Artifacts。不发布 Release，不上传 R2。
+# 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
 
 on:
   push:
@@ -62,7 +63,7 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          ./gradlew assembleDebug assembleRelease -PversionCode=${{ github.run_number }} 2>&1 | tee build.log
+          ./gradlew assembleDebug assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.29-merge.${{ github.run_number }} 2>&1 | tee build.log
 
       - name: Collect APKs
         if: ${{ steps.build.outcome == 'success' && env.UPLOAD_APK == 'true' }}
