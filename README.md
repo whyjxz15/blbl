@@ -105,7 +105,7 @@
 
 ## GitHub Actions
 
-**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试，平时不保留安装包。推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行）时出试装包：普通版和 clone 版（applicationId `blbl.cat3399.clone`，能和上游官方版同时装）各出普通包和 debug 包，一共 4 个，在该次运行页面的 Artifacts 里（`blbl-release-apk`、`blbl-debug-apk`、`blbl-clone-release-apk`、`blbl-clone-debug-apk`），不发布 Release。带「[发布]」时出同样 4 个包，测试全部通过后在本仓库 Releases 发正式版，附 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 `releases.json`。文件名为 `blbl-版本号-[clone-]release/debug.apk`，版本号为 `0.1.29-merge.编译次数`。所有包都用同一把自用签名密钥签名，密钥只存在本仓库的 Actions secrets 里、不放进仓库，可以直接覆盖升级、互相切换不丢数据；没配密钥时只编译和测试、不出包。和上游签名不同，装过上游版本的要先卸载。
+**编译和单元测试**（本仓库新增）：每次推送自动运行，编译普通包（release）和 debug 包，再跑全部单元测试，平时不保留安装包。推送的最后一个提交说明里带「[出包]」（或在 Actions 页面手动运行）时出试装包：普通版和 clone 版（applicationId `blbl.cat3399.clone`，能和上游官方版同时装）各出普通包和 debug 包，一共 4 个，在该次运行页面的 Artifacts 里，下载到的直接是安装包，文件名见下，不发布 Release。带「[发布]」时出同样 4 个包，测试全部通过后在本仓库 Releases 发正式版，附 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 `releases.json`。文件名为 `blbl-版本号-[clone-]release/debug.apk`，版本号为 `0.1.29-merge.编译次数`。所有包都用同一把自用签名密钥签名，密钥只存在本仓库的 Actions secrets 里、不放进仓库，可以直接覆盖升级、互相切换不丢数据；没配密钥时只编译和测试、不出包。和上游签名不同，装过上游版本的要先卸载。
 
 以下是上游原有的工作流，都需要手动触发（workflow_dispatch）：
 

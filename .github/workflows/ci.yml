@@ -114,7 +114,8 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
-      # 普通版的包要在编 clone 版之前取出来，clone 版会覆盖同一个输出目录
+      # 普通版的包要在编 clone 版之前取出来，clone 版会覆盖同一个输出目录。
+      # 四个安装包用 archive: false 原样上传，Artifacts 里下载到的直接是 .apk，不套 zip
       - name: Build clone APK and collect all APKs
         id: package
         if: ${{ steps.build.outcome == 'success' && env.PACKAGE == 'true' }}
@@ -136,34 +137,34 @@ jobs:
 
       - name: Upload release APK
         if: ${{ steps.package.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: blbl-release-apk
           path: out/blbl-${{ env.VERSION_NAME }}-release.apk
+          archive: false
           if-no-files-found: error
 
       - name: Upload debug APK
         if: ${{ steps.package.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: blbl-debug-apk
           path: out/blbl-${{ env.VERSION_NAME }}-debug.apk
+          archive: false
           if-no-files-found: error
 
       - name: Upload clone release APK
         if: ${{ steps.package.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: blbl-clone-release-apk
           path: out/blbl-${{ env.VERSION_NAME }}-clone-release.apk
+          archive: false
           if-no-files-found: error
 
       - name: Upload clone debug APK
         if: ${{ steps.package.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: blbl-clone-debug-apk
           path: out/blbl-${{ env.VERSION_NAME }}-clone-debug.apk
+          archive: false
           if-no-files-found: error
 
       - name: Upload release mapping
