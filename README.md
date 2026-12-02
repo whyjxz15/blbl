@@ -1,6 +1,17 @@
 # blbl-android
 
-一个第三方哔哩哔哩安卓 App，支持触摸、遥控，以及安卓5，适用于平板、TV、车机等设备。
+一个第三方哔哩哔哩安卓 App，支持触摸、遥控，适用于平板、TV、车机等设备。
+
+## 关于本仓库
+
+本仓库 fork 自 [cat3399/blbl](https://github.com/cat3399/blbl)，在上游 `main` 的基础上，把多个衍生项目里的功能合并进来。
+
+- 合并清单（按功能）：[merge-plan/by-feature.md](./merge-plan/by-feature.md)
+- 合并清单（按来源）：[merge-plan/by-source.md](./merge-plan/by-source.md)
+
+合并工作还在进行中，下面「界面预览」「功能概览」描述的是上游现有的功能，合并进来的功能以清单为准。
+
+系统版本：目前最低支持安卓 5（minSdk 21）；合并后最低版本不会高于安卓 6（minSdk 23）。
 
 
 ## 界面预览
@@ -66,22 +77,27 @@
 ./gradlew assembleRelease -PversionName=0.1.1 -PversionCode=2
 ```
 
-## 临时更新方案
-**目前在代码中内置了国内环境可直接访问的直链,用于在测试阶段方便的覆盖更新,待后续稳定之后将会移除**,介意者请从release中下载action编译的安装包
+## 应用内检查更新
+
+> ⚠️ 代码里内置的检查更新目前仍指向上游的下载地址（`cat3399.top`），applicationId 也和上游相同（`blbl.cat3399`）。在本仓库编译的版本里使用「检查更新」，会装上上游的官方版本，覆盖掉合并进来的功能。这个问题还没处理，处理前请不要使用应用内更新。
 
 ## GitHub Actions
 
-仓库包含两套手动触发的工作流：
+仓库里的工作流都需要手动触发（workflow_dispatch）：
 
-- Android Debug：手动输入 `version_name`
-- Android Release：同上，额外需要签名 Secrets
+- Android Debug：编译调试包，需输入 `version_name`
+- Android Release：编译发布包，需输入 `version_name`，还需要签名 Secrets
+- Android API19 Release：给上游 `blbl-api19` 分支用的（调用 `assembleKitkatRelease`），在 `main` 上无法使用
+- Publish IjkPlayer Kernel：发布 IjkPlayer 内核
 
-需要在仓库 Secrets 中配置：
+发布包签名需要在仓库 Secrets 中配置：
 
 - `RELEASE_KEYSTORE_BASE64`
 - `RELEASE_STORE_PASSWORD`
 - `RELEASE_KEY_ALIAS`
 - `RELEASE_KEY_PASSWORD`
+
+另外，各工作流还有一步「上传到 Cloudflare R2」（`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_PREFIX`），这是上游的发布渠道。没配置这些变量时会自动跳过，不影响编译。
 
 ## 感谢
 
@@ -92,6 +108,26 @@
 - 开源第三方B站客户端
 - 群友们的详细测试与反馈
 
+本仓库合并的功能来自以下项目，具体每项功能的来源见 [合并清单（按来源）](./merge-plan/by-source.md)：
+
+- https://github.com/cat3399/blbl 上游项目，本仓库的基础代码
+- https://github.com/y3881811-oss/blbl-new
+- https://github.com/bswy311/blbl
+- https://github.com/inertia922/bnbn
+- https://github.com/zzz7271/blbl
+- https://github.com/lihuom/blbl
+- https://github.com/aj760/XingBili
+- https://github.com/MyMaskKing/blbl-up
+- https://github.com/hanjintao1996/blbl
+- https://github.com/xiangagou163/blbl
+- https://github.com/juning98/blbl
+- https://github.com/sdy-17/blbl
+- https://github.com/jadylc/blbl
+- https://github.com/xmbl4399/blbl-Bangumi
+- https://github.com/Adonis511/blbl
+- https://github.com/souno-io/blbl
+- https://github.com/Bais233/blbl
+
 ## 免责声明
 
 > 不得利用本项目进行任何非法活动。 不得干扰B站的正常运营。 不得传播恶意软件或病毒。 此外，为降低法律风险
@@ -100,4 +136,6 @@
 2. 🚫禁止在微信公众号平台宣传本项目
 3. 🚫禁止利用本项目牟利，本项目无任何盈利行为，第三方盈利与本项目无关
 
-代码都是codex写的，如有问题请联系https://openai.com/ 😤
+上游代码都是codex写的，如有问题请联系https://openai.com/ 😤
+
+本仓库的合并工作由 Arena.ai 的 Agent 完成。
