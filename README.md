@@ -8,6 +8,7 @@
 
 - 合并清单（按功能）：[merge-plan/by-feature.md](./merge-plan/by-feature.md)
 - 合并清单（按来源）：[merge-plan/by-source.md](./merge-plan/by-source.md)
+- 遥控器按键说明（Wiki）：[遥控按键](https://github.com/whyjxz15/blbl/wiki/遥控按键)
 
 合并工作还在进行中，下面「界面预览」「功能概览」描述的是上游现有的功能，合并进来的功能以清单为准。
 
