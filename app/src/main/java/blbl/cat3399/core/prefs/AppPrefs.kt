@@ -109,10 +109,10 @@ class AppPrefs(context: Context) {
 
     var followingListOrder: String
         get() {
-            val raw = prefs.getString(KEY_FOLLOWING_LIST_ORDER, FOLLOWING_LIST_ORDER_FOLLOW_TIME) ?: FOLLOWING_LIST_ORDER_FOLLOW_TIME
+            val raw = prefs.getString(KEY_FOLLOWING_LIST_ORDER, FOLLOWING_LIST_ORDER_RECENT_VISIT) ?: FOLLOWING_LIST_ORDER_RECENT_VISIT
             return when (raw.trim()) {
-                FOLLOWING_LIST_ORDER_RECENT_VISIT -> FOLLOWING_LIST_ORDER_RECENT_VISIT
-                else -> FOLLOWING_LIST_ORDER_FOLLOW_TIME
+                FOLLOWING_LIST_ORDER_FOLLOW_TIME -> FOLLOWING_LIST_ORDER_FOLLOW_TIME
+                else -> FOLLOWING_LIST_ORDER_RECENT_VISIT
             }
         }
         set(value) {
