@@ -1316,8 +1316,17 @@ class SettingsInteractionHandler(
             }
 
             SettingId.DanmakuMergeDuplicate -> {
-                prefs.danmakuMergeDuplicate = !prefs.danmakuMergeDuplicate
-                renderer.refreshSection(entry.id)
+                val options = PlaybackSettingChoices.danmakuMergeWindows
+                val seconds = prefs.danmakuMergeWindowSeconds
+                showChoiceDialog(
+                    title = "合并弹幕",
+                    items = options.map { it.second },
+                    current = if (seconds <= 0) "关" else "$seconds 秒",
+                ) { selected ->
+                    val picked = options.firstOrNull { it.second == selected }?.first ?: return@showChoiceDialog
+                    prefs.danmakuMergeWindowSeconds = picked
+                    renderer.refreshSection(entry.id)
+                }
             }
 
             SettingId.DanmakuAiShieldEnabled -> {

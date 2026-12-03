@@ -379,12 +379,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 syncToGlobal = { danmakuShowHighLikeIcon = it },
                 afterApplied = { binding.danmakuView.invalidate() },
             )
-        PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE ->
-            toggleDanmakuReloadSettingFlag(
-                current = session.danmaku.mergeDuplicate,
-                updateDanmaku = { copy(mergeDuplicate = it) },
-                syncToGlobal = { danmakuMergeDuplicate = it },
-            )
+        PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE -> showDanmakuMergeWindowDialog()
         PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED ->
             toggleDanmakuReloadSettingFlag(
                 current = session.danmaku.aiShieldEnabled,
@@ -581,7 +576,7 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_LANE_DENSITY, "轨道密度", danmakuLaneDensityText(session.danmaku.laneDensity)),
         settingItem(PlayerSettingKeys.DANMAKU_FOLLOW_BILI_SHIELD, "跟随B站弹幕屏蔽", session.danmaku.followBiliShield.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_SHOW_HIGH_LIKE_ICON, "显示高赞弹幕图标", session.danmaku.showHighLikeIcon.switchText()),
-        settingItem(PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE, "合并弹幕", session.danmaku.mergeDuplicate.switchText()),
+        settingItem(PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE, "合并弹幕", danmakuMergeWindowText(BiliClient.prefs.danmakuMergeWindowSeconds)),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", session.danmaku.aiShieldEnabled.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL, "智能云屏蔽等级", aiLevelText(session.danmaku.aiShieldLevel)),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SCROLL, "允许滚动弹幕", session.danmaku.allowScroll.switchText()),
@@ -1260,6 +1255,27 @@ internal fun PlayerActivity.showDanmakuLaneDensityDialog() {
         )
     }
 }
+
+internal fun PlayerActivity.showDanmakuMergeWindowDialog() {
+    val options = PlaybackSettingChoices.danmakuMergeWindows
+    val seconds = BiliClient.prefs.danmakuMergeWindowSeconds
+    val checked = options.indexOfFirst { it.first == seconds }.takeIf { it >= 0 } ?: 1
+    showSettingsChoiceDialog(
+        title = "合并弹幕",
+        options = options,
+        checkedIndex = checked,
+        label = { it.second },
+    ) { picked ->
+        applyDanmakuSettingValue(
+            value = picked.first,
+            updateDanmaku = { copy(mergeDuplicate = it > 0) },
+            syncToGlobal = { danmakuMergeWindowSeconds = it },
+            afterApplied = { reloadDanmakuForCurrentSession() },
+        )
+    }
+}
+
+internal fun danmakuMergeWindowText(seconds: Int): String = if (seconds <= 0) "关" else "$seconds 秒"
 
 internal fun PlayerActivity.showDanmakuAiShieldLevelDialog() {
     val options = PlaybackSettingChoices.aiShieldLevels

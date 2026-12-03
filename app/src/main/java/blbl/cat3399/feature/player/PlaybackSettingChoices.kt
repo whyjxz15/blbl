@@ -30,4 +30,6 @@ internal object PlaybackSettingChoices {
         listOf(DanmakuLaneDensity.Sparse, DanmakuLaneDensity.Standard, DanmakuLaneDensity.Dense)
     val danmakuSpeeds: List<Int> = (1..10).toList()
     val aiShieldLevels: List<Int> = (1..10).toList()
+    val danmakuMergeWindows: List<Pair<Int, String>> =
+        listOf(0 to "关", 5 to "5 秒", 10 to "10 秒", 30 to "30 秒", 60 to "60 秒")
 }

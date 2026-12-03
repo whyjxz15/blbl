@@ -3674,8 +3674,9 @@ class PlayerActivity : BaseActivity() {
                         }
                         val before = list.size
                         var filtered = if (shield != null) list.filter(shield::allow) else list
-                        if (session.danmaku.mergeDuplicate) {
-                            filtered = DanmakuMerger.merge(filtered)
+                        val mergeWindowSec = BiliClient.prefs.danmakuMergeWindowSeconds
+                        if (mergeWindowSec > 0) {
+                            filtered = DanmakuMerger.merge(filtered, mergeWindowSec * 1000L)
                         }
                         val sorted = if (filtered.size <= 1) filtered else filtered.sortedBy { it.timeMs }
                         val after = sorted.size

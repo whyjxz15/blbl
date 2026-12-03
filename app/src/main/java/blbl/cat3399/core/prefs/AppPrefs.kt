@@ -1079,6 +1079,15 @@ class AppPrefs(context: Context) {
         get() = prefs.getInt(KEY_DYNAMIC_GRID_SPAN, 2)
         set(value) = prefs.edit().putInt(KEY_DYNAMIC_GRID_SPAN, value).apply()
 
+    /** 合并重复弹幕的时间窗口秒数；0=不合并。老开关（danmaku_merge_duplicate）关 → 0，开 → 5 秒。 */
+    var danmakuMergeWindowSeconds: Int
+        get() {
+            val stored = prefs.getInt(KEY_DANMAKU_MERGE_SECONDS, -1)
+            if (stored >= 0) return stored
+            return if (prefs.getBoolean(KEY_DANMAKU_MERGE_DUPLICATE, true)) 5 else 0
+        }
+        set(value) = prefs.edit().putInt(KEY_DANMAKU_MERGE_SECONDS, value.coerceAtLeast(0)).apply()
+
     var pgcGridSpanCount: Int
         get() {
             val stored = prefs.getInt(KEY_PGC_GRID_SPAN, 6)
@@ -1359,6 +1368,7 @@ class AppPrefs(context: Context) {
         private const val KEY_DANMAKU_FOLLOW_BILI_SHIELD = "danmaku_follow_bili_shield"
         private const val KEY_DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
         private const val KEY_DANMAKU_MERGE_DUPLICATE = "danmaku_merge_duplicate"
+        private const val KEY_DANMAKU_MERGE_SECONDS = "danmaku_merge_seconds"
         private const val KEY_DANMAKU_OPACITY = "danmaku_opacity"
         private const val KEY_DANMAKU_TEXT_SIZE_SP = "danmaku_text_size_sp"
         private const val KEY_DANMAKU_LANE_DENSITY = "danmaku_lane_density"

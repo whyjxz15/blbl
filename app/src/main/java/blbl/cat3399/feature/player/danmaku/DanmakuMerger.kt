@@ -19,9 +19,10 @@ object DanmakuMerger {
      * 合并弹幕列表。输入无需排序，函数内部会按 timeMs 升序排序。
      *
      * @param list 弹幕列表
+     * @param windowMs 合并时间窗口（毫秒）；与该组首条弹幕的时间差在窗口内的相同文本会被合并
      * @return 合并后的弹幕列表（按 timeMs 升序）
      */
-    fun merge(list: List<Danmaku>): List<Danmaku> {
+    fun merge(list: List<Danmaku>, windowMs: Long = MERGE_WINDOW_MS): List<Danmaku> {
         if (list.size < 2) return list
 
         val sorted = list.sortedBy { it.timeMs }
@@ -35,7 +36,7 @@ object DanmakuMerger {
             if (idx != null) {
                 val group = groups[idx]
                 // 与该组首条弹幕的时间差在窗口内 → 合并
-                if (danmaku.timeMs - group.first.timeMs <= MERGE_WINDOW_MS) {
+                if (danmaku.timeMs - group.first.timeMs <= windowMs) {
                     group.count++
                     continue
                 }

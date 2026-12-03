@@ -29,6 +29,20 @@ class DanmakuMergerTest {
     }
 
     @Test
+    fun merge_respects_custom_window() {
+        val list =
+            listOf(
+                danmaku(1_000, "233333"),
+                danmaku(8_000, "233333"),
+                danmaku(12_000, "233333"),
+            )
+        // 10 秒窗口：1s 与 8s 合并，12s 与组首 1s 差 11s → 新组
+        assertEquals(listOf("233333 ×2", "233333"), DanmakuMerger.merge(list, windowMs = 10_000L).map { it.text })
+        // 默认 5 秒窗口：三条互不合并
+        assertEquals(listOf("233333", "233333", "233333"), DanmakuMerger.merge(list).map { it.text })
+    }
+
+    @Test
     fun merge_keeps_other_text_between_duplicates() {
         val merged = DanmakuMerger.merge(
             listOf(
