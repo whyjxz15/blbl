@@ -536,9 +536,9 @@ class SettingsRenderer(
                     SettingEntry(SettingId.PlayerCdnPreference, "CDN线路", SettingsText.cdnText(prefs.playerCdnPreference), null),
                     SettingEntry(
                         SettingId.LiveHighBitrateEnabled,
-                        "提高直播码率",
-                        if (prefs.liveHighBitrateEnabled) "开" else "关",
-                        "如果直播遇到问题,请关闭此功能",
+                        "直播流获取方式",
+                        SettingsText.liveStreamModeText(prefs.liveStreamMode),
+                        null,
                     ),
                     SettingEntry(SettingId.PlayerDebugEnabled, "显示视频调试信息", if (prefs.playerDebugEnabled) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuLiveRoomEmotes, "直播弹幕表情图", if (prefs.danmakuLiveRoomEmotes) "开" else "关", "关掉后直播间专属表情只显示文字，常用表情图照旧；直播弹幕卡时试试关掉"),
@@ -566,7 +566,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.DanmakuAllowBottom, "允许底部悬停弹幕", if (prefs.danmakuAllowBottom) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowColor, "允许彩色弹幕", if (prefs.danmakuAllowColor) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowSpecial, "允许特殊弹幕", if (prefs.danmakuAllowSpecial) "开" else "关", null),
-                    SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "${prefs.danmakuAiShieldLevel.coerceIn(1, 10)}" else "0", null),
+                    SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "${prefs.danmakuAiShieldLevel.coerceIn(1, 10)}" else "0", "由下项决定网页端弹幕屏蔽（关键词、正则、用户ID、智能屏蔽）是否叠加进本机，取两边等级更大的生效"),
                     SettingEntry(SettingId.DanmakuFollowBiliShield, "跟随B站网页端弹幕屏蔽", if (prefs.danmakuFollowBiliShield) "开" else "关", null),
                 )
 

@@ -1769,8 +1769,28 @@ class SettingsInteractionHandler(
             SettingId.PlayerCustomShortcuts -> showPlayerCustomShortcutsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
 
             SettingId.LiveHighBitrateEnabled -> {
-                prefs.liveHighBitrateEnabled = !prefs.liveHighBitrateEnabled
-                renderer.refreshSection(entry.id)
+                val options =
+                    listOf(
+                        blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_SIGNED_FLV to "签名 CDN + FLV 优先",
+                        blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_SIGNED_HLS to "签名 CDN + HLS 优先",
+                        blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_ORIGIN_FIRST to "源站线路排第一 + HLS 优先",
+                    )
+                showChoiceDialog(
+                    title = "直播流获取方式",
+                    items = options.map { it.second },
+                    current = SettingsText.liveStreamModeText(prefs.liveStreamMode),
+                ) { selected ->
+                    val key =
+                        options.firstOrNull { it.second == selected }?.first
+                            ?: blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_SIGNED_FLV
+
+                    if (prefs.liveStreamMode == key) {
+                        return@showChoiceDialog
+                    }
+
+                    prefs.liveStreamMode = key
+                    renderer.refreshSection(entry.id)
+                }
             }
 
             SettingId.DanmakuLiveRoomEmotes -> {

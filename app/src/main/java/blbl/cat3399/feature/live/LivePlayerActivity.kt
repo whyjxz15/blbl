@@ -298,7 +298,9 @@ class LivePlayerActivity : BaseActivity() {
             LiveSession(
                 videoFillMode = VideoFillMode.fromPrefValue(prefs.playerVideoFillMode),
                 engineKind = PlayerEngineKind.fromPrefValue(prefs.playerEngineKind),
-                highBitrateEnabled = prefs.liveHighBitrateEnabled,
+                streamMode =
+                    BiliApi.LiveStreamMode.values().firstOrNull { it.name == prefs.liveStreamMode }
+                        ?: BiliApi.LiveStreamMode.SIGNED_FLV_FIRST,
                 danmaku = DanmakuSessionSettings(
                     enabled = prefs.danmakuEnabled,
                     opacity = prefs.danmakuOpacity,
@@ -1200,7 +1202,7 @@ class LivePlayerActivity : BaseActivity() {
                 when (item.key) {
                     LivePlayerSettingKeys.QUALITY -> showQualityDialog()
                     LivePlayerSettingKeys.LINE -> showLineDialog()
-                    LivePlayerSettingKeys.HIGH_BITRATE -> toggleLiveHighBitrate()
+                    LivePlayerSettingKeys.HIGH_BITRATE -> showLiveStreamModeDialog()
                     LivePlayerSettingKeys.AUDIO_BALANCE -> showAudioBalanceDialog()
                     LivePlayerSettingKeys.PLAYER_ENGINE -> showPlayerEngineDialog()
                     LivePlayerSettingKeys.VIDEO_FILL_MODE -> showVideoFillModeDialog()
@@ -1327,8 +1329,8 @@ class LivePlayerActivity : BaseActivity() {
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.LINE, title = "线路选择", subtitle = lineLabel),
                 PlayerSettingsAdapter.SettingItem(
                     key = LivePlayerSettingKeys.HIGH_BITRATE,
-                    title = "提高直播码率",
-                    subtitle = if (session.highBitrateEnabled) "开" else "关",
+                    title = "直播流获取方式",
+                    subtitle = liveStreamModeLabel(session.streamMode),
                 ),
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
                 PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
@@ -1337,12 +1339,31 @@ class LivePlayerActivity : BaseActivity() {
         (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.submit(list)
     }
 
-    private fun toggleLiveHighBitrate() {
-        val enabled = !session.highBitrateEnabled
-        session = session.copy(highBitrateEnabled = enabled, lineOrder = 1, originFailCount = 0)
-        resetPlaybackRecoveryState()
-        refreshSettings()
-        requestStreamReload(initial = false)
+    private fun liveStreamModeLabel(mode: BiliApi.LiveStreamMode): String =
+        when (mode) {
+            BiliApi.LiveStreamMode.SIGNED_FLV_FIRST -> "签名 CDN + FLV 优先"
+            BiliApi.LiveStreamMode.SIGNED_HLS_FIRST -> "签名 CDN + HLS 优先"
+            BiliApi.LiveStreamMode.ORIGIN_FIRST -> "源站线路排第一 + HLS 优先"
+        }
+
+    private fun showLiveStreamModeDialog() {
+        val modes = BiliApi.LiveStreamMode.values()
+        val labels = modes.map { liveStreamModeLabel(it) }
+        val checked = modes.indexOf(session.streamMode).coerceAtLeast(0)
+
+        AppPopup.singleChoice(
+            context = this,
+            title = "直播流获取方式",
+            items = labels,
+            checkedIndex = checked,
+        ) { which, _ ->
+            val picked = modes.getOrNull(which) ?: return@singleChoice
+            if (picked == session.streamMode) return@singleChoice
+            session = session.copy(streamMode = picked, lineOrder = 1, originFailCount = 0)
+            resetPlaybackRecoveryState()
+            refreshSettings()
+            requestStreamReload(initial = false)
+        }
     }
 
     private fun resetPlaybackRecoveryState() {
@@ -2040,7 +2061,7 @@ class LivePlayerActivity : BaseActivity() {
                 }
 
             val qn = session.targetQn.takeIf { it > 0 } ?: 150
-            val play = BiliApi.livePlayUrl(realRoomId, qn, highBitrateEnabled = session.highBitrateEnabled)
+            val play = BiliApi.livePlayUrl(realRoomId, qn, streamMode = session.streamMode)
             if (!isCurrent()) return
             lastPlay = play
             if (play.lines.isNotEmpty()) {
@@ -3058,7 +3079,8 @@ class LivePlayerActivity : BaseActivity() {
             put("targetQn", targetQn)
             put("lineOrder", lineOrder)
             put("originFailCount", originFailCount)
-            put("highBitrateEnabled", highBitrateEnabled)
+            put("streamMode", streamMode.name)
+            put("highBitrateEnabled", streamMode == BiliApi.LiveStreamMode.ORIGIN_FIRST)
             put("danmakuEnabled", danmaku.enabled)
             put("danmakuOpacity", danmaku.opacity.toDouble())
             put("danmakuTextSizeSp", danmaku.textSizeSp.toDouble())
@@ -3097,7 +3119,16 @@ class LivePlayerActivity : BaseActivity() {
         val restoredTargetQn = optInt("targetQn", targetQn).takeIf { it > 0 } ?: targetQn
         val restoredLineOrder = optInt("lineOrder", lineOrder).takeIf { it > 0 } ?: lineOrder
         val restoredOriginFailCount = optInt("originFailCount", originFailCount).coerceAtLeast(0)
-        val restoredHighBitrateEnabled = obj.optBoolean("highBitrateEnabled", highBitrateEnabled)
+        val legacyHighBitrate =
+            if (obj.has("highBitrateEnabled") && obj.optBoolean("highBitrateEnabled", false)) {
+                BiliApi.LiveStreamMode.ORIGIN_FIRST
+            } else {
+                null
+            }
+        val restoredStreamMode =
+            BiliApi.LiveStreamMode.values().firstOrNull { it.name == obj.optString("streamMode") }
+                ?: legacyHighBitrate
+                ?: streamMode
         val restoredDanmakuEnabled = obj.optBoolean("danmakuEnabled", danmaku.enabled)
         val restoredDanmakuOpacity = optFloat("danmakuOpacity", danmaku.opacity).coerceIn(0.05f, 1.0f)
         val restoredDanmakuTextSizeSp = optFloat("danmakuTextSizeSp", danmaku.textSizeSp).coerceIn(10f, 60f)
@@ -3114,7 +3145,7 @@ class LivePlayerActivity : BaseActivity() {
             targetQn = restoredTargetQn,
             lineOrder = restoredLineOrder,
             originFailCount = restoredOriginFailCount,
-            highBitrateEnabled = restoredHighBitrateEnabled,
+            streamMode = restoredStreamMode,
             danmaku =
                 danmaku.copy(
                     enabled = restoredDanmakuEnabled,
@@ -3136,7 +3167,9 @@ class LivePlayerActivity : BaseActivity() {
         val targetQn: Int = LIVE_QN_ORIGINAL,
         val lineOrder: Int = 1,
         val originFailCount: Int = 0,
-        val highBitrateEnabled: Boolean = BiliClient.prefs.liveHighBitrateEnabled,
+        val streamMode: BiliApi.LiveStreamMode =
+            BiliApi.LiveStreamMode.values().firstOrNull { it.name == BiliClient.prefs.liveStreamMode }
+                ?: BiliApi.LiveStreamMode.SIGNED_FLV_FIRST,
         val danmaku: DanmakuSessionSettings =
             DanmakuSessionSettings(
                 enabled = BiliClient.prefs.danmakuEnabled,

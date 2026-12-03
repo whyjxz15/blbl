@@ -257,6 +257,13 @@ object BiliApi {
         val lines: List<LivePlayLine>,
     )
 
+    /** 直播取流方式：前两档用 API 签名的 CDN 线路，第三档把源站直连线路排到最前。 */
+    enum class LiveStreamMode {
+        SIGNED_FLV_FIRST,
+        SIGNED_HLS_FIRST,
+        ORIGIN_FIRST,
+    }
+
     data class LivePlayLine(
         val order: Int,
         val url: String,
@@ -416,8 +423,8 @@ object BiliApi {
 
     suspend fun liveRoomEntryAction(roomId: Long) = LiveApi.liveRoomEntryAction(roomId = roomId)
 
-    suspend fun livePlayUrl(roomId: Long, qn: Int, highBitrateEnabled: Boolean): LivePlayUrl =
-        LiveApi.livePlayUrl(roomId = roomId, qn = qn, highBitrateEnabled = highBitrateEnabled)
+    suspend fun livePlayUrl(roomId: Long, qn: Int, streamMode: LiveStreamMode): LivePlayUrl =
+        LiveApi.livePlayUrl(roomId = roomId, qn = qn, streamMode = streamMode)
 
     suspend fun liveDanmuInfo(roomId: Long): LiveDanmuInfo = LiveApi.liveDanmuInfo(roomId = roomId)
 

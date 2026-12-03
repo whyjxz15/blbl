@@ -1272,7 +1272,7 @@ internal fun PlayerActivity.showDanmakuAiShieldDialog() {
         title = "智能云屏蔽",
         options = options,
         checkedIndex = options.indexOf(checked).coerceAtLeast(0),
-        label = { if (it == 0) "0（由下项决定网页端弹幕屏蔽（关键词、正则、用户ID、智能屏蔽）是否叠加进本机，取两边等级更大的生效）" else it.toString() },
+        label = { it.toString() },
     ) { picked ->
         applyDanmakuSettingValue(
             value = picked,

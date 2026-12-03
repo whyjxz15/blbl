@@ -230,6 +230,13 @@ object SettingsText {
             else -> "bilivideo"
         }
 
+    fun liveStreamModeText(code: String): String =
+        when (code) {
+            blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_SIGNED_HLS -> "签名 CDN + HLS 优先"
+            blbl.cat3399.core.prefs.AppPrefs.LIVE_STREAM_ORIGIN_FIRST -> "源站线路排第一 + HLS 优先"
+            else -> "签名 CDN + FLV 优先"
+        }
+
     fun seekStepSecondsText(seconds: Int): String = "${seconds.coerceAtLeast(0)}秒"
 
     fun holdSeekModeText(code: String): String =

@@ -244,7 +244,7 @@ internal object LiveApi {
     suspend fun livePlayUrl(
         roomId: Long,
         qn: Int,
-        highBitrateEnabled: Boolean,
+        streamMode: BiliApi.LiveStreamMode,
     ): BiliApi.LivePlayUrl {
         val url =
             BiliClient.withQuery(
@@ -285,12 +285,13 @@ internal object LiveApi {
 
         val streamArr = playurl.optJSONArray("stream") ?: JSONArray()
         // Default behavior: prefer http_stream (flv/fmp4) for lower startup latency and better stability.
-        // Only prefer http_hls when user explicitly enables higher-bitrate live mode.
+        // SIGNED_HLS_FIRST / ORIGIN_FIRST flip the preference to http_hls.
+        val originFirst = streamMode == BiliApi.LiveStreamMode.ORIGIN_FIRST
         val protocolOrder =
-            if (highBitrateEnabled) {
-                listOf("http_hls", "http_stream")
-            } else {
+            if (streamMode == BiliApi.LiveStreamMode.SIGNED_FLV_FIRST) {
                 listOf("http_stream", "http_hls")
+            } else {
+                listOf("http_hls", "http_stream")
             }
         val formatOrderForProtocol =
             mapOf(
@@ -350,14 +351,13 @@ internal object LiveApi {
             }.distinct()
         val baseUrl = codec.optString("base_url", "").trim()
         val urlInfo = codec.optJSONArray("url_info") ?: JSONArray()
-        val enableHighBitrate = highBitrateEnabled
-        // Prefer the known-good origin host(s) first (higher bitrate), keep signed candidates as fallback.
+        // Origin-direct lines only make sense with HLS (m3u8) paths; they lead the list in ORIGIN_FIRST.
         // This is gated by caller/session because some rooms/CDNs may reject the rewritten url.
         val originUrls = ArrayList<String>(LIVE_ORIGIN_HOST_OVERRIDES.size + 1)
         val signedUrls = ArrayList<String>(urlInfo.length() + 2)
         val seen = HashSet<String>(urlInfo.length() * 2 + LIVE_ORIGIN_HOST_OVERRIDES.size * 2)
 
-        if (enableHighBitrate && baseUrl.isNotBlank()) {
+        if (originFirst && baseUrl.isNotBlank()) {
             for (overrideHost in LIVE_ORIGIN_HOST_OVERRIDES) {
                 val alt = tryBuildLiveOriginHlsUrl(host = overrideHost, baseUrl = baseUrl)
                 if (!alt.isNullOrBlank() && seen.add(alt)) originUrls.add(alt)
@@ -377,16 +377,16 @@ internal object LiveApi {
         val lines =
             buildList {
                 var order = 1
-                // API 下发的 CDN 优先（网页端/PiliPlus 同款地址），写死的源站节点排最后当备胎
-                for (u in signedUrls) {
-                    add(BiliApi.LivePlayLine(order = order, url = u))
-                    order += 1
-                }
-                if (enableHighBitrate) {
+                if (originFirst) {
+                    // ORIGIN_FIRST：源站直连排最前（注释语义与实现一致），签名 CDN 跟在后面当备胎
                     for (u in originUrls) {
                         add(BiliApi.LivePlayLine(order = order, url = u))
                         order += 1
                     }
+                }
+                for (u in signedUrls) {
+                    add(BiliApi.LivePlayLine(order = order, url = u))
+                    order += 1
                 }
             }
 

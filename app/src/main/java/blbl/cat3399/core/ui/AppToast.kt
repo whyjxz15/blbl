@@ -66,10 +66,18 @@ object AppToast {
 
         val tvText = view.findViewById<TextView>(R.id.tv_text)
         tvText.text = text
-        tvText.maxWidth =
-            (root.context.resources.displayMetrics.widthPixels * 0.70f)
-                .toInt()
-                .coerceAtLeast(dp(root.context, 200f))
+        // 屏宽百分比尺寸：文字≈屏宽2%、图标≈屏宽3%、卡片宽=屏宽25%（下限保手机端不缩太小）
+        val dm = root.context.resources.displayMetrics
+        val screenWpx = dm.widthPixels
+        val textPx = (screenWpx * 0.02f).toInt().coerceAtLeast(dp(root.context, 14f))
+        val iconPx = (screenWpx * 0.03f).toInt().coerceAtLeast(dp(root.context, 20f))
+        val cardWpx = (screenWpx * 0.25f).toInt().coerceAtLeast(dp(root.context, 200f))
+        tvText.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx.toFloat())
+        view.findViewById<ImageView>(R.id.iv_app_icon).layoutParams =
+            view.findViewById<ImageView>(R.id.iv_app_icon).layoutParams?.apply {
+                width = iconPx
+                height = iconPx
+            }
 
         val insetsBottom =
             ViewCompat.getRootWindowInsets(root)
@@ -79,7 +87,7 @@ object AppToast {
 
         val lp =
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
+                cardWpx,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL

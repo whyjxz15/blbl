@@ -536,9 +536,20 @@ class AppPrefs(context: Context) {
      *
      * Note: Some rooms/CDNs may reject the rewritten url (403/404) or have unstable playlists.
      */
-    var liveHighBitrateEnabled: Boolean
-        get() = prefs.getBoolean(KEY_LIVE_HIGH_BITRATE_ENABLED, false)
-        set(value) = prefs.edit().putBoolean(KEY_LIVE_HIGH_BITRATE_ENABLED, value).apply()
+    var liveStreamMode: String
+        get() {
+            prefs.getString(KEY_LIVE_STREAM_MODE, null)?.let { return it }
+            // 旧「提高直播码率」布尔开关迁移：关→签名 CDN + FLV 优先；开→源站线路排第一
+            val migrated =
+                if (prefs.contains(KEY_LIVE_HIGH_BITRATE_ENABLED) && prefs.getBoolean(KEY_LIVE_HIGH_BITRATE_ENABLED, false)) {
+                    LIVE_STREAM_ORIGIN_FIRST
+                } else {
+                    LIVE_STREAM_SIGNED_FLV
+                }
+            prefs.edit().putString(KEY_LIVE_STREAM_MODE, migrated).apply()
+            return migrated
+        }
+        set(value) = prefs.edit().putString(KEY_LIVE_STREAM_MODE, value).apply()
 
     var danmakuLiveRoomEmotes: Boolean
         get() = prefs.getBoolean(KEY_DANMAKU_LIVE_ROOM_EMOTES, true)
@@ -1411,6 +1422,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_AUDIO_ID = "player_audio_id"
         private const val KEY_PLAYER_CDN_PREFERENCE = "player_cdn_preference"
         private const val KEY_LIVE_HIGH_BITRATE_ENABLED = "live_high_bitrate_enabled"
+        private const val KEY_LIVE_STREAM_MODE = "live_stream_mode"
         private const val KEY_DANMAKU_LIVE_ROOM_EMOTES = "danmaku_live_room_emotes"
         private const val KEY_SUBTITLE_LANG = "subtitle_lang"
         private const val KEY_SUBTITLE_ENABLED_DEFAULT = "subtitle_enabled_default"
@@ -1492,6 +1504,10 @@ class AppPrefs(context: Context) {
 
         const val PLAYER_CDN_BILIVIDEO = "bilivideo"
         const val PLAYER_CDN_MCDN = "mcdn"
+
+        const val LIVE_STREAM_SIGNED_FLV = "signed_flv"
+        const val LIVE_STREAM_SIGNED_HLS = "signed_hls"
+        const val LIVE_STREAM_ORIGIN_FIRST = "origin_first"
 
         const val DANMAKU_LANE_DENSITY_SPARSE = "sparse"
         const val DANMAKU_LANE_DENSITY_STANDARD = "standard"
