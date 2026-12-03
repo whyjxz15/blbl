@@ -1565,6 +1565,8 @@ class AppPrefs(context: Context) {
         const val PLAYER_OSD_BTN_FAV = "fav"
         const val PLAYER_OSD_BTN_LIST_PANEL = "list_panel"
         const val PLAYER_OSD_BTN_SPONSOR_SUBMIT = "sponsor_submit"
+        const val PLAYER_OSD_BTN_SKIP_SEGMENT = "skip_segment"
+        const val PLAYER_OSD_BTN_VOTE_SEGMENT = "vote_segment"
         const val PLAYER_OSD_BTN_ADVANCED = "advanced"
         const val PLAYER_OSD_BTN_CLOSE_PLAYER = "close_player"
 
@@ -1598,6 +1600,8 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_FAV,
                 PLAYER_OSD_BTN_LIST_PANEL,
                 PLAYER_OSD_BTN_SPONSOR_SUBMIT,
+                PLAYER_OSD_BTN_SKIP_SEGMENT,
+                PLAYER_OSD_BTN_VOTE_SEGMENT,
                 PLAYER_OSD_BTN_ADVANCED,
                 PLAYER_OSD_BTN_CLOSE_PLAYER,
             )

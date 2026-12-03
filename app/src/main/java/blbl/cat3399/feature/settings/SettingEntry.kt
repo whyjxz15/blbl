@@ -64,6 +64,7 @@ enum class SettingId(
     PlayerAutoSkipSegmentsEnabled("player_auto_skip_segments_enabled"),
     PlayerAutoSkipServerBaseUrl("player_auto_skip_server_base_url"),
     SponsorBlockPrivateUserId("sponsor_block_private_user_id"),
+    SponsorBlockYourInfo("sponsor_block_your_info"),
     PlayerOpenDetailBeforePlay("player_open_detail_before_play"),
     PlayerPlaybackMode("player_playback_mode"),
     PlayerVideoFillMode("player_video_fill_mode"),

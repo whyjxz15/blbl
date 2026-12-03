@@ -433,6 +433,12 @@ class SettingsRenderer(
                         prefs.sponsorBlockPrivateUserId,
                         null,
                     ),
+                    SettingEntry(
+                        SettingId.SponsorBlockYourInfo,
+                        "空降助手 · 您的信息",
+                        "查看",
+                        null,
+                    ),
                     SettingEntry(SettingId.PlayerOpenDetailBeforePlay, "播放前打开详情页", if (prefs.playerOpenDetailBeforePlay) "开" else "关", null),
                     SettingEntry(SettingId.PlayerPlaybackMode, "播放模式", SettingsText.playbackModeText(prefs.playerPlaybackMode), null),
                     SettingEntry(

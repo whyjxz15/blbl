@@ -318,6 +318,8 @@ class PlayerActivity : BaseActivity() {
     internal var autoSkipSegments: List<SkipSegment> = emptyList()
     internal val autoSkipHandledSegmentIds = HashSet<String>()
     internal var autoSkipPending: PendingAutoSkip? = null
+    /** 最近一次跳过的带 UUID 的片段，给「投票」按钮用。 */
+    internal var lastSkippedSbSegment: SkipSegment? = null
     internal var autoNextPending: AutoNextTarget? = null
     internal var autoNextCancelledByUser: Boolean = false
     internal var prefetchedAutoNextMedia: PrefetchedAutoNextMedia? = null
@@ -2231,6 +2233,16 @@ class PlayerActivity : BaseActivity() {
 
         binding.btnSponsorSubmit.setOnClickListener {
             openSponsorSubmitPanel()
+        }
+
+        binding.btnSkipSegment.setOnClickListener {
+            skipActiveManualSegment()
+            setControlsVisible(true)
+        }
+
+        binding.btnVoteSegment.setOnClickListener {
+            showSegmentVoteDialog()
+            setControlsVisible(true)
         }
 
         binding.btnDanmaku.setOnClickListener {

@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.api.BlacklistCache
+import blbl.cat3399.core.api.SponsorBlockApi
 import blbl.cat3399.core.io.DocumentExporter
 import blbl.cat3399.core.io.DocumentPickerContract
 import blbl.cat3399.core.log.AppLog
@@ -1585,6 +1586,10 @@ class SettingsInteractionHandler(
                 showSponsorBlockPrivateUserIdDialog(state.currentSectionIndex, entry.id)
             }
 
+            SettingId.SponsorBlockYourInfo -> {
+                showSponsorBlockYourInfoDialog()
+            }
+
             SettingId.PlayerOpenDetailBeforePlay -> {
                 prefs.playerOpenDetailBeforePlay = !prefs.playerOpenDetailBeforePlay
                 renderer.refreshSection(entry.id)
@@ -2261,6 +2266,8 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_FAV to "收藏",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_LIST_PANEL to "列表",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT to "提交空降片段",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SKIP_SEGMENT to "跳过片段",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_VOTE_SEGMENT to "投票空降片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER to "关闭播放器",
             )
@@ -3142,6 +3149,48 @@ class SettingsInteractionHandler(
                 renderer.showSection(sectionIndex, focusId = focusId)
             },
         )
+    }
+
+    private fun showSponsorBlockYourInfoDialog() {
+        val userId = BiliClient.prefs.sponsorBlockPrivateUserId
+        launchIoJob(
+            startToast = "正在查询空降助手…",
+            failureLogMessage = "sponsorBlock yourInfo failed",
+            failureToastPrefix = "查询失败",
+            work = {
+                val info = SponsorBlockApi.fetchUserInfo(userId)
+                val status = SponsorBlockApi.checkStatus()
+                info to status
+            },
+            onSuccess = { (info, status) ->
+                val message =
+                    buildString {
+                        if (info == null) {
+                            append("没有查到您的信息（可能还没有提交记录）")
+                        } else {
+                            append("您提交了 ${info.segmentCount} 个片段")
+                            append("\n您为大家节省了 ${info.viewCount} 次")
+                            append("\n大约节省了 ").append(formatSavedMinutes(info.minutesSaved))
+                        }
+                        append("\n服务器：").append(if (status) "正常" else "异常")
+                    }
+                AppPopup.message(
+                    context = activity,
+                    title = "空降助手 · 您的信息",
+                    message = message,
+                    positiveText = "关闭",
+                )
+            },
+        )
+    }
+
+    private fun formatSavedMinutes(minutes: Double): String {
+        val total = minutes.toLong().coerceAtLeast(0L)
+        return when {
+            total >= 1440 -> "${total / 1440} 天 ${(total % 1440) / 60} 小时"
+            total >= 60 -> "${total / 60} 小时 ${total % 60} 分"
+            else -> "$total 分钟"
+        }
     }
 
     private fun showPlayerAutoSkipCategoryActionsDialog(sectionIndex: Int, focusId: SettingId) {

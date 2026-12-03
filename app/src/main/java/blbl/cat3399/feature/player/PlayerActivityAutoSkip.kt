@@ -15,7 +15,10 @@ import blbl.cat3399.core.history.PlaybackHistoryMode
 import blbl.cat3399.core.history.PlaybackHistoryPolicy
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
+import blbl.cat3399.core.prefs.AppPrefs
 import blbl.cat3399.core.prefs.SponsorBlockActionMode
+import blbl.cat3399.core.ui.AppToast
+import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
 import java.util.LinkedHashMap
 import kotlinx.coroutines.CancellationException
@@ -103,6 +106,7 @@ internal fun PlayerActivity.updateProgressUi() {
     val markerDurationMs = exo.duration.takeIf { it > 0 } ?: currentViewDurationMs ?: 0L
     maybeUpdateAutoSkipSegmentMarkers(durationMs = markerDurationMs)
     maybeTickAutoSkipSegments(posMs = pos)
+    updateOsdSegmentButtonsVisibility()
     maybeUpdateAutoNext(posMs = pos, durationMs = duration)
     updateBufferingOverlay()
 }
@@ -281,10 +285,88 @@ internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
 
 /** 「上报跳过次数」开着时，跳过带 UUID 的片段后向服务器报一次「看过」。 */
 internal fun PlayerActivity.maybeReportSegmentViewed(segment: SkipSegment) {
+    if (segment.id.startsWith("sb:")) lastSkippedSbSegment = segment
+    updateOsdSegmentButtonsVisibility()
     if (!BiliClient.prefs.playerAutoSkipReportViewed) return
     val uuid = segment.id.removePrefix("sb:").takeIf { it != segment.id && it.isNotBlank() } ?: return
     lifecycleScope.launch {
         SponsorBlockApi.reportSegmentViewed(uuid)
+    }
+}
+
+/** 当前播放位置正处在「手动跳过 / 跳过一次已跳过」的片段里时，返回那个片段。 */
+internal fun PlayerActivity.findActiveManualSegment(posMs: Long): SkipSegment? =
+    autoSkipSegments.firstOrNull { seg ->
+        posMs in seg.startMs until seg.endMs &&
+            (
+                seg.skipMode == SponsorBlockActionMode.MANUAL ||
+                    (seg.skipMode == SponsorBlockActionMode.SKIP_ONCE && seg.id in autoSkipHandledSegmentIds)
+                )
+    }
+
+/** 「跳过片段」按钮的目标：优先当前片段，其次刚自动跳过的片段不用它（那是投票的活）。 */
+internal fun PlayerActivity.skipActiveManualSegment() {
+    val exo = player ?: return
+    val seg = findActiveManualSegment(exo.currentPosition)
+    if (seg == null) {
+        AppToast.show(this, "当前没有可跳过的片段")
+        return
+    }
+    val durationMs = exo.duration.takeIf { it > 0 }
+    val targetMs = autoSkipForwardTargetMs(exo.currentPosition, seg.endMs, durationMs) ?: return
+    autoSkipHandledSegmentIds.add(seg.id)
+    trace?.log("skipseg:manual", "to=${targetMs}ms id=${seg.id} cat=${seg.category ?: ""}")
+    exo.seekTo(targetMs)
+    if (BiliClient.prefs.playerAutoSkipSkipHintEnabled) {
+        showSeekHint("已跳过${autoSkipCategoryLabel(seg.category)}片段", hold = false)
+    }
+    maybeReportSegmentViewed(seg)
+}
+
+/** 控制栏上「跳过片段 / 投票」两个可选按钮的显隐。 */
+internal fun PlayerActivity.updateOsdSegmentButtonsVisibility() {
+    val enabled = BiliClient.prefs.playerOsdButtons
+    val skipWanted =
+        AppPrefs.PLAYER_OSD_BTN_SKIP_SEGMENT in enabled &&
+            findActiveManualSegment(player?.currentPosition ?: -1L) != null
+    val skipNew = if (skipWanted) View.VISIBLE else View.GONE
+    if (binding.btnSkipSegment.visibility != skipNew) {
+        binding.btnSkipSegment.visibility = skipNew
+    }
+    val voteWanted =
+        AppPrefs.PLAYER_OSD_BTN_VOTE_SEGMENT in enabled && lastSkippedSbSegment != null
+    val voteNew = if (voteWanted) View.VISIBLE else View.GONE
+    if (binding.btnVoteSegment.visibility != voteNew) {
+        binding.btnVoteSegment.visibility = voteNew
+    }
+}
+
+/** 给片段投票：默认目标是刚跳过的那个片段。 */
+internal fun PlayerActivity.showSegmentVoteDialog() {
+    val segment = lastSkippedSbSegment ?: run {
+        AppToast.show(this, "还没有可投票的片段")
+        return
+    }
+    val uuid = segment.id.removePrefix("sb:").takeIf { it.isNotBlank() } ?: return
+    val options = listOf("赞成票（这个片段有用）", "反对票（这个片段不对）")
+    AppPopup.singleChoice(
+        context = this,
+        title = "给刚跳过的片段投票",
+        items = options,
+        checkedIndex = -1,
+    ) { _, selected ->
+        val upvote = selected.startsWith("赞成")
+        lifecycleScope.launch {
+            val ok =
+                withContext(Dispatchers.IO) {
+                    SponsorBlockApi.voteOnSegment(
+                        uuid = uuid,
+                        upvote = upvote,
+                        userId = BiliClient.prefs.sponsorBlockPrivateUserId,
+                    )
+                }
+            AppToast.show(this@PlayerActivity, if (ok) "投票成功" else "投票失败")
+        }
     }
 }
 

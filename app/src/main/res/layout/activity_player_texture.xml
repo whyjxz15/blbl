@@ -586,6 +586,33 @@
                 android:src="@drawable/ic_player_upload"
                 android:visibility="gone"
                 app:tint="@color/player_button_tint" />
+            <ImageButton
+                android:id="@+id/btn_skip_segment"
+                android:layout_width="?attr/playerOsdButtonTargetSize"
+                android:layout_height="?attr/playerOsdButtonTargetSize"
+                android:layout_marginEnd="?attr/playerOsdGap"
+                android:background="?attr/blblFocusBgRound"
+                android:contentDescription="@string/player_btn_skip_segment"
+                android:focusable="true"
+                android:padding="?attr/playerOsdPadSmall"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_player_next"
+                android:visibility="gone"
+                app:tint="@color/player_button_tint" />
+
+            <ImageButton
+                android:id="@+id/btn_vote_segment"
+                android:layout_width="?attr/playerOsdButtonTargetSize"
+                android:layout_height="?attr/playerOsdButtonTargetSize"
+                android:layout_marginEnd="?attr/playerOsdGap"
+                android:background="?attr/blblFocusBgRound"
+                android:contentDescription="@string/player_btn_vote_segment"
+                android:focusable="true"
+                android:padding="?attr/playerOsdPadSmall"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_action_like"
+                android:visibility="gone"
+                app:tint="@color/player_button_tint" />
 
             <ImageButton
                 android:id="@+id/btn_advanced"

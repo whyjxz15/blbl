@@ -365,6 +365,7 @@ internal fun PlayerActivity.startPlayback(
     autoSkipSegments = emptyList()
     autoSkipHandledSegmentIds.clear()
     autoSkipPending = null
+    lastSkippedSbSegment = null
     binding.seekProgress.clearSegments()
     binding.progressPersistentBottom.clearSegments()
     autoSkipMarkersDirty = true
