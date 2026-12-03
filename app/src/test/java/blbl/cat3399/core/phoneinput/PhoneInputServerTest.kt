@@ -19,7 +19,7 @@ class PhoneInputServerTest {
     fun servesPhoneInputPageAtRootAndIndexPaths() {
         val server = PhoneInputServer(dispatchToMainThread = { it() })
         try {
-            assertTrue(server.start())
+            assertTrue(startWithRetry(server))
 
             for (path in listOf("/", "/index.html")) {
                 val response = request(path)
@@ -39,7 +39,7 @@ class PhoneInputServerTest {
     fun reportsStatusAndReturnsNotFoundForUnsupportedRoutes() {
         val server = PhoneInputServer(dispatchToMainThread = { it() })
         try {
-            assertTrue(server.start())
+            assertTrue(startWithRetry(server))
 
             val status = request("/status")
             assertEquals(200, status.status)
@@ -66,7 +66,7 @@ class PhoneInputServerTest {
             },
         )
         try {
-            assertTrue(server.start())
+            assertTrue(startWithRetry(server))
 
             val fill = postInput("""{"text":"中文搜索","action":"fill"}""")
             assertEquals(200, fill.status)
@@ -95,7 +95,7 @@ class PhoneInputServerTest {
         val received = LinkedBlockingQueue<Input>()
         server.setListener(PhoneInputServer.Listener { text, action -> received.add(Input(text, action)) })
         try {
-            assertTrue(server.start())
+            assertTrue(startWithRetry(server))
 
             val responses =
                 listOf(
@@ -118,7 +118,7 @@ class PhoneInputServerTest {
     fun rejectsOversizedAndIntOverflowingContentLengths() {
         val server = PhoneInputServer(dispatchToMainThread = { it() })
         try {
-            assertTrue(server.start())
+            assertTrue(startWithRetry(server))
 
             val oversized = postRawInput("", contentLength = "65537")
             val intOverflow = postRawInput("", contentLength = "2147483648")
@@ -135,7 +135,7 @@ class PhoneInputServerTest {
     @Test
     fun stoppingServerReleasesFixedPort() {
         val server = PhoneInputServer(dispatchToMainThread = { it() })
-        assertTrue(server.start())
+        assertTrue(startWithRetry(server))
         assertTrue(server.isRunning)
 
         server.stop()
@@ -144,6 +144,15 @@ class PhoneInputServerTest {
         assertThrows(IOException::class.java) {
             Socket().use { it.connect(InetSocketAddress("127.0.0.1", PhoneInputServer.PORT), 500) }
         }
+    }
+
+    private fun startWithRetry(server: PhoneInputServer): Boolean {
+        // CI 上偶发「9529 被短暂占用」导致绑定失败，重试几秒兜底
+        repeat(30) {
+            if (server.start()) return true
+            Thread.sleep(500)
+        }
+        return server.start()
     }
 
     private fun request(path: String): Response {

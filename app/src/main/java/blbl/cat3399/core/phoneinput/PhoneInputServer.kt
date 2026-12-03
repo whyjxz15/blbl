@@ -14,6 +14,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -56,7 +57,10 @@ internal class PhoneInputServer(
         synchronized(this) {
             if (isRunning) return true
             return try {
-                val socket = ServerSocket(PORT, 50, InetAddress.getByName("0.0.0.0"))
+                // 显式开 SO_REUSEADDR：端口被 TIME_WAIT / CLOSE_WAIT 的残留连接占住时也能立刻重绑
+                val socket = ServerSocket()
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), PORT), 50)
                 serverSocket = socket
                 acceptThread =
                     thread(name = "blbl-phone-input-accept", isDaemon = true) {
