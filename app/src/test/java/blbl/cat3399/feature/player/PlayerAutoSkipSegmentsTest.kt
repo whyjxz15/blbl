@@ -116,7 +116,7 @@ class PlayerAutoSkipSegmentsTest {
     fun segmentColorFallsBackThroughOverridesAndDefaults() {
         assertEquals(0xFF00D400.toInt(), SponsorBlockCategories.segmentColor("sponsor", emptyMap()))
         assertEquals(0xFFFF3333.toInt(), SponsorBlockCategories.segmentColor("sponsor", mapOf("sponsor" to 0xFFFF3333.toInt())))
-        assertEquals(0xFF00D400.toInt(), SponsorBlockCategories.segmentColor("padding", mapOf("sponsor" to 0xFFFF3333.toInt())))
+        assertEquals(0xFFCCFF27.toInt(), SponsorBlockCategories.segmentColor("padding", mapOf("sponsor" to 0xFFFF3333.toInt())))
         assertEquals(0xFFCCFF27.toInt(), SponsorBlockCategories.segmentColor("padding", emptyMap()))
     }
 
