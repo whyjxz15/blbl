@@ -1083,11 +1083,11 @@ class AppPrefs(context: Context) {
         get() {
             val stored = prefs.getInt(KEY_PGC_GRID_SPAN, 6)
             val span = if (stored <= 0) 6 else stored
-            return span.coerceIn(1, 6)
+            return span.coerceIn(1, 9)
         }
         set(value) {
             val span = if (value <= 0) 6 else value
-            prefs.edit().putInt(KEY_PGC_GRID_SPAN, span.coerceIn(1, 6)).apply()
+            prefs.edit().putInt(KEY_PGC_GRID_SPAN, span.coerceIn(1, 9)).apply()
         }
 
     var pgcEpisodeOrderReversed: Boolean

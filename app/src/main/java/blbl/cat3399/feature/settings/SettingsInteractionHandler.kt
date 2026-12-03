@@ -1148,7 +1148,7 @@ class SettingsInteractionHandler(
                     items = options,
                     current = SettingsText.gridSpanText(prefs.pgcGridSpanCount),
                 ) { selected ->
-                    prefs.pgcGridSpanCount = (selected.toIntOrNull() ?: 6).coerceIn(1, 6)
+                    prefs.pgcGridSpanCount = (selected.toIntOrNull() ?: 6).coerceIn(1, 9)
                     renderer.refreshSection(entry.id)
                 }
             }
