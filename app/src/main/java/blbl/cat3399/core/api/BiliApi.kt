@@ -1438,7 +1438,7 @@ object BiliApi {
             { obj.optString("vertical_cover", "").trim() },
             { obj.optJSONObject("season")?.optString("vertical_cover", "")?.trim() },
             { obj.optJSONObject("season")?.optString("cover", "")?.trim() },
-        ).mapNotNull { it().takeIf { v -> v.isNotBlank() } }.firstOrNull()
+        ).mapNotNull { supplier -> supplier()?.takeIf { v -> v.isNotBlank() } }.firstOrNull()
             ?: obj.optString("cover", "").trim().takeIf { it.isNotBlank() }
 
     private fun parsePgcPageToBangumiSeasons(json: JSONObject): CursorPage<BangumiSeason> {
