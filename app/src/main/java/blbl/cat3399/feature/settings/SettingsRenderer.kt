@@ -493,13 +493,7 @@ class SettingsRenderer(
                     SettingEntry(
                         SettingId.PlayerPersistentBottomProgressEnabled,
                         "底部常驻进度条",
-                        if (prefs.playerPersistentBottomProgressEnabled) "开" else "关",
-                        null,
-                    ),
-                    SettingEntry(
-                        SettingId.PlayerPersistentBottomProgressHeight,
-                        "常驻进度条粗细",
-                        "${prefs.playerPersistentBottomProgressHeightDp}dp",
+                        if (prefs.playerPersistentBottomProgressEnabled) "${prefs.playerPersistentBottomProgressHeightDp}dp" else "关",
                         null,
                     ),
                     SettingEntry(
@@ -525,6 +519,7 @@ class SettingsRenderer(
             "其他设置" ->
                 listOf(
                     SettingEntry(SettingId.PlayerRenderView, "渲染视图", SettingsText.renderViewText(prefs.playerRenderViewType), null),
+                    SettingEntry(SettingId.PlayerRenderViewLive, "渲染视图（直播）", SettingsText.renderViewText(prefs.playerRenderViewTypeLive), null),
                     SettingEntry(SettingId.PlayerEngineKind, "播放器内核", SettingsText.playerEngineText(prefs.playerEngineKind), null),
                     SettingEntry(
                         SettingId.PlayerCustomShortcuts,
@@ -567,8 +562,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.DanmakuFollowBiliShield, "跟随B站弹幕屏蔽", if (prefs.danmakuFollowBiliShield) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuShowHighLikeIcon, "显示高赞弹幕图标", if (prefs.danmakuShowHighLikeIcon) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuMergeDuplicate, "合并弹幕", SettingsText.danmakuMergeWindowText(prefs.danmakuMergeWindowSeconds), null),
-                    SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "开" else "关", null),
-                    SettingEntry(SettingId.DanmakuAiShieldLevel, "智能云屏蔽等级", SettingsText.aiLevelText(prefs.danmakuAiShieldLevel), null),
+                    SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "${prefs.danmakuAiShieldLevel.coerceIn(1, 10)}" else "0", null),
                     SettingEntry(SettingId.DanmakuAllowScroll, "允许滚动弹幕", if (prefs.danmakuAllowScroll) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowTop, "允许顶部悬停弹幕", if (prefs.danmakuAllowTop) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAllowBottom, "允许底部悬停弹幕", if (prefs.danmakuAllowBottom) "开" else "关", null),

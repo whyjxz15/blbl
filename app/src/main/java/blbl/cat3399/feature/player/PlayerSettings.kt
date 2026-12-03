@@ -380,13 +380,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 afterApplied = { binding.danmakuView.invalidate() },
             )
         PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE -> showDanmakuMergeWindowDialog()
-        PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED ->
-            toggleDanmakuReloadSettingFlag(
-                current = session.danmaku.aiShieldEnabled,
-                updateDanmaku = { copy(aiShieldEnabled = it) },
-                syncToGlobal = { danmakuAiShieldEnabled = it },
-            )
-        PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL -> showDanmakuAiShieldLevelDialog()
+        PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED -> showDanmakuAiShieldDialog()
         PlayerSettingKeys.DANMAKU_ALLOW_SCROLL ->
             toggleDanmakuReloadSettingFlag(
                 current = session.danmaku.allowScroll,
@@ -424,13 +418,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 syncToGlobal = { playerDebugEnabled = it },
                 afterApplied = { updateDebugOverlay() },
             )
-        PlayerSettingKeys.PERSISTENT_BOTTOM_PROGRESS ->
-            toggleSessionSettingFlag(
-                current = session.persistentBottomProgressEnabled,
-                updateSession = { copy(persistentBottomProgressEnabled = it) },
-                syncToGlobal = { playerPersistentBottomProgressEnabled = it },
-                afterApplied = { updatePersistentBottomProgressBarVisibility() },
-            )
+        PlayerSettingKeys.PERSISTENT_BOTTOM_PROGRESS -> showPlayerPersistentProgressPanelDialog()
 
         PlayerSettingKeys.PERSISTENT_CLOCK -> {
             val appPrefs = BiliClient.prefs
@@ -577,8 +565,7 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_FOLLOW_BILI_SHIELD, "跟随B站弹幕屏蔽", session.danmaku.followBiliShield.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_SHOW_HIGH_LIKE_ICON, "显示高赞弹幕图标", session.danmaku.showHighLikeIcon.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE, "合并弹幕", danmakuMergeWindowText(BiliClient.prefs.danmakuMergeWindowSeconds)),
-        settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", session.danmaku.aiShieldEnabled.switchText()),
-        settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_LEVEL, "智能云屏蔽等级", aiLevelText(session.danmaku.aiShieldLevel)),
+        settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", if (session.danmaku.aiShieldEnabled) "${session.danmaku.aiShieldLevel.coerceIn(1, 10)}" else "0"),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SCROLL, "允许滚动弹幕", session.danmaku.allowScroll.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_TOP, "允许顶部悬停弹幕", session.danmaku.allowTop.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, "允许底部悬停弹幕", session.danmaku.allowBottom.switchText()),
@@ -1277,19 +1264,46 @@ internal fun PlayerActivity.showDanmakuMergeWindowDialog() {
 
 internal fun danmakuMergeWindowText(seconds: Int): String = if (seconds <= 0) "关" else "$seconds 秒"
 
-internal fun PlayerActivity.showDanmakuAiShieldLevelDialog() {
-    val options = PlaybackSettingChoices.aiShieldLevels
-    val current = options.indexOf(session.danmaku.aiShieldLevel.coerceIn(1, 10)).takeIf { it >= 0 } ?: 2
+internal fun PlayerActivity.showDanmakuAiShieldDialog() {
+    val options = listOf(0) + PlaybackSettingChoices.aiShieldLevels
+    val checked =
+        if (session.danmaku.aiShieldEnabled) session.danmaku.aiShieldLevel.coerceIn(1, 10) else 0
     showSettingsChoiceDialog(
-        title = "智能云屏蔽等级",
+        title = "智能云屏蔽",
         options = options,
-        checkedIndex = current,
+        checkedIndex = options.indexOf(checked).coerceAtLeast(0),
+        label = { if (it == 0) "0（app关了但网页端开着仍生效，等级取大）" else it.toString() },
     ) { picked ->
         applyDanmakuSettingValue(
-            value = picked.coerceIn(1, 10),
-            updateDanmaku = { copy(aiShieldLevel = it) },
-            syncToGlobal = { danmakuAiShieldLevel = it },
+            value = picked,
+            updateDanmaku = { v -> copy(aiShieldEnabled = v > 0, aiShieldLevel = if (v == 0) aiShieldLevel else v) },
+            syncToGlobal = { v ->
+                danmakuAiShieldEnabled = v > 0
+                if (v > 0) danmakuAiShieldLevel = v
+            },
             afterApplied = { reloadDanmakuForCurrentSession() },
+        )
+    }
+}
+
+internal fun PlayerActivity.showPlayerPersistentProgressPanelDialog() {
+    val options = listOf(0) + AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
+    val checked =
+        if (session.persistentBottomProgressEnabled) BiliClient.prefs.playerPersistentBottomProgressHeightDp else 0
+    showSettingsChoiceDialog(
+        title = "底部常驻进度条",
+        options = options,
+        checkedIndex = options.indexOf(checked).coerceAtLeast(0),
+        label = { if (it == 0) "关" else "${it}dp" },
+    ) { picked ->
+        applySessionSettingValue(
+            value = picked,
+            updateSession = { v -> copy(persistentBottomProgressEnabled = v > 0) },
+            syncToGlobal = { v ->
+                playerPersistentBottomProgressEnabled = v > 0
+                if (v > 0) playerPersistentBottomProgressHeightDp = v
+            },
+            afterApplied = { updatePersistentBottomProgressBarVisibility() },
         )
     }
 }

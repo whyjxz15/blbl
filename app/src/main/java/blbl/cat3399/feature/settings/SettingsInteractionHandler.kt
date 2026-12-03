@@ -1330,18 +1330,16 @@ class SettingsInteractionHandler(
             }
 
             SettingId.DanmakuAiShieldEnabled -> {
-                prefs.danmakuAiShieldEnabled = !prefs.danmakuAiShieldEnabled
-                renderer.refreshSection(entry.id)
-            }
-
-            SettingId.DanmakuAiShieldLevel -> {
-                val options = PlaybackSettingChoices.aiShieldLevels.map(Int::toString)
+                val options = listOf(0) + PlaybackSettingChoices.aiShieldLevels
+                val offLabel = "0（app关了但网页端开着仍生效，等级取大）"
                 showChoiceDialog(
-                    title = "智能云屏蔽等级",
-                    items = options,
-                    current = SettingsText.aiLevelText(prefs.danmakuAiShieldLevel),
+                    title = "智能云屏蔽",
+                    items = options.map { if (it == 0) offLabel else "$it" },
+                    current = if (prefs.danmakuAiShieldEnabled) "${prefs.danmakuAiShieldLevel.coerceIn(1, 10)}" else offLabel,
                 ) { selected ->
-                    prefs.danmakuAiShieldLevel = (selected.toIntOrNull() ?: 3).coerceIn(1, 10)
+                    val v = if (selected == offLabel) 0 else selected.toIntOrNull() ?: 0
+                    prefs.danmakuAiShieldEnabled = v > 0
+                    if (v > 0) prefs.danmakuAiShieldLevel = v.coerceIn(1, 10)
                     renderer.refreshSection(entry.id)
                 }
             }
@@ -1680,16 +1678,42 @@ class SettingsInteractionHandler(
             }
 
             SettingId.PlayerRenderView -> {
-                val options = listOf("SurfaceView", "TextureView")
+                val options =
+                    listOf(
+                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_SURFACE_VIEW,
+                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW,
+                    )
                 showChoiceDialog(
                     title = "渲染视图",
-                    items = options,
-                    current = SettingsText.renderViewText(prefs.playerRenderViewType),
+                    items = options.map(SettingsText::renderViewOptionText),
+                    current = SettingsText.renderViewOptionText(prefs.playerRenderViewType),
                 ) { selected ->
                     prefs.playerRenderViewType =
-                        when (selected) {
-                            "TextureView" -> blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW
-                            else -> blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_SURFACE_VIEW
+                        if (selected.startsWith("TextureView")) {
+                            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW
+                        } else {
+                            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_SURFACE_VIEW
+                        }
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.PlayerRenderViewLive -> {
+                val options =
+                    listOf(
+                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_SURFACE_VIEW,
+                        blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW,
+                    )
+                showChoiceDialog(
+                    title = "渲染视图（直播）",
+                    items = options.map(SettingsText::renderViewOptionText),
+                    current = SettingsText.renderViewOptionText(prefs.playerRenderViewTypeLive),
+                ) { selected ->
+                    prefs.playerRenderViewTypeLive =
+                        if (selected.startsWith("TextureView")) {
+                            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW
+                        } else {
+                            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_SURFACE_VIEW
                         }
                     renderer.refreshSection(entry.id)
                 }
@@ -1806,20 +1830,20 @@ class SettingsInteractionHandler(
             }
 
             SettingId.PlayerPersistentBottomProgressEnabled -> {
-                prefs.playerPersistentBottomProgressEnabled = !prefs.playerPersistentBottomProgressEnabled
-                renderer.refreshSection(entry.id)
-            }
-
-            SettingId.PlayerPersistentBottomProgressHeight -> {
-                val options = AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
-                val checked = options.indexOfFirst { it == prefs.playerPersistentBottomProgressHeightDp }.coerceAtLeast(0)
+                val options = listOf(0) + AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
                 showChoiceDialog(
-                    title = "常驻进度条粗细",
-                    items = options.map { "${it}dp" },
-                    checkedIndex = checked,
+                    title = "底部常驻进度条",
+                    items = options.map { if (it == 0) "关" else "${it}dp" },
+                    current = if (prefs.playerPersistentBottomProgressEnabled) "${prefs.playerPersistentBottomProgressHeightDp}dp" else "关",
                 ) { selected ->
-                    val value = options.firstOrNull { "${it}dp" == selected } ?: AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT
-                    prefs.playerPersistentBottomProgressHeightDp = value
+                    if (selected == "关") {
+                        prefs.playerPersistentBottomProgressEnabled = false
+                    } else {
+                        prefs.playerPersistentBottomProgressEnabled = true
+                        prefs.playerPersistentBottomProgressHeightDp =
+                            selected.removeSuffix("dp").toIntOrNull()
+                                ?: AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT
+                    }
                     renderer.refreshSection(entry.id)
                 }
             }

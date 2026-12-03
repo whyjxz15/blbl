@@ -1088,6 +1088,28 @@ class AppPrefs(context: Context) {
         }
         set(value) = prefs.edit().putInt(KEY_DANMAKU_MERGE_SECONDS, value.coerceAtLeast(0)).apply()
 
+    /** 直播页的渲染视图；未单独设置过时跟随「渲染视图」（点播）的值。 */
+    var playerRenderViewTypeLive: String
+        get() {
+            if (!prefs.contains(KEY_PLAYER_RENDER_VIEW_LIVE)) return playerRenderViewType
+            val raw = prefs.getString(KEY_PLAYER_RENDER_VIEW_LIVE, null)?.trim().orEmpty()
+            return when (raw) {
+                PLAYER_RENDER_VIEW_SURFACE_VIEW,
+                PLAYER_RENDER_VIEW_TEXTURE_VIEW,
+                -> raw
+
+                else -> PLAYER_RENDER_VIEW_SURFACE_VIEW
+            }
+        }
+        set(value) {
+            val v =
+                when (value.trim()) {
+                    PLAYER_RENDER_VIEW_TEXTURE_VIEW -> PLAYER_RENDER_VIEW_TEXTURE_VIEW
+                    else -> PLAYER_RENDER_VIEW_SURFACE_VIEW
+                }
+            prefs.edit().putString(KEY_PLAYER_RENDER_VIEW_LIVE, v).apply()
+        }
+
     var pgcGridSpanCount: Int
         get() {
             val stored = prefs.getInt(KEY_PGC_GRID_SPAN, 6)
@@ -1383,6 +1405,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_SEAMLESS_QUALITY_SWITCH_ENABLED = "player_seamless_quality_switch_enabled"
         private const val KEY_PLAYER_PRELOAD_NEXT_VIDEO = "player_preload_next_video"
         private const val KEY_PLAYER_RENDER_VIEW = "player_render_view"
+        private const val KEY_PLAYER_RENDER_VIEW_LIVE = "player_render_view_live"
         private const val KEY_PLAYER_ENGINE_KIND = "player_engine_kind"
         private const val KEY_PLAYER_STYLE = "player_style"
         private const val KEY_PLAYER_AUDIO_ID = "player_audio_id"
