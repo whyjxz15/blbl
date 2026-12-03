@@ -38,8 +38,8 @@ class DanmakuMergerTest {
             )
         // 10 秒窗口：1s 与 8s 合并，12s 与组首 1s 差 11s → 新组
         assertEquals(listOf("233333 ×2", "233333"), DanmakuMerger.merge(list, windowMs = 10_000L).map { it.text })
-        // 默认 5 秒窗口：三条互不合并
-        assertEquals(listOf("233333", "233333", "233333"), DanmakuMerger.merge(list).map { it.text })
+        // 默认 5 秒窗口：1s 与 8s 差 7s 不合并；8s 与 12s 差 4s 合并
+        assertEquals(listOf("233333", "233333 ×2"), DanmakuMerger.merge(list).map { it.text })
     }
 
     @Test
