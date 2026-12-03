@@ -1432,6 +1432,15 @@ object BiliApi {
         }
     }
 
+    /** PC 端番剧/影视页接口的 cover 是横版图，12:17 竖版卡片裁它会出怪相；有竖版封面字段就优先取。 */
+    private fun pgcFeedItemCover(obj: JSONObject): String? =
+        sequenceOf(
+            { obj.optString("vertical_cover", "").trim() },
+            { obj.optJSONObject("season")?.optString("vertical_cover", "")?.trim() },
+            { obj.optJSONObject("season")?.optString("cover", "")?.trim() },
+        ).mapNotNull { it().takeIf { v -> v.isNotBlank() } }.firstOrNull()
+            ?: obj.optString("cover", "").trim().takeIf { it.isNotBlank() }
+
     private fun parsePgcPageToBangumiSeasons(json: JSONObject): CursorPage<BangumiSeason> {
         val result = json.optJSONObject("result") ?: JSONObject()
         val hasNext = result.optInt("has_next", 0) == 1
@@ -1451,7 +1460,7 @@ object BiliApi {
                         if (!seen.add(seasonId)) continue
 
                         val title = obj.optString("title", "").trim()
-                        val cover = obj.optString("cover").trim().takeIf { it.isNotBlank() }
+                        val cover = pgcFeedItemCover(obj)
                         val seasonType = obj.optInt("season_type", 0).takeIf { it > 0 }
                         val typeName = seasonType?.let(::pgcSeasonTypeName)
                         val badge =
@@ -1525,7 +1534,7 @@ object BiliApi {
                         val title = obj.optString("title", "").trim()
                         if (title.isBlank()) continue
 
-                        val cover = obj.optString("cover", "").trim().takeIf { it.isNotBlank() }
+                        val cover = pgcFeedItemCover(obj)
                         val seasonType = obj.optInt("season_type", 0).takeIf { it > 0 }
                         val typeName = seasonType?.let(::pgcSeasonTypeName)
                         val badge = normalizeBadgeText(obj.optJSONObject("badge_info")?.optString("text"))
