@@ -398,9 +398,27 @@ class SettingsRenderer(
                         null,
                     ),
                     SettingEntry(
-                        SettingId.PlayerAutoSkipSegmentCategories,
-                        "自动跳过片段类型",
-                        SettingsText.playerAutoSkipSegmentCategoriesText(prefs.playerAutoSkipSegmentCategories),
+                        SettingId.PlayerAutoSkipCategoryActions,
+                        "空降片段处理方式",
+                        SettingsText.playerAutoSkipCategoryActionsText(prefs.playerAutoSkipCategoryActions),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerAutoSkipMinSegmentSeconds,
+                        "最短片段时长",
+                        SettingsText.playerAutoSkipMinSecondsText(prefs.playerAutoSkipMinSegmentSeconds),
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerAutoSkipSkipHintEnabled,
+                        "跳过后提示",
+                        if (prefs.playerAutoSkipSkipHintEnabled) "开" else "关",
+                        null,
+                    ),
+                    SettingEntry(
+                        SettingId.PlayerAutoSkipReportViewed,
+                        "上报跳过次数",
+                        if (prefs.playerAutoSkipReportViewed) "开" else "关",
                         null,
                     ),
                     SettingEntry(

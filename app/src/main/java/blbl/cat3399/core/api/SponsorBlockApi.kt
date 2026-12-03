@@ -462,6 +462,108 @@ object SponsorBlockApi {
         return if (segments.all { it.cid == null }) segments else emptyList()
     }
 
+    data class SponsorBlockUserInfo(
+        val viewCount: Long,
+        val minutesSaved: Double,
+        val segmentCount: Long,
+    )
+
+    private fun sponsorBlockUrl(path: String): String =
+        "${BiliClient.prefs.playerAutoSkipServerBaseUrl}/api/$path"
+
+    private fun sponsorBlockUserAgent(): String =
+        "${BuildConfig.APPLICATION_ID}/${BuildConfig.VERSION_NAME}"
+
+    /** 跳过后上报「看过」（PiliPlus 的 viewedVideoSponsorTime），失败静默。 */
+    suspend fun reportSegmentViewed(uuid: String): Boolean {
+        val safe = uuid.trim()
+        if (safe.isBlank()) return false
+        return runCatching {
+            BiliClient.requestStringResponse(
+                url = "${sponsorBlockUrl("viewedVideoSponsorTime")}?UUID=$safe",
+                method = "POST",
+                headers = sponsorBlockRequestHeaders(),
+                noCookies = true,
+            ).isSuccessful
+        }.onFailure { t ->
+            AppLog.w(TAG, "reportSegmentViewed failed: ${t.javaClass.simpleName}:${t.message.orEmpty()}")
+        }.getOrDefault(false)
+    }
+
+    /** 给片段投票：好 / 差（PiliPlus 的 voteOnSponsorTime，type 1=up 0=down）。 */
+    suspend fun voteOnSegment(
+        uuid: String,
+        upvote: Boolean,
+        userId: String,
+    ): Boolean {
+        val safe = uuid.trim()
+        val safeUserId = userId.trim()
+        if (safe.isBlank() || safeUserId.length < 30) return false
+        return runCatching {
+            BiliClient.requestStringResponse(
+                url = "${sponsorBlockUrl("voteOnSponsorTime")}?UUID=$safe&type=${if (upvote) 1 else 0}&userID=$safeUserId",
+                method = "POST",
+                headers = sponsorBlockRequestHeaders(),
+                noCookies = true,
+            ).isSuccessful
+        }.onFailure { t ->
+            AppLog.w(TAG, "voteOnSegment failed: ${t.javaClass.simpleName}:${t.message.orEmpty()}")
+        }.getOrDefault(false)
+    }
+
+    /** 「您的信息」：提交片段数、为大家节省的次数、节省时长（分钟）。 */
+    suspend fun fetchUserInfo(userId: String): SponsorBlockUserInfo? {
+        val safeUserId = userId.trim()
+        if (safeUserId.isBlank()) return null
+        val values = jsonArrayOfStrings(listOf("viewCount", "minutesSaved", "segmentCount"))
+        return runCatching {
+            val response =
+                BiliClient.requestStringResponse(
+                    url = "${sponsorBlockUrl("userInfo")}?userID=$safeUserId&values=$values",
+                    method = "GET",
+                    headers = sponsorBlockRequestHeaders(),
+                    noCookies = true,
+                )
+            if (!response.isSuccessful) return null
+            parseUserInfo(response.body)
+        }.onFailure { t ->
+            AppLog.w(TAG, "fetchUserInfo failed: ${t.javaClass.simpleName}:${t.message.orEmpty()}")
+        }.getOrNull()
+    }
+
+    internal fun parseUserInfo(raw: String): SponsorBlockUserInfo? {
+        val obj =
+            runCatching { JSONObject(raw) }.getOrNull()
+                ?: return null
+        val viewCount = obj.optLong("viewCount", -1L)
+        val minutesSaved = obj.optDouble("minutesSaved", Double.NaN)
+        val segmentCount = obj.optLong("segmentCount", -1L)
+        if (viewCount < 0 || segmentCount < 0 || !minutesSaved.isFinite()) return null
+        return SponsorBlockUserInfo(
+            viewCount = viewCount,
+            minutesSaved = minutesSaved,
+            segmentCount = segmentCount,
+        )
+    }
+
+    /** 服务器状态检查（PiliPlus 的 status/uptime）：200 且返回纯数字算正常。 */
+    suspend fun checkStatus(): Boolean =
+        runCatching {
+            val response =
+                BiliClient.requestStringResponse(
+                    url = sponsorBlockUrl("status/uptime"),
+                    method = "GET",
+                    headers = sponsorBlockRequestHeaders(),
+                    noCookies = true,
+                )
+            response.isSuccessful && response.body.trim().toLongOrNull() != null
+        }.onFailure { t ->
+            AppLog.w(TAG, "checkStatus failed: ${t.javaClass.simpleName}:${t.message.orEmpty()}")
+        }.getOrDefault(false)
+
+    internal fun jsonArrayOfStrings(values: List<String>): String =
+        JSONArray().also { arr -> values.forEach(arr::put) }.toString()
+
     internal fun isPoiSegment(category: String?, actionType: String?): Boolean {
         val normalizedAction = actionType?.trim().orEmpty()
         if (normalizedAction.equals(ACTION_POI, ignoreCase = true)) return true

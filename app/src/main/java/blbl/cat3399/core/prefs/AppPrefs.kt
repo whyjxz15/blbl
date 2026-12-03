@@ -691,6 +691,62 @@ class AppPrefs(context: Context) {
             )
         }
 
+    /** 每类片段的处理方式；老用户从「自动跳过片段类型」迁移：选中的=总是跳过，没选的=禁用。 */
+    var playerAutoSkipCategoryActions: Map<String, SponsorBlockActionMode>
+        get() {
+            val raw = prefs.getString(KEY_PLAYER_AUTO_SKIP_CATEGORY_ACTIONS, null)?.trim().orEmpty()
+            if (raw.isBlank()) {
+                // 迁移：老设置里没记录过处理方式
+                val legacy =
+                    if (prefs.contains(KEY_PLAYER_AUTO_SKIP_SEGMENT_CATEGORIES)) {
+                        playerAutoSkipSegmentCategories.toSet()
+                    } else {
+                        SponsorBlockCategories.AUTO_SKIP_KEYS.toSet()
+                    }
+                return SponsorBlockCategories.AUTO_SKIP_KEYS.associateWith { key ->
+                    if (key in legacy) SponsorBlockActionMode.ALWAYS_SKIP else SponsorBlockActionMode.DISABLED
+                }
+            }
+            val parsed = runCatching { JSONObject(raw) }.getOrNull()
+            val map = HashMap<String, SponsorBlockActionMode>()
+            for (key in SponsorBlockCategories.AUTO_SKIP_KEYS) {
+                val mode = SponsorBlockActionMode.fromPrefValue(parsed?.optString(key, ""))
+                map[key] = mode
+            }
+            return map
+        }
+        set(value) {
+            val obj = JSONObject()
+            for (key in SponsorBlockCategories.AUTO_SKIP_KEYS) {
+                obj.put(key, (value[key] ?: SponsorBlockActionMode.ALWAYS_SKIP).prefValue)
+            }
+            prefs.edit().putString(KEY_PLAYER_AUTO_SKIP_CATEGORY_ACTIONS, obj.toString()).apply()
+            // 兼容旧字段：可自动跳过的分类同步进「自动跳过片段类型」
+            playerAutoSkipSegmentCategories =
+                SponsorBlockCategories.AUTO_SKIP_KEYS.filter { key ->
+                    val mode = value[key] ?: SponsorBlockActionMode.ALWAYS_SKIP
+                    mode == SponsorBlockActionMode.ALWAYS_SKIP || mode == SponsorBlockActionMode.SKIP_ONCE
+                }
+        }
+
+    /** 片段最短时长（秒）：短于它的片段不自动跳过；0 = 不限制。 */
+    var playerAutoSkipMinSegmentSeconds: Int
+        get() {
+            val v = prefs.getInt(KEY_PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS, PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_DEFAULT)
+            return if (v in PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_OPTIONS) v else PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_DEFAULT
+        }
+        set(value) = prefs.edit().putInt(KEY_PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS, value).apply()
+
+    /** 跳过成功后的「已跳过xx片段」提示，可关。 */
+    var playerAutoSkipSkipHintEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_AUTO_SKIP_SKIP_HINT, true)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_AUTO_SKIP_SKIP_HINT, value).apply()
+
+    /** 跳过片段后向服务器上报「看过」（用于统计为大家节省的次数），可关。 */
+    var playerAutoSkipReportViewed: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED, value).apply()
+
     var playerAutoSkipServerBaseUrl: String
         get() =
             normalizePlayerAutoSkipServerBaseUrl(prefs.getString(KEY_PLAYER_AUTO_SKIP_SERVER_BASE_URL, null))
@@ -1314,6 +1370,10 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYBACK_HISTORY_MODE = "playback_history_mode"
         private const val KEY_PLAYER_AUTO_SKIP_SEGMENTS_ENABLED = "player_auto_skip_segments_enabled"
         private const val KEY_PLAYER_AUTO_SKIP_SEGMENT_CATEGORIES = "player_auto_skip_segment_categories"
+        private const val KEY_PLAYER_AUTO_SKIP_CATEGORY_ACTIONS = "player_auto_skip_category_actions"
+        private const val KEY_PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS = "player_auto_skip_min_segment_seconds"
+        private const val KEY_PLAYER_AUTO_SKIP_SKIP_HINT = "player_auto_skip_skip_hint"
+        private const val KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED = "player_auto_skip_report_viewed"
         private const val KEY_PLAYER_AUTO_SKIP_SERVER_BASE_URL = "player_auto_skip_server_base_url"
         private const val KEY_SPONSOR_BLOCK_PRIVATE_USER_ID = "sponsor_block_private_user_id"
         private const val KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY = "player_open_detail_before_play"
@@ -1482,6 +1542,9 @@ class AppPrefs(context: Context) {
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_SMALL = "small"
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_MEDIUM = "medium"
         const val PLAYER_VIDEOSHOT_PREVIEW_SIZE_LARGE = "large"
+
+        val PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_OPTIONS: Set<Int> = linkedSetOf(0, 1, 2, 3, 5, 8, 10)
+        const val PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_DEFAULT = 0
 
         val PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS: Set<Int> = linkedSetOf(2, 3, 4, 5, 6, 8, 10)
         const val PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_DEFAULT = 5

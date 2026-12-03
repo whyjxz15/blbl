@@ -2,6 +2,7 @@ package blbl.cat3399.feature.player
 
 import blbl.cat3399.core.api.video.VideoMediaRequestProfile
 import blbl.cat3399.core.prefs.AppPrefs
+import blbl.cat3399.core.prefs.SponsorBlockActionMode
 import blbl.cat3399.core.prefs.VideoFillMode
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.danmaku.DanmakuFontWeight
@@ -121,6 +122,7 @@ internal data class SkipSegment(
     val category: String?,
     val source: String,
     val actionType: String? = null,
+    val skipMode: SponsorBlockActionMode = SponsorBlockActionMode.ALWAYS_SKIP,
 )
 
 internal fun SkipSegment.isPoi(): Boolean {
@@ -130,6 +132,17 @@ internal fun SkipSegment.isPoi(): Boolean {
 }
 
 internal fun SkipSegment.isAutoSkippable(): Boolean = !isPoi() && endMs > startMs
+
+/** 是否画到进度条上：禁用的不画，其他都画（含手动/仅显示）。 */
+internal fun SkipSegment.isMarkable(): Boolean = skipMode != SponsorBlockActionMode.DISABLED && !isPoi() && endMs > startMs
+
+/** 是否已满足「可自动跳过」：总是跳过，或跳过一次且还没跳过。 */
+internal fun SkipSegment.isAutoSkipCandidate(handledSegmentIds: Set<String>): Boolean =
+    when (skipMode) {
+        SponsorBlockActionMode.ALWAYS_SKIP -> true
+        SponsorBlockActionMode.SKIP_ONCE -> id !in handledSegmentIds
+        else -> false
+    }
 
 internal data class PendingAutoSkip(
     val token: Int,

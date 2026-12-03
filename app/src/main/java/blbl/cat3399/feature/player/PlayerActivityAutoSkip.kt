@@ -15,6 +15,7 @@ import blbl.cat3399.core.history.PlaybackHistoryMode
 import blbl.cat3399.core.history.PlaybackHistoryPolicy
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.net.BiliClient
+import blbl.cat3399.core.prefs.SponsorBlockActionMode
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
 import java.util.LinkedHashMap
 import kotlinx.coroutines.CancellationException
@@ -240,6 +241,11 @@ internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
             dismissAutoSkipHint()
             return
         }
+        if (!pending.segment.isAutoSkipCandidate(autoSkipHandledSegmentIds)) {
+            autoSkipPending = null
+            dismissAutoSkipHint()
+            return
+        }
         if (now < pending.dueAtElapsedMs) return
 
         val seg = pending.segment
@@ -257,7 +263,10 @@ internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
         val targetMs = autoSkipForwardTargetMs(posMs, seg.endMs, durationMs) ?: return
         trace?.log("skipseg:seek", "to=${targetMs}ms id=${seg.id} cat=${seg.category ?: ""} src=${seg.source}")
         exo.seekTo(targetMs)
-        showSeekHint("已跳过${autoSkipCategoryLabel(seg.category)}片段", hold = false)
+        if (BiliClient.prefs.playerAutoSkipSkipHintEnabled) {
+            showSeekHint("已跳过${autoSkipCategoryLabel(seg.category)}片段", hold = false)
+        }
+        maybeReportSegmentViewed(seg)
         return
     }
 
@@ -268,6 +277,15 @@ internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
     autoSkipPending = PendingAutoSkip(token = autoSkipToken, segment = candidate, dueAtElapsedMs = now + PlayerActivity.AUTO_SKIP_DELAY_MS)
     trace?.log("skipseg:pending", "id=${candidate.id} cat=${candidate.category ?: ""} src=${candidate.source}")
     showAutoSkipHint(candidate)
+}
+
+/** 「上报跳过次数」开着时，跳过带 UUID 的片段后向服务器报一次「看过」。 */
+internal fun PlayerActivity.maybeReportSegmentViewed(segment: SkipSegment) {
+    if (!BiliClient.prefs.playerAutoSkipReportViewed) return
+    val uuid = segment.id.removePrefix("sb:").takeIf { it != segment.id && it.isNotBlank() } ?: return
+    lifecycleScope.launch {
+        SponsorBlockApi.reportSegmentViewed(uuid)
+    }
 }
 
 internal fun PlayerActivity.maybeStartAutoSkipSegments(
@@ -364,7 +382,7 @@ internal fun findAutoSkipCandidate(
 ): SkipSegment? =
     segments.firstOrNull { seg ->
         if (handledSegmentIds.contains(seg.id)) return@firstOrNull false
-        if (!seg.isAutoSkippable()) return@firstOrNull false
+        if (!seg.isAutoSkipCandidate(handledSegmentIds)) return@firstOrNull false
         when {
             posMs >= seg.startMs && posMs < seg.endMs -> true
             seg.startMs in posMs..windowEndMs -> true
@@ -399,9 +417,10 @@ internal fun mergeAutoSkipSegments(
 internal fun PlayerActivity.setAutoSkipSegments(token: Int, segments: List<SkipSegment>) {
     if (token != autoSkipToken) return
     autoSkipSegments =
-        filterAutoSkipSegments(
+        applyAutoSkipActionModes(
             segments = segments,
-            selectedCategories = BiliClient.prefs.playerAutoSkipSegmentCategories,
+            actions = BiliClient.prefs.playerAutoSkipCategoryActions,
+            minSegmentMs = BiliClient.prefs.playerAutoSkipMinSegmentSeconds * 1000L,
         ).sortedBy { it.startMs }
     autoSkipMarkersDirty = true
     if (isSettingsPanelVisible() && settingsPanelMenu == PlayerSettingsMenu.ROOT) {
@@ -410,16 +429,23 @@ internal fun PlayerActivity.setAutoSkipSegments(token: Int, segments: List<SkipS
     trace?.log("skipseg:set", "count=${autoSkipSegments.size}")
 }
 
-internal fun filterAutoSkipSegments(
+/** 按每类处理方式过滤并标记：禁用的丢弃；短于最小时长的按「仅显示」处理。 */
+internal fun applyAutoSkipActionModes(
     segments: List<SkipSegment>,
-    selectedCategories: Collection<String>,
-): List<SkipSegment> {
-    val selected = SponsorBlockCategories.normalizeSelectedAutoSkipCategories(selectedCategories).toSet()
-    return segments.filter { segment ->
-        !segment.isAutoSkippable() ||
-            SponsorBlockCategories.normalizeAutoSkipCategory(segment.category) in selected
+    actions: Map<String, SponsorBlockActionMode>,
+    minSegmentMs: Long,
+): List<SkipSegment> =
+    segments.mapNotNull { segment ->
+        if (!segment.isAutoSkippable()) return@mapNotNull segment
+        val category = SponsorBlockCategories.normalizeAutoSkipCategory(segment.category)
+        when (val mode = actions[category] ?: SponsorBlockActionMode.DISABLED) {
+            SponsorBlockActionMode.DISABLED -> null
+            else -> {
+                val tooShort = minSegmentMs > 0L && (segment.endMs - segment.startMs) < minSegmentMs
+                segment.copy(skipMode = if (tooShort) SponsorBlockActionMode.VISUAL_ONLY else mode)
+            }
+        }
     }
-}
 
 internal fun PlayerActivity.extractResumeCandidateFromPlayStream(playStream: VideoPlayStream): ResumeCandidate? {
     val resume = playStream.resume ?: return null

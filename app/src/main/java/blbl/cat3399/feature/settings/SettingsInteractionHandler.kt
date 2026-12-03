@@ -41,6 +41,7 @@ import blbl.cat3399.core.prefs.PlayerCustomShortcutAction
 import blbl.cat3399.core.prefs.PlayerCustomShortcutTrigger
 import blbl.cat3399.core.prefs.PlayerPlaybackModes
 import blbl.cat3399.core.prefs.PlayerHoldSpeedModes
+import blbl.cat3399.core.prefs.SponsorBlockActionMode
 import blbl.cat3399.core.prefs.VideoFillMode
 import blbl.cat3399.core.prefs.PlayerCustomShortcutsStore
 import blbl.cat3399.core.ui.AppToast
@@ -1548,8 +1549,32 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
-            SettingId.PlayerAutoSkipSegmentCategories -> {
-                showPlayerAutoSkipSegmentCategoriesDialog(state.currentSectionIndex, entry.id)
+            SettingId.PlayerAutoSkipCategoryActions -> {
+                showPlayerAutoSkipCategoryActionsDialog(state.currentSectionIndex, entry.id)
+            }
+
+            SettingId.PlayerAutoSkipMinSegmentSeconds -> {
+                val options = AppPrefs.PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_OPTIONS.toList()
+                showChoiceDialog(
+                    title = "最短片段时长",
+                    items = options.map(SettingsText::playerAutoSkipMinSecondsText),
+                    current = SettingsText.playerAutoSkipMinSecondsText(prefs.playerAutoSkipMinSegmentSeconds),
+                ) { selected ->
+                    val value = options.firstOrNull { SettingsText.playerAutoSkipMinSecondsText(it) == selected }
+                        ?: AppPrefs.PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS_DEFAULT
+                    prefs.playerAutoSkipMinSegmentSeconds = value
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.PlayerAutoSkipSkipHintEnabled -> {
+                prefs.playerAutoSkipSkipHintEnabled = !prefs.playerAutoSkipSkipHintEnabled
+                renderer.refreshSection(entry.id)
+            }
+
+            SettingId.PlayerAutoSkipReportViewed -> {
+                prefs.playerAutoSkipReportViewed = !prefs.playerAutoSkipReportViewed
+                renderer.refreshSection(entry.id)
             }
 
             SettingId.PlayerAutoSkipServerBaseUrl -> {
@@ -3119,29 +3144,51 @@ class SettingsInteractionHandler(
         )
     }
 
-    private fun showPlayerAutoSkipSegmentCategoriesDialog(sectionIndex: Int, focusId: SettingId) {
+    private fun showPlayerAutoSkipCategoryActionsDialog(sectionIndex: Int, focusId: SettingId) {
         val prefs = BiliClient.prefs
         val options = SettingsText.playerAutoSkipSegmentCategoryOptions
-        val keys = options.map { it.first }
-        val selected = prefs.playerAutoSkipSegmentCategories.toSet()
-        val checked = BooleanArray(keys.size) { index -> keys[index] in selected }
+        val actions = prefs.playerAutoSkipCategoryActions
+        val items =
+            options.map { (key, label) ->
+                val mode = actions[key] ?: SponsorBlockActionMode.DISABLED
+                "$label（${mode.label}）"
+            }
 
-        AppPopup.multiChoice(
+        AppPopup.singleChoice(
             context = activity,
-            title = "自动跳过片段类型",
-            items = options.map { it.second },
-            checked = checked,
-            minCheckedCount = 1,
-            onChanged = { finalChecked ->
-                prefs.playerAutoSkipSegmentCategories =
-                    keys.filterIndexed { index, _ ->
-                        index in finalChecked.indices && finalChecked[index]
-                    }
-            },
-            onDismiss = {
+            title = "空降片段处理方式",
+            items = items,
+            checkedIndex = -1,
+        ) { _, selected ->
+            val index = items.indexOf(selected).takeIf { it >= 0 } ?: return@singleChoice
+            val key = options[index].first
+            showPlayerAutoSkipSingleCategoryDialog(
+                title = options[index].second,
+                current = prefs.playerAutoSkipCategoryActions[key] ?: SponsorBlockActionMode.DISABLED,
+            ) { mode ->
+                val updated = prefs.playerAutoSkipCategoryActions.toMutableMap()
+                updated[key] = mode
+                prefs.playerAutoSkipCategoryActions = updated
                 renderer.showSection(sectionIndex, focusId = focusId)
-            },
-        )
+            }
+        }
+    }
+
+    private fun showPlayerAutoSkipSingleCategoryDialog(
+        title: String,
+        current: SponsorBlockActionMode,
+        onPicked: (SponsorBlockActionMode) -> Unit,
+    ) {
+        val modes = SponsorBlockActionMode.ordered
+        AppPopup.singleChoice(
+            context = activity,
+            title = title,
+            items = modes.map(SponsorBlockActionMode::label),
+            checkedIndex = modes.indexOf(current).takeIf { it >= 0 } ?: 0,
+        ) { _, selected ->
+            val mode = modes.firstOrNull { it.label == selected } ?: return@singleChoice
+            onPicked(mode)
+        }
     }
 
     private fun showPlayerShortSeekStepDialog(sectionIndex: Int, focusId: SettingId) {

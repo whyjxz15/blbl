@@ -2,8 +2,11 @@ package blbl.cat3399.feature.player
 
 import blbl.cat3399.core.api.SponsorBlockCategories
 import blbl.cat3399.core.api.SponsorBlockApi
+import blbl.cat3399.core.prefs.SponsorBlockActionMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerAutoSkipSegmentsTest {
@@ -36,30 +39,53 @@ class PlayerAutoSkipSegmentsTest {
     }
 
     @Test
-    fun filterAutoSkipSegments_should_keep_only_selected_auto_skip_categories() {
+    fun applyAutoSkipActionModes_dropsDisabledAndTagsOthers() {
         val segments =
             listOf(
                 segment(id = "sponsor", category = "sponsor"),
                 segment(id = "intro", category = "intro"),
                 segment(id = "legacy_filler", category = "padding"),
             )
-
-        val filtered =
-            filterAutoSkipSegments(
-                segments,
-                listOf(SponsorBlockCategories.INTRO, SponsorBlockCategories.FILLER),
+        val actions =
+            mapOf(
+                SponsorBlockCategories.SPONSOR to SponsorBlockActionMode.ALWAYS_SKIP,
+                SponsorBlockCategories.FILLER to SponsorBlockActionMode.VISUAL_ONLY,
             )
 
-        assertEquals(listOf("intro", "legacy_filler"), filtered.map { it.id })
+        val applied = applyAutoSkipActionModes(segments, actions, minSegmentMs = 0L)
+
+        assertEquals(listOf("sponsor", "legacy_filler"), applied.map { it.id })
+        assertEquals(SponsorBlockActionMode.ALWAYS_SKIP, applied[0].skipMode)
+        assertEquals(SponsorBlockActionMode.VISUAL_ONLY, applied[1].skipMode)
+    }
+
+    @Test
+    fun applyAutoSkipActionModes_shortSegmentsBecomeVisualOnly() {
+        val segments = listOf(segment(id = "short", category = "sponsor"))
+        val actions = mapOf(SponsorBlockCategories.SPONSOR to SponsorBlockActionMode.ALWAYS_SKIP)
+
+        val applied = applyAutoSkipActionModes(segments, actions, minSegmentMs = 5_000L)
+
+        assertEquals(SponsorBlockActionMode.VISUAL_ONLY, applied.single().skipMode)
+    }
+
+    @Test
+    fun skipOnceIsOnlyACandidateBeforeHandled() {
+        val seg = segment(id = "sb:uuid-1", category = "sponsor").copy(skipMode = SponsorBlockActionMode.SKIP_ONCE)
+
+        assertTrue(seg.isAutoSkipCandidate(emptySet()))
+        assertFalse(seg.isAutoSkipCandidate(setOf("sb:uuid-1")))
+        assertTrue(segment(id = "always", category = "sponsor").copy(skipMode = SponsorBlockActionMode.ALWAYS_SKIP).isAutoSkipCandidate(setOf("sb:uuid-1")))
+        assertFalse(seg.copy(skipMode = SponsorBlockActionMode.MANUAL).isAutoSkipCandidate(emptySet()))
     }
 
     @Test
     fun filterAutoSkipSegments_should_keep_poi_markers_even_when_not_selectable() {
         val poi = segment(id = "poi", category = "poi_highlight", actionType = "poi")
 
-        val filtered = filterAutoSkipSegments(listOf(poi), listOf(SponsorBlockCategories.SPONSOR))
+        val applied = applyAutoSkipActionModes(listOf(poi), emptyMap(), minSegmentMs = 0L)
 
-        assertEquals(listOf(poi), filtered)
+        assertEquals(listOf(poi), applied)
     }
 
     private fun segment(
