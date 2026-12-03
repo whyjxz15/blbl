@@ -88,6 +88,38 @@ class PlayerAutoSkipSegmentsTest {
         assertEquals(listOf(poi), applied)
     }
 
+    @Test
+    fun segmentMarksCarryPerCategoryColors() {
+        val duration = 10_000L
+        val marks =
+            buildAutoSkipSegmentMarks(
+                listOf(
+                    segment(id = "sponsor", category = "sponsor"),
+                    segment(id = "padding", category = "padding"),
+                ),
+                duration,
+                colorOverrides = mapOf(SponsorBlockCategories.SPONSOR to 0xFFFF3333.toInt()),
+            )
+
+        assertEquals(0xFFFF3333.toInt(), marks[0].color)
+        assertEquals(SponsorBlockCategories.defaultSegmentColor(SponsorBlockCategories.FILLER), marks[1].color)
+
+        val poiMarks =
+            buildAutoSkipSegmentMarks(
+                listOf(segment(id = "poi", category = "poi_highlight", actionType = "poi")),
+                duration,
+            )
+        assertNull(poiMarks[0].color)
+    }
+
+    @Test
+    fun segmentColorFallsBackThroughOverridesAndDefaults() {
+        assertEquals(0xFF00D400.toInt(), SponsorBlockCategories.segmentColor("sponsor", emptyMap()))
+        assertEquals(0xFFFF3333.toInt(), SponsorBlockCategories.segmentColor("sponsor", mapOf("sponsor" to 0xFFFF3333.toInt())))
+        assertEquals(0xFF00D400.toInt(), SponsorBlockCategories.segmentColor("padding", mapOf("sponsor" to 0xFFFF3333.toInt())))
+        assertEquals(0xFFCCFF27.toInt(), SponsorBlockCategories.segmentColor("padding", emptyMap()))
+    }
+
     private fun segment(
         id: String,
         category: String,

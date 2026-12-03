@@ -92,6 +92,7 @@ enum class SettingId(
     PlayerAutoSkipMinSegmentSeconds("player_auto_skip_min_segment_seconds"),
     PlayerAutoSkipSkipHintEnabled("player_auto_skip_skip_hint_enabled"),
     PlayerAutoSkipReportViewed("player_auto_skip_report_viewed"),
+    PlayerAutoSkipSegmentColors("player_auto_skip_segment_colors"),
     PlayerPersistentBottomProgressHeight("player_persistent_bottom_progress_height"),
     PlayerPersistentClockEnabled("player_persistent_clock_enabled"),
     PlayerTouchGesturesEnabled("player_touch_gestures_enabled"),

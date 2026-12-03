@@ -219,7 +219,7 @@ internal fun PlayerActivity.maybeUpdateAutoSkipSegmentMarkers(durationMs: Long) 
     autoSkipMarkersDurationMs = durationMs
     autoSkipMarkersDirty = false
 
-    val marks = buildAutoSkipSegmentMarks(autoSkipSegments, durationMs)
+    val marks = buildAutoSkipSegmentMarks(autoSkipSegments, durationMs, BiliClient.prefs.playerAutoSkipCategoryColors)
     binding.seekProgress.setSegments(marks)
     binding.progressPersistentBottom.setSegments(marks)
     binding.progressSeekOsd.setSegments(marks)
@@ -365,7 +365,7 @@ internal fun PlayerActivity.showSegmentVoteDialog() {
                         userId = BiliClient.prefs.sponsorBlockPrivateUserId,
                     )
                 }
-            AppToast.show(this@PlayerActivity, if (ok) "投票成功" else "投票失败")
+            AppToast.show(this@showSegmentVoteDialog, if (ok) "投票成功" else "投票失败")
         }
     }
 }
@@ -438,7 +438,11 @@ internal fun autoSkipForwardTargetMs(positionMs: Long, endMs: Long, durationMs: 
     return minOf(endMs, latestTarget).takeIf { it > positionMs }
 }
 
-internal fun buildAutoSkipSegmentMarks(segments: List<SkipSegment>, durationMs: Long): List<SegmentMark> {
+internal fun buildAutoSkipSegmentMarks(
+    segments: List<SkipSegment>,
+    durationMs: Long,
+    colorOverrides: Map<String, Int> = emptyMap(),
+): List<SegmentMark> {
     val durF = durationMs.toFloat()
     if (durF <= 0f) return emptyList()
     return segments.mapNotNull { seg ->
@@ -451,7 +455,12 @@ internal fun buildAutoSkipSegmentMarks(segments: List<SkipSegment>, durationMs: 
             if (end <= start) return@mapNotNull null
             val e = (end.toFloat() / durF).coerceIn(0f, 1f)
             if (e <= s) return@mapNotNull null
-            SegmentMark(startFraction = s, endFraction = e, style = SegmentMarkStyle.SKIP)
+            SegmentMark(
+                startFraction = s,
+                endFraction = e,
+                style = SegmentMarkStyle.SKIP,
+                color = SponsorBlockCategories.segmentColor(seg.category, colorOverrides),
+            )
         }
     }
 }

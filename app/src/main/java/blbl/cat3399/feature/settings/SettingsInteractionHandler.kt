@@ -1578,6 +1578,10 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.PlayerAutoSkipSegmentColors -> {
+                showPlayerAutoSkipSegmentColorsDialog(state.currentSectionIndex, entry.id)
+            }
+
             SettingId.PlayerAutoSkipServerBaseUrl -> {
                 showPlayerAutoSkipServerBaseUrlDialog(state.currentSectionIndex, entry.id)
             }
@@ -3220,6 +3224,63 @@ class SettingsInteractionHandler(
                 prefs.playerAutoSkipCategoryActions = updated
                 renderer.showSection(sectionIndex, focusId = focusId)
             }
+        }
+    }
+
+    private fun showPlayerAutoSkipSegmentColorsDialog(sectionIndex: Int, focusId: SettingId) {
+        val prefs = BiliClient.prefs
+        val options = SettingsText.playerAutoSkipSegmentCategoryOptions
+        val overrides = prefs.playerAutoSkipCategoryColors
+        val items =
+            options.map { (key, label) ->
+                val custom = overrides[key]?.let { c -> SponsorBlockCategories.SEGMENT_COLOR_CHOICES.firstOrNull { it.first == c }?.second }
+                val shown = custom ?: "默认"
+                "$label（$shown）"
+            }
+
+        AppPopup.singleChoice(
+            context = activity,
+            title = "空降片段颜色",
+            items = items,
+            checkedIndex = -1,
+        ) { _, selected ->
+            val index = items.indexOf(selected).takeIf { it >= 0 } ?: return@singleChoice
+            val key = options[index].first
+            showPlayerAutoSkipColorPickDialog(
+                title = options[index].second,
+                current = overrides[key],
+            ) { picked ->
+                val updated = prefs.playerAutoSkipCategoryColors.toMutableMap()
+                if (picked == null) {
+                    updated.remove(key)
+                } else {
+                    updated[key] = picked
+                }
+                prefs.playerAutoSkipCategoryColors = updated
+                renderer.showSection(sectionIndex, focusId = focusId)
+            }
+        }
+    }
+
+    private fun showPlayerAutoSkipColorPickDialog(
+        title: String,
+        current: Int?,
+        onPicked: (Int?) -> Unit,
+    ) {
+        val choices = SponsorBlockCategories.SEGMENT_COLOR_CHOICES
+        val items = mutableListOf("按类别默认").apply { choices.forEach { add(it.second) } }
+        AppPopup.singleChoice(
+            context = activity,
+            title = title,
+            items = items,
+            checkedIndex = current?.let { c -> 1 + choices.indexOfFirst { it.first == c } } ?: 0,
+        ) { _, selected ->
+            val picked =
+                when (selected) {
+                    "按类别默认" -> null
+                    else -> choices.firstOrNull { it.second == selected }?.first
+                }
+            onPicked(picked)
         }
     }
 

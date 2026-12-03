@@ -14,6 +14,7 @@ data class SegmentMark(
     val startFraction: Float,
     val endFraction: Float,
     val style: SegmentMarkStyle = SegmentMarkStyle.SKIP,
+    val color: Int? = null,
 )
 
 enum class SegmentMarkStyle {

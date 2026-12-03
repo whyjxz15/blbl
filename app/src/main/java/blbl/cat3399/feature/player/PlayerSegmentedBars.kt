@@ -32,6 +32,12 @@ class SegmentedSeekBar : AppCompatSeekBar {
 
     private val poiMarkerHalfWidthPx = (context.resources.displayMetrics.density * 1.5f).coerceAtLeast(1f)
 
+    /** 用户给某类片段自定义颜色时临时用的画笔。 */
+    private val overrideSegmentPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+
     private var segments: List<SegmentMark> = emptyList()
 
     private val tmpRect = RectF()
@@ -160,7 +166,17 @@ class SegmentedSeekBar : AppCompatSeekBar {
                     (leftBase + range * start) to (leftBase + range * end)
                 }
             tmpRect.set(l, top, r, bottom)
-            canvas.drawRect(tmpRect, skipSegmentPaint)
+            val markColor = seg.color
+            val paint =
+                if (markColor != null) {
+                    overrideSegmentPaint.apply {
+                        color = markColor
+                        alpha = 170
+                    }
+                } else {
+                    skipSegmentPaint
+                }
+            canvas.drawRect(tmpRect, paint)
         }
     }
 }
@@ -181,6 +197,12 @@ class SegmentedProgressBar : ProgressBar {
         }
 
     private val poiMarkerHalfWidthPx = (context.resources.displayMetrics.density * 1.5f).coerceAtLeast(1f)
+
+    /** 用户给某类片段自定义颜色时临时用的画笔。 */
+    private val overrideSegmentPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
 
     private var segments: List<SegmentMark> = emptyList()
 
@@ -348,7 +370,17 @@ class SegmentedProgressBar : ProgressBar {
                     (leftBase + range * start) to (leftBase + range * end)
                 }
             tmpRect.set(l, top, r, bottom)
-            canvas.drawRect(tmpRect, skipSegmentPaint)
+            val markColor = seg.color
+            val paint =
+                if (markColor != null) {
+                    overrideSegmentPaint.apply {
+                        color = markColor
+                        alpha = 170
+                    }
+                } else {
+                    skipSegmentPaint
+                }
+            canvas.drawRect(tmpRect, paint)
         }
     }
 

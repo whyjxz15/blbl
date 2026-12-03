@@ -422,6 +422,12 @@ class SettingsRenderer(
                         null,
                     ),
                     SettingEntry(
+                        SettingId.PlayerAutoSkipSegmentColors,
+                        "空降片段颜色",
+                        SettingsText.playerAutoSkipSegmentColorsText(prefs.playerAutoSkipCategoryColors),
+                        null,
+                    ),
+                    SettingEntry(
                         SettingId.PlayerAutoSkipServerBaseUrl,
                         "空降助手服务器地址",
                         prefs.playerAutoSkipServerBaseUrl,

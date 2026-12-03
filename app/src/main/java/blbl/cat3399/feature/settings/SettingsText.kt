@@ -53,6 +53,9 @@ object SettingsText {
     fun playerAutoSkipMinSecondsText(seconds: Int): String =
         if (seconds <= 0) "不限制" else "$seconds 秒"
 
+    fun playerAutoSkipSegmentColorsText(overrides: Map<String, Int>): String =
+        if (overrides.isEmpty()) "默认" else "自定义 ${overrides.size} 类"
+
     fun audioText(id: Int): String =
         when (id) {
             30251 -> "Hi-Res 无损"

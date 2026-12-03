@@ -747,6 +747,31 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED, value).apply()
 
+    /** 每类片段在进度条上的颜色（category → ARGB）；没记录的类用默认色。 */
+    var playerAutoSkipCategoryColors: Map<String, Int>
+        get() {
+            val raw = prefs.getString(KEY_PLAYER_AUTO_SKIP_CATEGORY_COLORS, null)?.trim().orEmpty()
+            if (raw.isBlank()) return emptyMap()
+            val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
+            val map = HashMap<String, Int>()
+            for (key in SponsorBlockCategories.AUTO_SKIP_KEYS) {
+                val color = obj.optLong(key, -1L)
+                if (color in 0x01000000L..0xFFFFFFFFL) map[key] = color.toInt()
+            }
+            return map
+        }
+        set(value) {
+            if (value.isEmpty()) {
+                prefs.edit().remove(KEY_PLAYER_AUTO_SKIP_CATEGORY_COLORS).apply()
+                return
+            }
+            val obj = JSONObject()
+            for ((key, color) in value) {
+                if (key in SponsorBlockCategories.AUTO_SKIP_KEYS) obj.put(key, color.toLong() and 0xFFFFFFFFL)
+            }
+            prefs.edit().putString(KEY_PLAYER_AUTO_SKIP_CATEGORY_COLORS, obj.toString()).apply()
+        }
+
     var playerAutoSkipServerBaseUrl: String
         get() =
             normalizePlayerAutoSkipServerBaseUrl(prefs.getString(KEY_PLAYER_AUTO_SKIP_SERVER_BASE_URL, null))
@@ -1374,6 +1399,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_AUTO_SKIP_MIN_SEGMENT_SECONDS = "player_auto_skip_min_segment_seconds"
         private const val KEY_PLAYER_AUTO_SKIP_SKIP_HINT = "player_auto_skip_skip_hint"
         private const val KEY_PLAYER_AUTO_SKIP_REPORT_VIEWED = "player_auto_skip_report_viewed"
+        private const val KEY_PLAYER_AUTO_SKIP_CATEGORY_COLORS = "player_auto_skip_category_colors"
         private const val KEY_PLAYER_AUTO_SKIP_SERVER_BASE_URL = "player_auto_skip_server_base_url"
         private const val KEY_SPONSOR_BLOCK_PRIVATE_USER_ID = "sponsor_block_private_user_id"
         private const val KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY = "player_open_detail_before_play"
