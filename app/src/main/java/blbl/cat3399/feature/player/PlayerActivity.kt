@@ -3552,11 +3552,11 @@ class PlayerActivity : BaseActivity() {
             }
             val setting = dmView?.setting
             val shield = DanmakuShield(
-                allowScroll = danmakuSession.allowScroll && (setting?.allowScroll ?: true),
-                allowTop = danmakuSession.allowTop && (setting?.allowTop ?: true),
-                allowBottom = danmakuSession.allowBottom && (setting?.allowBottom ?: true),
-                allowColor = danmakuSession.allowColor && (setting?.allowColor ?: true),
-                allowSpecial = danmakuSession.allowSpecial && (setting?.allowSpecial ?: true),
+                allowScroll = danmakuSession.allowScroll,
+                allowTop = danmakuSession.allowTop,
+                allowBottom = danmakuSession.allowBottom,
+                allowColor = danmakuSession.allowColor,
+                allowSpecial = danmakuSession.allowSpecial,
                 aiEnabled = danmakuSession.aiShieldEnabled || (setting?.aiEnabled ?: false),
                 aiLevel = maxOf(danmakuSession.aiShieldLevel, setting?.aiLevel ?: 0),
                 keywords = userFilter?.keywords.orEmpty(),
