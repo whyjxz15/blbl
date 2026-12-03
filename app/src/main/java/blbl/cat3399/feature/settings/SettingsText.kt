@@ -264,8 +264,8 @@ object SettingsText {
     /** 渲染视图选项的说明文案（对话框选项上带差异说明）。 */
     fun renderViewOptionText(code: String): String =
         when (code) {
-            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW -> "TextureView（支持圆角、透明等特效变换，功耗和延迟略高）"
-            else -> "SurfaceView（低延迟、省电、不容易掉帧，不支持圆角等特效）"
+            blbl.cat3399.core.prefs.AppPrefs.PLAYER_RENDER_VIEW_TEXTURE_VIEW -> "TextureView（支持圆角特效，功耗略高）"
+            else -> "SurfaceView（不支持圆角，低延迟省电）"
         }
 
     fun playerEngineText(code: String): String =

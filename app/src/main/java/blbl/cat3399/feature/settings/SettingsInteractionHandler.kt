@@ -1331,7 +1331,7 @@ class SettingsInteractionHandler(
 
             SettingId.DanmakuAiShieldEnabled -> {
                 val options = listOf(0) + PlaybackSettingChoices.aiShieldLevels
-                val offLabel = "0（app关了但网页端开着仍生效，等级取大）"
+                val offLabel = "0（关，跟随下方设置仍生效，等级取更大）"
                 showChoiceDialog(
                     title = "智能云屏蔽",
                     items = options.map { if (it == 0) offLabel else "$it" },

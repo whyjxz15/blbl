@@ -562,10 +562,10 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_STROKE_WIDTH, "弹幕文字描边粗细", session.danmaku.strokeWidthPx.toString()),
         settingItem(PlayerSettingKeys.DANMAKU_FONT_WEIGHT, "字体粗细", danmakuFontWeightText(session.danmaku.fontWeight)),
         settingItem(PlayerSettingKeys.DANMAKU_LANE_DENSITY, "轨道密度", danmakuLaneDensityText(session.danmaku.laneDensity)),
-        settingItem(PlayerSettingKeys.DANMAKU_FOLLOW_BILI_SHIELD, "跟随B站弹幕屏蔽", session.danmaku.followBiliShield.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_SHOW_HIGH_LIKE_ICON, "显示高赞弹幕图标", session.danmaku.showHighLikeIcon.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_MERGE_DUPLICATE, "合并弹幕", danmakuMergeWindowText(BiliClient.prefs.danmakuMergeWindowSeconds)),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", if (session.danmaku.aiShieldEnabled) "${session.danmaku.aiShieldLevel.coerceIn(1, 10)}" else "0"),
+        settingItem(PlayerSettingKeys.DANMAKU_FOLLOW_BILI_SHIELD, "用网页端的弹幕屏蔽设置", session.danmaku.followBiliShield.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SCROLL, "允许滚动弹幕", session.danmaku.allowScroll.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_TOP, "允许顶部悬停弹幕", session.danmaku.allowTop.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, "允许底部悬停弹幕", session.danmaku.allowBottom.switchText()),
@@ -1272,7 +1272,7 @@ internal fun PlayerActivity.showDanmakuAiShieldDialog() {
         title = "智能云屏蔽",
         options = options,
         checkedIndex = options.indexOf(checked).coerceAtLeast(0),
-        label = { if (it == 0) "0（app关了但网页端开着仍生效，等级取大）" else it.toString() },
+        label = { if (it == 0) "0（关，跟随下方设置仍生效，等级取更大）" else it.toString() },
     ) { picked ->
         applyDanmakuSettingValue(
             value = picked,
