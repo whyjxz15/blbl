@@ -60,7 +60,6 @@ import blbl.cat3399.core.api.video.VideoPlayRequest
 import blbl.cat3399.core.api.video.VideoPlayStream
 import blbl.cat3399.core.api.video.VideoSubtitle
 import blbl.cat3399.core.api.video.VideoTrackInfo
-import blbl.cat3399.core.api.video.VideoTrack
 import blbl.cat3399.core.api.SponsorBlockApi
 import blbl.cat3399.core.history.PlaybackHistoryPolicy
 import blbl.cat3399.core.history.recordPlaybackProgress
@@ -3043,23 +3042,10 @@ class PlayerActivity : BaseActivity() {
                     else -> emptyList()
                 }
 
-            var bestVideo: VideoTrack? = null
-            var bestScore = -1L
-            for (v in candidates) {
-                val codecid = v.codecid
-                val qn = v.qn
-                val bandwidth = v.info.bandwidth ?: 0L
-                val okCodec = (codecid == preferCodecid)
-                val score =
-                    (qnRank(qn).toLong() * 1_000_000_000_000L) +
-                        bandwidth +
-                        (if (okCodec) 10_000_000_000L else 0L)
-                if (score > bestScore) {
-                    bestScore = score
-                    bestVideo = v
+            val picked =
+                withContext(Dispatchers.Default) {
+                    pickDashVideo(candidates, preferCodecid, ::supportsHardwareVideo)
                 }
-            }
-            val picked = bestVideo
             if (picked == null) {
                 AppLog.w("Player", "no DASH video track picked; fallback to durl if possible")
             } else {
