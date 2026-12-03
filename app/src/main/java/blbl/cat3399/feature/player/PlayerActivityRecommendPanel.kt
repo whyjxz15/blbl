@@ -3,6 +3,7 @@ package blbl.cat3399.feature.player
 import android.view.KeyEvent
 import android.view.View
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.Player
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
@@ -137,7 +138,7 @@ internal fun PlayerActivity.initBottomCardPanel() {
                     append(card.title)
                 }
             },
-            isSelected = { _, position -> position == currentBottomPanelPlayingIndex() },
+            isSelected = { _, position -> position == bottomPanelPlayingIndex },
         )
 
     binding.recyclerRecommend.addOnScrollListener(
@@ -353,7 +354,7 @@ internal fun PlayerActivity.notifyPartsListPanelChanged() {
     )
 }
 
-private fun PlayerActivity.refreshBottomCardPanelContent(
+internal fun PlayerActivity.refreshBottomCardPanelContent(
     requestFocus: Boolean,
     preserveScrollPosition: Boolean = false,
 ) {
@@ -363,7 +364,19 @@ private fun PlayerActivity.refreshBottomCardPanelContent(
         ensureRecommendCardsLoaded()
     }
     val cards = cardsForBottomPanel(kind)
-    (binding.recyclerRecommend.adapter as? VideoCardAdapter)?.submit(cards)
+    val adapter = binding.recyclerRecommend.adapter as VideoCardAdapter
+    val previousIndex = bottomPanelPlayingIndex
+    val index = currentBottomPanelPlayingIndex()
+    bottomPanelPlayingIndex = index
+    val changed = adapter.submitIfChanged(cards)
+    if (previousIndex != index) {
+        if (previousIndex in cards.indices) adapter.notifyItemChanged(previousIndex)
+        if (index in cards.indices) adapter.notifyItemChanged(index)
+    }
+    if (changed || previousIndex != index) {
+        bottomPanelQueueDuration = if (index in cards.indices) PlayerQueueDuration(cards.map { it.durationSec }, index) else null
+    }
+    player?.let { updateQueueDurationLabel(it.duration, it.currentPosition) }
 
     val hasItems = cards.isNotEmpty()
     binding.recyclerRecommend.visibility = if (hasItems) View.VISIBLE else View.GONE
@@ -401,6 +414,36 @@ private fun PlayerActivity.refreshBottomCardPanelContent(
     }
     if (requestFocus) {
         binding.recyclerRecommend.post { requestFocusBottomPanel() }
+    }
+}
+
+internal fun PlayerActivity.updateQueueDurationLabel(durationMs: Long, positionMs: Long) {
+    if (!isBottomCardPanelVisible()) return
+    val label = binding.tvQueueDuration
+    val queue = bottomPanelQueueDuration
+    val engine = player
+    if (queue == null || engine == null || currentCid <= 0) {
+        label.visibility = View.GONE
+        return
+    }
+    val idle = engine.playbackState == Player.STATE_IDLE
+    val duration = durationMs.takeIf { !idle && it > 0 } ?: currentViewDurationMs ?: 0L
+    val estimate = queue.estimate(duration, if (idle) 0 else positionMs, engine.playbackSpeed, hasMorePlaylistItems(bottomCardPanelKind))
+    label.visibility = View.VISIBLE
+    if (estimate == bottomPanelTimeEstimate) return
+    bottomPanelTimeEstimate = estimate
+
+    fun timeText(seconds: Long, incomplete: Boolean): String = when {
+        !incomplete -> formatHms(seconds * 1000L)
+        seconds > 0 -> getString(R.string.player_queue_at_least, formatHms(seconds * 1000L))
+        else -> getString(R.string.player_queue_unknown)
+    }
+    val remaining = timeText(estimate.remainingSec, estimate.remainingIncomplete)
+    val total = timeText(estimate.totalSec, estimate.totalIncomplete)
+    label.text = if (estimate.speed == 1f) {
+        getString(R.string.player_queue_duration, remaining, total)
+    } else {
+        getString(R.string.player_queue_duration_at_speed, estimate.speed.toString().removeSuffix(".0"), remaining, total)
     }
 }
 

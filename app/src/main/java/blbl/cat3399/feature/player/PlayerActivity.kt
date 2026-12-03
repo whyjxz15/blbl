@@ -279,6 +279,9 @@ class PlayerActivity : BaseActivity() {
     internal var settingsPanelMenu: PlayerSettingsMenu = PlayerSettingsMenu.ROOT
     internal var bottomCardPanelKind: PlayerVideoListKind = PlayerVideoListKind.PAGE
     internal var bottomCardPanelPreferContentFocus: Boolean = false
+    internal var bottomPanelPlayingIndex: Int = -1
+    internal var bottomPanelQueueDuration: PlayerQueueDuration? = null
+    internal var bottomPanelTimeEstimate: QueueTimeEstimate? = null
 
     internal data class RelatedVideosCache(
         val bvid: String,

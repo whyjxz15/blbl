@@ -531,6 +531,9 @@ internal fun PlayerActivity.startPlayback(
                     updatePageListIndexForCurrentMedia(bvid = resolvedBvid, aid = currentAid, cid = cid)
                 }
                 updatePlaylistControls()
+                if (bottomCardPanelKind != PlayerVideoListKind.RECOMMEND) {
+                    refreshBottomCardPanelContent(requestFocus = false, preserveScrollPosition = true)
+                }
                 refreshPlayerInfoPanelContent()
                 syncPlayerInfoPanelVisibility()
 

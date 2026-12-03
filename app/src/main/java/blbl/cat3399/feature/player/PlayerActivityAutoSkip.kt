@@ -59,9 +59,11 @@ internal fun PlayerActivity.updateProgressUi() {
     val bufPos = resolveSeekUiBufferedPositionMs(exo.bufferedPosition, uiPos)
 
     val uiScrubbing = scrubbing || holdScrubPreviewPosMs != null || keySeekPreviewPosMs != null
+    updateQueueDurationLabel(duration, pos)
     if (!uiScrubbing) {
-        binding.tvTime.text = "${formatHms(pos)} / ${formatHms(duration)}"
-        binding.tvSeekOsdTime.text = "${formatHms(pos)} / ${formatHms(duration)}"
+        val timeText = "${formatHms(pos)} / ${formatHms(duration)}"
+        if (binding.tvTime.text != timeText) binding.tvTime.text = timeText
+        if (binding.tvSeekOsdTime.text != timeText) binding.tvSeekOsdTime.text = timeText
     }
 
     val enabled = duration > 0
@@ -325,6 +327,12 @@ internal fun PlayerActivity.extractClipInfoSegmentsFromPlayStream(playStream: Vi
     return out
 }
 
+internal fun highlightPositionsMs(segments: List<SkipSegment>, durationMs: Long?): List<Long> =
+    segments.filter { it.isPoi() && it.startMs >= 0L && (durationMs == null || it.startMs < durationMs) }
+        .map { it.startMs }
+        .distinct()
+        .sorted()
+
 internal fun buildAutoSkipSegmentMarks(segments: List<SkipSegment>, durationMs: Long): List<SegmentMark> {
     val durF = durationMs.toFloat()
     if (durF <= 0f) return emptyList()
@@ -391,6 +399,9 @@ internal fun PlayerActivity.setAutoSkipSegments(token: Int, segments: List<SkipS
             selectedCategories = BiliClient.prefs.playerAutoSkipSegmentCategories,
         ).sortedBy { it.startMs }
     autoSkipMarkersDirty = true
+    if (isSettingsPanelVisible() && settingsPanelMenu == PlayerSettingsMenu.ROOT) {
+        (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.let { refreshSettings(it) }
+    }
     trace?.log("skipseg:set", "count=${autoSkipSegments.size}")
 }
 
