@@ -251,10 +251,10 @@ internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
         }
 
         val durationMs = exo.duration.takeIf { it > 0 }
-        val targetMs = durationMs?.let { seg.endMs.coerceIn(0L, (it - 500L).coerceAtLeast(0L)) } ?: seg.endMs
         autoSkipHandledSegmentIds.add(seg.id)
         autoSkipPending = null
         dismissAutoSkipHint()
+        val targetMs = autoSkipForwardTargetMs(posMs, seg.endMs, durationMs) ?: return
         trace?.log("skipseg:seek", "to=${targetMs}ms id=${seg.id} cat=${seg.category ?: ""} src=${seg.source}")
         exo.seekTo(targetMs)
         showSeekHint("已跳过${autoSkipCategoryLabel(seg.category)}片段", hold = false)
@@ -332,6 +332,11 @@ internal fun highlightPositionsMs(segments: List<SkipSegment>, durationMs: Long?
         .map { it.startMs }
         .distinct()
         .sorted()
+
+internal fun autoSkipForwardTargetMs(positionMs: Long, endMs: Long, durationMs: Long?): Long? {
+    val latestTarget = durationMs?.let { (it - 500L).coerceAtLeast(0L) } ?: endMs
+    return minOf(endMs, latestTarget).takeIf { it > positionMs }
+}
 
 internal fun buildAutoSkipSegmentMarks(segments: List<SkipSegment>, durationMs: Long): List<SegmentMark> {
     val durF = durationMs.toFloat()

@@ -196,10 +196,14 @@ internal fun PlayerActivity.initBottomCardPanel() {
 
                             if (pos >= last) {
                                 val nextPos = pos + 1
-                                ensurePlaylistIndexLoaded(kind = bottomCardPanelKind, index = nextPos) { available ->
+                                val kind = bottomCardPanelKind
+                                ensurePlaylistIndexLoaded(kind = kind, index = nextPos) { available ->
                                     if (!available) return@ensurePlaylistIndexLoaded
-                                    if (!isBottomCardPanelVisible() || bottomCardPanelKind == PlayerVideoListKind.RECOMMEND) return@ensurePlaylistIndexLoaded
-                                    binding.recyclerRecommend.post { focusBottomPanelPosition(nextPos) }
+                                    binding.recyclerRecommend.post {
+                                        if (isBottomCardPanelVisible() && bottomCardPanelKind == kind && v.hasFocus()) {
+                                            focusBottomPanelPosition(nextPos)
+                                        }
+                                    }
                                 }
                                 return@setOnKeyListener true
                             }
@@ -327,7 +331,6 @@ internal fun PlayerActivity.hideBottomCardPanel(finalizeOverlaySession: Boolean 
     binding.recommendScrim.visibility = View.GONE
     binding.recommendPanel.visibility = View.GONE
     bottomCardPanelPreferContentFocus = false
-    (binding.recyclerRecommend.adapter as? VideoCardAdapter)?.submit(emptyList())
     binding.tvListPanelEmpty.visibility = View.GONE
     binding.recyclerRecommend.visibility = View.VISIBLE
     if (finalizeOverlaySession) onLastOverlayPanelDismissed()
@@ -553,7 +556,9 @@ private fun PlayerActivity.resolvePlaylistUiCards(items: List<PlayerPlaylistItem
 
 private fun PlayerActivity.requestFocusBottomPanelActiveTab() {
     val tab = currentBottomPanelTabView()
-    tab.post { tab.requestFocus() }
+    tab.post {
+        if (isBottomCardPanelVisible() && tab === currentBottomPanelTabView()) tab.requestFocus()
+    }
 }
 
 private fun PlayerActivity.requestFocusBottomPanel() {
@@ -650,15 +655,15 @@ private fun PlayerActivity.focusBottomPanelPosition(position: Int) {
     val count = adapter.itemCount
     if (position !in 0 until count) return
 
-    binding.recyclerRecommend.findViewHolderForAdapterPosition(position)?.itemView?.requestOsdFocusIfUsable()
-        ?: run {
-            binding.recyclerRecommend.scrollToPosition(position)
-            binding.recyclerRecommend.postIfAlive(
-                isAlive = { isBottomCardPanelVisible() && binding.recyclerRecommend.isAttachedToWindow },
-            ) {
-                binding.recyclerRecommend.findViewHolderForAdapterPosition(position)?.itemView?.requestOsdFocusIfUsable()
-            }
-        }
+    val recycler = binding.recyclerRecommend
+    if (recycler.findViewHolderForAdapterPosition(position)?.itemView?.requestOsdFocusIfUsable() == true) return
+    val kind = bottomCardPanelKind
+    recycler.scrollToPosition(position)
+    recycler.postIfAlive(
+        isAlive = { isBottomCardPanelVisible() && bottomCardPanelKind == kind && recycler.isAttachedToWindow },
+    ) {
+        recycler.findViewHolderForAdapterPosition(position)?.itemView?.requestOsdFocusIfUsable()
+    }
 }
 
 /**
