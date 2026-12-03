@@ -25,6 +25,7 @@ import blbl.cat3399.R
 import blbl.cat3399.BuildConfig
 import blbl.cat3399.core.api.BlacklistCache
 import blbl.cat3399.core.api.SponsorBlockApi
+import blbl.cat3399.core.api.SponsorBlockCategories
 import blbl.cat3399.core.io.DocumentExporter
 import blbl.cat3399.core.io.DocumentPickerContract
 import blbl.cat3399.core.log.AppLog

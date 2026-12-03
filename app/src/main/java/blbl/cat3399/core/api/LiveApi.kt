@@ -257,6 +257,12 @@ internal object LiveApi {
                     "format" to "0,1,2", // 0=flv, 1=ts, 2=fmp4
                     "codec" to "0,1", // 0=avc, 1=hevc
                     "qn" to qn.coerceAtLeast(1).toString(),
+                    // 与网页端/PiliPlus 一致的参数：影响服务端下发的 CDN 线路列表
+                    "platform" to "web",
+                    "ptype" to "8",
+                    "dolby" to "5",
+                    "panorama" to "1",
+                    "web_location" to "444.8",
                 ),
             )
         val json = BiliClient.getJson(url)
@@ -371,15 +377,16 @@ internal object LiveApi {
         val lines =
             buildList {
                 var order = 1
+                // API 下发的 CDN 优先（网页端/PiliPlus 同款地址），写死的源站节点排最后当备胎
+                for (u in signedUrls) {
+                    add(BiliApi.LivePlayLine(order = order, url = u))
+                    order += 1
+                }
                 if (enableHighBitrate) {
                     for (u in originUrls) {
                         add(BiliApi.LivePlayLine(order = order, url = u))
                         order += 1
                     }
-                }
-                for (u in signedUrls) {
-                    add(BiliApi.LivePlayLine(order = order, url = u))
-                    order += 1
                 }
             }
 
