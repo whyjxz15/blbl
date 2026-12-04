@@ -1249,7 +1249,7 @@ class LivePlayerActivity : BaseActivity() {
                     LivePlayerSettingKeys.VIDEO_FILL_MODE -> showVideoFillModeDialog()
                     LivePlayerSettingKeys.DANMAKU_MENU -> {
                         liveSettingsMenu = LiveSettingsMenu.DANMAKU
-                        refreshSettings()
+                        refreshSettings(LivePlayerSettingKeys.DANMAKU_ENABLED)
                     }
                     LivePlayerSettingKeys.DANMAKU_ENABLED -> {
                         session = session.copy(danmaku = session.danmaku.copy(enabled = !session.danmaku.enabled))
@@ -1383,7 +1383,12 @@ class LivePlayerActivity : BaseActivity() {
         }
     }
 
-    private fun refreshSettings() {
+    /**
+     * 重建设置面板列表。换菜单（弹幕设置 ↔ 主菜单）时整份列表的 key 都变了，原聚焦行会被回收、
+     * 焦点落空，遥控器从此操作不了面板——所以换菜单必须传 [preferredFocusKey]，
+     * 列表提交后按 key 把焦点抓回来（与点播播放器设置面板同一套机制）。
+     */
+    private fun refreshSettings(preferredFocusKey: String? = null) {
         val prefs = BiliClient.prefs
         val p = lastPlay
         val qn = session.targetQn.takeIf { it > 0 } ?: p?.currentQn ?: LIVE_QN_ORIGINAL
@@ -1442,7 +1447,27 @@ class LivePlayerActivity : BaseActivity() {
                     )
                 }
             }
-        (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.submit(list)
+        (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.submit(list) { restoreLiveSettingsFocus(preferredFocusKey) }
+    }
+
+    /** 按 key 恢复设置面板焦点；key 不在列表里时退回聚焦第一行（点播版 restoreSettingsPanelFocusByKey 同款）。 */
+    private fun restoreLiveSettingsFocus(preferredFocusKey: String?) {
+        if (preferredFocusKey == null) return
+        if (!isSettingsPanelVisible()) return
+        val rv = binding.recyclerSettings
+        val adapter = rv.adapter as? PlayerSettingsAdapter ?: return
+        val targetPos = adapter.currentList.indexOfFirst { it.key == preferredFocusKey }
+        if (targetPos !in 0 until adapter.itemCount) {
+            focusSettingsPanel()
+            return
+        }
+
+        val direct = rv.findViewHolderForAdapterPosition(targetPos)?.itemView
+        if (direct != null && direct.isAttachedToWindow && direct.isShown && direct.isEnabled && direct.isFocusable && direct.requestFocus()) return
+        rv.scrollToPosition(targetPos)
+        rv.post {
+            rv.findViewHolderForAdapterPosition(targetPos)?.itemView?.requestFocus()
+        }
     }
 
     private fun toggleLiveDanmakuAllow(update: DanmakuSessionSettings.() -> DanmakuSessionSettings) {
@@ -1750,7 +1775,7 @@ class LivePlayerActivity : BaseActivity() {
         if (isSettingsPanelVisible()) {
             if (liveSettingsMenu == LiveSettingsMenu.DANMAKU) {
                 liveSettingsMenu = LiveSettingsMenu.ROOT
-                refreshSettings()
+                refreshSettings(LivePlayerSettingKeys.DANMAKU_MENU)
                 return true
             }
             setControlsVisible(true)
