@@ -48,9 +48,9 @@ class SettingsActivity : BaseActivity() {
             "页面设置",
             "播放设置",
             "弹幕设置",
-            "关于应用",
-            "设备信息",
             "其他设置",
+            "设备信息",
+            "关于应用",
         )
 
     override fun onCreate(savedInstanceState: Bundle?) {
