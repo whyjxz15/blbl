@@ -52,13 +52,6 @@ class VideoCardActionController(
         position: Int,
     ): VideoCardConfiguredLongPressAction {
         val configured = VideoCardConfiguredLongPressAction.fromPref(longPressActionProvider())
-        // 稍后再看页的第一个动作是「删除观看记录」而不是「稍后再看」：
-        // 配置为「稍后再看」的长按在该页回退为手动选择（弹出 4 按钮），避免长按变死键。
-        if (configured == VideoCardConfiguredLongPressAction.WATCH_LATER &&
-            dismissBehavior is VideoCardDismissBehavior.DeleteToView
-        ) {
-            return VideoCardConfiguredLongPressAction.MANUAL
-        }
         return configured
     }
 
@@ -66,17 +59,18 @@ class VideoCardActionController(
         card: VideoCard,
         position: Int,
     ): List<VideoCardQuickAction> {
-        // 稍后再看页：第一个按钮是「清除观看进度」（只在本机隐藏，不删服务端记录），
-        // 其余页面仍是「添加到稍后再看」。
+        // 快捷浮层固定 4 个按钮：稍后再看页第一位仍是「清除观看进度」（只在本机隐藏，
+        // 不删服务端记录），其余页面第一位换成「视频不感兴趣」；「进详情页」有 OK 键，
+        // 不再占位（bnbn 34 号改造）。
         val firstAction =
             if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
                 VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress))
             } else {
-                VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later))
+                VideoCardQuickAction.videoDislike(context.getString(R.string.video_card_action_video_dislike))
             }
         return listOf(
             firstAction,
-            VideoCardQuickAction.openDetail(context.getString(R.string.video_card_action_open_detail)),
+            VideoCardQuickAction.upDislike(context.getString(R.string.video_card_action_up_dislike)),
             VideoCardQuickAction.openUp(context.getString(R.string.video_card_action_open_up)),
             VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes())),
         )
@@ -89,47 +83,53 @@ class VideoCardActionController(
     ) {
         when (action.id) {
             VideoCardQuickActionId.CLEAR_PROGRESS -> clearLocalWatchProgress(card)
-            VideoCardQuickActionId.WATCH_LATER -> addToWatchLater(card)
-            VideoCardQuickActionId.OPEN_DETAIL -> openDetail(card, position)
+            VideoCardQuickActionId.VIDEO_DISLIKE -> dislikeVideo(card)
+            VideoCardQuickActionId.UP_DISLIKE -> dislikeUp(card)
             VideoCardQuickActionId.OPEN_UP -> onOpenUp(card)
             VideoCardQuickActionId.DISMISS -> dismissCard(card)
         }
     }
 
-    private fun openDetail(
-        card: VideoCard,
-        position: Int,
-    ) {
-        if (!card.hasVideoDetailIdentity()) {
-            AppToast.show(context, context.getString(R.string.video_card_action_open_detail_unsupported))
-            return
-        }
-        onOpenDetail(card, position)
-    }
-
-    private fun addToWatchLater(card: VideoCard) {
-        val safeBvid = card.bvid.trim()
-        val safeAid = card.aid?.takeIf { it > 0L }
-        if (safeBvid.isBlank() && safeAid == null) {
-            AppToast.show(context, context.getString(R.string.video_card_action_missing_video_id))
-            return
-        }
-        val actionKey = buildActionKey(card = card, suffix = "watch_later")
+    // 对视频不感兴趣：本卡片先隐藏，再走推荐反馈接口（reason_id=1 内容不感兴趣）减少同类推荐
+    private fun dislikeVideo(card: VideoCard) {
+        val stableKey = card.stableKey()
+        val actionKey = buildActionKey(card = card, suffix = "dislike_video")
         if (!markInFlight(actionKey)) return
-
+        VideoCardVisibilityFilter.hide(stableKey)
+        onCardRemoved(stableKey)
+        AppToast.show(context, context.getString(R.string.video_card_action_video_dislike_done))
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    BiliApi.toViewAdd(
-                        bvid = safeBvid.takeIf { it.isNotBlank() },
-                        aid = safeAid,
-                    )
-                }
-                AppToast.show(context, context.getString(R.string.video_card_action_watch_later_done))
+                withContext(Dispatchers.IO) { BiliApi.videoFeedbackDislike(card) }
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
-                AppLog.w("VideoCardAction", "watch later failed bvid=$safeBvid aid=$safeAid", t)
-                AppToast.show(context, errorMessage(t))
+                AppLog.w("VideoCardAction", "video dislike failed stableKey=$stableKey", t)
+            } finally {
+                clearInFlight(actionKey)
+            }
+        }
+    }
+
+    // 对 UP 主不感兴趣：同一个推荐反馈接口但 reason_id=4（官方语义「不想看此UP主」），
+    // 不走拉黑（bnbn 原实现是拉黑接口，按需求改为反馈接口）
+    private fun dislikeUp(card: VideoCard) {
+        val upMid = card.ownerMid?.takeIf { it > 0L }
+        if (upMid == null) {
+            AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_unavailable))
+            return
+        }
+        val stableKey = card.stableKey()
+        val actionKey = buildActionKey(card = card, suffix = "dislike_up")
+        if (!markInFlight(actionKey)) return
+        VideoCardVisibilityFilter.hide(stableKey)
+        onCardRemoved(stableKey)
+        AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_done))
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { BiliApi.videoFeedbackUpDislike(card) }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLog.w("VideoCardAction", "up dislike failed mid=$upMid stableKey=$stableKey", t)
             } finally {
                 clearInFlight(actionKey)
             }

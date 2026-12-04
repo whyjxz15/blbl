@@ -652,6 +652,10 @@ object BiliApi {
 
     suspend fun videoFeedbackDislike(card: VideoCard) = VideoApi.feedbackDislike(card = card)
 
+    /** 对 UP 主不感兴趣：同一反馈接口 reason_id=4（官方语义「不想看此UP主」），不是拉黑。 */
+    suspend fun videoFeedbackUpDislike(card: VideoCard) =
+        VideoApi.feedbackDislike(card = card, reasonId = VideoApi.FEEDBACK_UP_DISLIKE_REASON_ID)
+
     suspend fun spaceLikeVideoList(vmid: Long): List<VideoCard> = VideoApi.spaceLikeVideoList(vmid = vmid)
 
     suspend fun favResourceDelete(

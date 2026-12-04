@@ -26,6 +26,9 @@ internal object VideoApi {
     private const val FEEDBACK_DISLIKE_PAGE = "1"
     private const val FEEDBACK_DISLIKE_DEFAULT_REASON_ID = 1
 
+    /** 推荐反馈 reason_id=4 = 官方「不想看此UP主」（同一 /x/web-interface/feedback/dislike 接口） */
+    internal const val FEEDBACK_UP_DISLIKE_REASON_ID = 4
+
     private const val DM_FILTER_USER_CACHE_TTL_MS: Long = 10L * 60 * 1000 // 10min
     private val MID_HASH_REGEX = Regex("^[0-9a-fA-F]{1,8}$")
     private val MID_REGEX = Regex("^\\d{1,20}$")
@@ -170,11 +173,11 @@ internal object VideoApi {
         }
     }
 
-    suspend fun feedbackDislike(card: VideoCard) {
+    suspend fun feedbackDislike(card: VideoCard, reasonId: Int = FEEDBACK_DISLIKE_DEFAULT_REASON_ID) {
         val csrf = BiliClient.cookies.getCookieValue("bili_jct").orEmpty().trim()
         if (csrf.isBlank()) throw BiliApiException(apiCode = -111, apiMessage = "missing_csrf")
 
-        val payload = resolveFeedbackDislikePayload(card)
+        val payload = resolveFeedbackDislikePayload(card, reasonId)
         val keys = BiliClient.ensureWbiKeys()
         val url = BiliClient.signedWbiUrlAbsolute(FEEDBACK_DISLIKE_URL, emptyMap(), keys)
         val form =
@@ -941,7 +944,7 @@ internal object VideoApi {
         }
     }
 
-    private suspend fun resolveFeedbackDislikePayload(card: VideoCard): FeedbackDislikePayload {
+    private suspend fun resolveFeedbackDislikePayload(card: VideoCard, reasonId: Int): FeedbackDislikePayload {
         var aid = card.aid?.takeIf { it > 0L }
         var ownerMid = card.ownerMid?.takeIf { it > 0L }
         if (aid != null && ownerMid != null) {
@@ -949,7 +952,7 @@ internal object VideoApi {
                 aid = aid,
                 ownerMid = ownerMid,
                 trackId = card.trackId,
-                reasonId = FEEDBACK_DISLIKE_DEFAULT_REASON_ID,
+                reasonId = reasonId,
             )
         }
 
@@ -965,7 +968,7 @@ internal object VideoApi {
             aid = aid ?: throw BiliApiException(apiCode = -400, apiMessage = "missing_video_id"),
             ownerMid = ownerMid ?: throw BiliApiException(apiCode = -400, apiMessage = "missing_video_owner"),
             trackId = card.trackId,
-            reasonId = FEEDBACK_DISLIKE_DEFAULT_REASON_ID,
+            reasonId = reasonId,
         )
     }
 
