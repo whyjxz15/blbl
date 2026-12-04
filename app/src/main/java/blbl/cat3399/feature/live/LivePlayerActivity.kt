@@ -111,6 +111,7 @@ private object LivePlayerSettingKeys {
     const val PLAYER_ENGINE = "player_engine"
     const val VIDEO_FILL_MODE = "video_fill_mode"
     const val DEBUG_INFO = "debug_info"
+    const val COMMENT_AS_DANMAKU = "comment_as_danmaku"
     const val DANMAKU_MENU = "danmaku_menu"
     const val DANMAKU_ENABLED = "danmaku_enabled"
     const val DANMAKU_SPEED = "danmaku_speed"
@@ -1281,6 +1282,13 @@ class LivePlayerActivity : BaseActivity() {
                         refreshSettings()
                     }
 
+                    LivePlayerSettingKeys.COMMENT_AS_DANMAKU -> {
+                        val prefs = BiliClient.prefs
+                        prefs.liveCommentAsDanmaku = !prefs.liveCommentAsDanmaku
+                        AppToast.show(this, "直播间评论飘屏：${if (prefs.liveCommentAsDanmaku) "开" else "关"}")
+                        refreshSettings()
+                    }
+
                     else -> AppToast.show(this, "暂未实现：${item.title}")
                 }
             }
@@ -1407,6 +1415,11 @@ class LivePlayerActivity : BaseActivity() {
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),
+                        PlayerSettingsAdapter.SettingItem(
+                            key = LivePlayerSettingKeys.COMMENT_AS_DANMAKU,
+                            title = "直播间评论飘屏",
+                            subtitle = if (BiliClient.prefs.liveCommentAsDanmaku) "开" else "关",
+                        ),
                     )
 
                 LiveSettingsMenu.DANMAKU -> {
@@ -2729,7 +2742,20 @@ class LivePlayerActivity : BaseActivity() {
     private fun liveDanmakuAppendTimeMs(): Int {
         val nowMs = liveDanmakuPositionMs().toInt()
         val lastMs = liveDanmakuLastAppendMs
-        val safeMs = if (lastMs == Int.MIN_VALUE) nowMs else nowMs.coerceAtLeast(lastMs)
+        var safeMs = if (lastMs == Int.MIN_VALUE) nowMs else nowMs.coerceAtLeast(lastMs)
+        // The danmaku engine drives rendering from a smooth playback clock which may run
+        // ahead of the wall clock during live playback (e.g. media3 live catch-up speeds
+        // the player up slightly). The engine never moves its clock backwards and drops
+        // items older than now - MAX_CATCH_UP_LAG_MS as stale, so once the smooth clock
+        // leads the wall clock, every incoming live danmaku would be silently discarded
+        // with no way to recover. Align appended timestamps with the engine clock to
+        // keep them inside the spawn window.
+        val engineMs =
+            runCatching { binding.danmakuView.currentPlaybackPositionMs() }
+                .getOrDefault(0L)
+                .coerceIn(0L, Int.MAX_VALUE.toLong())
+                .toInt()
+        if (engineMs > safeMs) safeMs = engineMs
         liveDanmakuLastAppendMs = safeMs
         return safeMs
     }
@@ -2739,6 +2765,9 @@ class LivePlayerActivity : BaseActivity() {
         // The list keeps working even with on-screen danmaku disabled.
         recordLiveDanmaku(ev)
         if (!session.danmaku.enabled) return
+        // Live-room chat messages (DANMU_MSG) are only floated as danmaku when the
+        // user-enabled "直播间评论飘屏" toggle is on (弹幕列表照常记录，见上方 recordLiveDanmaku)。
+        if (!BiliClient.prefs.liveCommentAsDanmaku) return
         val timeMs = liveDanmakuAppendTimeMs()
 
         val emoteUrls =

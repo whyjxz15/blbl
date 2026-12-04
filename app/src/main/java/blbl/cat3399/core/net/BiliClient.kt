@@ -238,6 +238,11 @@ object BiliClient {
         }
     }
 
+    /** Drop cached WBI keys so the next [ensureWbiKeys] re-fetches (used after -352风控). */
+    fun resetWbiKeys() {
+        wbiKeys = null
+    }
+
     suspend fun ensureWbiKeys(): WbiSigner.Keys {
         val cached = wbiKeys
         val nowSec = System.currentTimeMillis() / 1000
