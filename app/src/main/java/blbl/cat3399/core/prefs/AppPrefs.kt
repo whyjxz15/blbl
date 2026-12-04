@@ -1839,6 +1839,7 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_ADVANCED,
                 PLAYER_OSD_BTN_CLOSE_PLAYER,
             )
+        // 「提交空降片段」「跳过片段」「投票空降片段」「仅音频」「互动」「上一个」不在默认显示里（72 号职责划清前不做联动，按静态默认）。
 
         private val PLAYER_OSD_BUTTON_KEYS: Set<String> =
             setOf(
