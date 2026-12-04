@@ -857,7 +857,8 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_OPEN_DETAIL_BEFORE_PLAY, value).apply()
 
     var fullscreenEnabled: Boolean
-        get() = prefs.getBoolean(KEY_FULLSCREEN, true)
+        // 默认不全屏（39 号随 xmbl4399 保留的默认值改动）
+        get() = prefs.getBoolean(KEY_FULLSCREEN, false)
         set(value) = prefs.edit().putBoolean(KEY_FULLSCREEN, value).apply()
 
     var avoidDisplayCutout: Boolean
@@ -1157,7 +1158,7 @@ class AppPrefs(context: Context) {
         }
 
     var playerPlaybackMode: String
-        get() = PlayerPlaybackModes.normalize(prefs.getString(KEY_PLAYER_PLAYBACK_MODE, PLAYER_PLAYBACK_MODE_NONE))
+        get() = PlayerPlaybackModes.normalize(prefs.getString(KEY_PLAYER_PLAYBACK_MODE, PLAYER_PLAYBACK_MODE_PARTS_LIST))
         set(value) = prefs.edit().putString(KEY_PLAYER_PLAYBACK_MODE, PlayerPlaybackModes.normalize(value)).apply()
 
     var playerVideoFillMode: String
@@ -1246,8 +1247,9 @@ class AppPrefs(context: Context) {
 
     var pgcGridSpanCount: Int
         get() {
-            val stored = prefs.getInt(KEY_PGC_GRID_SPAN, 6)
-            val span = if (stored <= 0) 6 else stored
+            // 默认 7（39 号随 xmbl4399 保留的默认值改动；可选上限 1–9）
+            val stored = prefs.getInt(KEY_PGC_GRID_SPAN, 7)
+            val span = if (stored <= 0) 7 else stored
             return span.coerceIn(1, 9)
         }
         set(value) {
@@ -1678,7 +1680,7 @@ class AppPrefs(context: Context) {
         const val DANMAKU_AREA_MIN = 0.10f
         const val DANMAKU_AREA_MAX = 1.00f
         const val DANMAKU_AREA_STEP = 0.10f
-        const val DANMAKU_AREA_DEFAULT = DANMAKU_AREA_MAX
+        const val DANMAKU_AREA_DEFAULT = 0.30f // 默认弹幕占屏比 30%（39 号随 xmbl4399 保留的默认值改动）
         const val DANMAKU_AREA_COMPAT_EPSILON = 0.0001f
 
         val DANMAKU_AREA_OPTIONS: List<Float> = (1..10).map { it / 10f }
