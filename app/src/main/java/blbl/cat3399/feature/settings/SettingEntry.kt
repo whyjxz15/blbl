@@ -102,6 +102,7 @@ enum class SettingId(
     PlayerPreferredCodec("player_preferred_codec"),
     PlayerRenderView("player_render_view"),
     PlayerRenderViewLive("player_render_view_live"),
+    LiveFollowingOnlyLive("live_following_only_live"),
     PlayerEngineKind("player_engine_kind"),
     PlayerAudioBalance("player_audio_balance"),
     PlayerOsdButtons("player_osd_buttons"),

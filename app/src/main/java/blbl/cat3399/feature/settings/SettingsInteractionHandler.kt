@@ -1904,6 +1904,10 @@ class SettingsInteractionHandler(
                 }
             }
 
+            SettingId.LiveFollowingOnlyLive -> {
+                prefs.liveFollowingOnlyLive = !prefs.liveFollowingOnlyLive
+                renderer.refreshSection(entry.id)
+            }
             SettingId.PlayerRenderViewLive -> {
                 val options =
                     listOf(

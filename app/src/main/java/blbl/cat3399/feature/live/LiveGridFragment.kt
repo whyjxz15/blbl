@@ -229,7 +229,11 @@ class LiveGridFragment : Fragment(), LivePageFocusTarget, RefreshKeyHandler {
                             when (source) {
                                 SRC_FOLLOWING -> {
                                     val res = BiliApi.liveFollowing(page = page, pageSize = 10)
-                                    FetchedPage(items = res.items, hasMore = res.hasMore)
+                                    // 「关注页只看正在直播」开时过滤没开播的主播（73 号⑩）
+                                    FetchedPage(
+                                        items = res.items.filter { !BiliClient.prefs.liveFollowingOnlyLive || it.isLive },
+                                        hasMore = res.hasMore,
+                                    )
                                 }
                                 SRC_SEARCH -> {
                                     val keyword = searchKeyword
