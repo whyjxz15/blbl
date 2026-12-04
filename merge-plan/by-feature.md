@@ -149,6 +149,7 @@
 | 61 | 性能监控 | y3881811 † | 已搬 | 【已搬：`df17e21（PlayerPerfMonitor 左下角每秒 CPU/内存/网速）`】 | |
 | 62 | 输入诊断 | y3881811 † | 已搬 | 【已搬：`df17e21（InputDiagnosticsOverlay 左上角显示 keycode 与轴值，不消费事件）`】 | |
 | 69 | 检查更新改查本仓库的 GitHub Releases | xiangagou163 | 确定 | 用 xiangagou163（提交 `9b48763`、`07eeb81`，带 `ApkUpdaterReleaseTest`），地址改成本仓库；国内镜像用 60（bswy311 的测速选最快下载源）。69 搬进来后，CI 出包时同时在本仓库 Releases 发布一个版本，包的文件名要和它认的一致；clone 版要下载带「-clone-」的包；它比较版本时只认「0.1.29」，要改成连「-merge.」后面的编译次数一起比；它跳过测试版（pre-release），更新说明用 Release 的说明文字【已搬：`4253945`（原提交）、`85bc896`（适配）；国内镜像见 60】 |
+| 73 | bnbn `076a278` 搭车货待议包（10 项） | bnbn ‡ | 待议 | 【2026-12-07 于 34 号拆分时发现，当时未搬也未问（已纠正：以后发现搭车货必须当场问或记台账，不再无声丢）。①DPAD 上/下换键：下=呼出视频列表面板、上=聚焦进度条 ②播放器底部面板「推荐」tab 隐藏（RECOMMEND 模式映射到 PARTS/PAGE）③UP 主页投稿列表排序按钮（发布时间/播放量，`69a0d75`/`4836b97` 含焦点可见性修复）④followingListOrder 默认值改「最近访问」⑤删设置「直播页显示页面」入口 ⑥播放器评论卡背景跟主题色+评论「展开」时机改 doOnPreDraw ⑦AppToast 不显示应用图标 ⑧历史页删 initialLoadTriggered 守卫（修首次加载不触发）⑨playerPlaybackMode 默认 NONE→PARTS_LIST ⑩直播关注列表过滤非直播项（isLive）。不在包内（已有定论）：OSD 默认清单（与我方 14 项定稿冲突）、34 号接口走反馈不拉黑（用户已定）】 |
 
 ## 十二、外观
 
