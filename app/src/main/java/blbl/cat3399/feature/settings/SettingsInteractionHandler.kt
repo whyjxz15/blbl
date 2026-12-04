@@ -2554,10 +2554,10 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT to "提交空降片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SKIP_SEGMENT to "跳过片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_VOTE_SEGMENT to "投票空降片段",
-                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER to "关闭播放器",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_AUDIO_ONLY to "仅音频",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_INTERACT to "互动",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
             )
         val keys = options.map { it.first }
         val labels = options.map { it.second }.toTypedArray()

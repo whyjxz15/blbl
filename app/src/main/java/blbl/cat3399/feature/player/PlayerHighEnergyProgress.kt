@@ -74,7 +74,10 @@ internal class PlayerHighEnergyProgress(
         val activity = context as? Activity ?: return
         val root = activity.window.decorView.findViewById<FrameLayout>(android.R.id.content) ?: return
         val density = context.resources.displayMetrics.density
-        val h = (density * 24).roundToInt().coerceAtLeast(1)
+        // 厚度随屏宽相对缩放：小屏（≤640dp 宽）维持 12dp 不变，电视等大屏按比例加厚，最多 24dp
+        val widthDp = resources.configuration.screenWidthDp.coerceAtLeast(1)
+        val scale = (widthDp / 640f).coerceIn(1f, 2f)
+        val h = (density * 12 * scale).roundToInt().coerceAtLeast(1)
         val lp =
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
