@@ -35,6 +35,11 @@ import blbl.cat3399.core.api.video.VideoUgcSeasonEpisode
 import blbl.cat3399.core.api.video.VideoUgcSeasonSection
 import blbl.cat3399.core.api.video.VideoOnlineStatus
 import blbl.cat3399.core.api.video.VideoOnlineStatusRequest
+import blbl.cat3399.core.api.video.InteractChoice
+import blbl.cat3399.core.api.video.InteractEdgeInfo
+import blbl.cat3399.core.api.video.InteractEdgeInfoRequest
+import blbl.cat3399.core.api.video.InteractQuestion
+import blbl.cat3399.core.api.video.InteractStoryNode
 import blbl.cat3399.core.api.video.VideoPlayerInfo
 import blbl.cat3399.core.api.video.VideoPlayerInfoRequest
 import blbl.cat3399.core.api.video.VideoShotInfo
@@ -69,6 +74,10 @@ internal class WebVideoMapper(
             clipSegments = parseClipSegments(data.optJSONArray("clip_info_list") ?: data.optJSONArray("clipInfoList")),
             resume = parseResume(data),
             vVoucher = data.optString("v_voucher", "").trim().takeIf { it.isNotBlank() },
+            recommendedSpeed =
+                runCatching {
+                    data.optDouble("speed", Double.NaN).takeIf { it.isFinite() && it > 0.0 }?.toFloat()
+                }.getOrNull(),
         )
     }
 
@@ -200,6 +209,76 @@ internal class WebVideoMapper(
             subtitles = subtitles,
             needLoginSubtitle = data.optBoolean("need_login_subtitle", false),
             resume = parseResume(data),
+            interactionGraphVersion = data.optJSONObject("interaction")?.optLong("graph_version", 0L) ?: 0L,
+        )
+    }
+
+    fun parseInteractEdgeInfo(
+        data: JSONObject,
+        request: InteractEdgeInfoRequest,
+    ): InteractEdgeInfo {
+        val storyList =
+            data.optJSONArray("story_list")?.let { arr ->
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        add(
+                            InteractStoryNode(
+                                nodeId = obj.optLong("node_id"),
+                                cid = obj.optLong("cid"),
+                                title = obj.optString("title", "").trim(),
+                                startPosMs = obj.optLong("start_pos"),
+                            ),
+                        )
+                    }
+                }
+            } ?: emptyList()
+
+        val questions =
+            data.optJSONObject("edges")?.optJSONArray("questions")?.let { arr ->
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val q = arr.optJSONObject(i) ?: continue
+                        val choices =
+                            q.optJSONArray("choices")?.let { carr ->
+                                buildList {
+                                    for (j in 0 until carr.length()) {
+                                        val c = carr.optJSONObject(j) ?: continue
+                                        add(
+                                            InteractChoice(
+                                                id = c.optLong("id"),
+                                                cid = c.optLong("cid"),
+                                                option = c.optString("option", "").trim(),
+                                                isDefault = c.optInt("is_default") == 1,
+                                                isHidden = c.optInt("is_hidden") == 1,
+                                            ),
+                                        )
+                                    }
+                                }
+                            } ?: emptyList()
+                        add(
+                            InteractQuestion(
+                                id = q.optLong("id"),
+                                type = q.optInt("type"),
+                                startTimeRMs = q.optLong("start_time_r"),
+                                durationMs = q.optLong("duration", -1L),
+                                pauseVideo = q.optInt("pause_video") == 1,
+                                title = q.optString("title", "").trim(),
+                                choices = choices,
+                            ),
+                        )
+                    }
+                }
+            } ?: emptyList()
+
+        return InteractEdgeInfo(
+            source = source,
+            request = request,
+            edgeId = data.optLong("edge_id"),
+            title = data.optString("title", "").trim(),
+            isLeaf = data.optInt("is_leaf") == 1,
+            storyList = storyList,
+            questions = questions,
         )
     }
 

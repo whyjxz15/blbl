@@ -69,6 +69,7 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
     private var pausedFocusedView: WeakReference<View>? = null
     private var pausedFocusWasInMain: Boolean = false
     private var focusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
+    private var startupPasswordPopup: PopupHandle? = null
     private var disclaimerPopup: PopupHandle? = null
     private var crashPromptPopup: PopupHandle? = null
     private var ijkKernelPromptPopup: PopupHandle? = null
@@ -192,6 +193,7 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
 
         refreshSidebarUser()
         showFirstLaunchDisclaimerIfNeeded()
+        showStartupPasswordIfNeeded()
         maybeStartAutoUpdateCheck()
     }
 
@@ -903,6 +905,34 @@ class MainActivity : BaseActivity(), SidebarFocusHost {
                     maybeStartAutoUpdateCheck()
                     showIjkKernelUpdatePromptIfNeeded()
                 },
+            )
+    }
+
+    private fun showStartupPasswordIfNeeded() {
+        val expected = BiliClient.prefs.startupPassword
+        if (expected.isBlank()) return
+        if (startupPasswordPopup?.isShowing == true) return
+        startupPasswordPopup =
+            AppPopup.input(
+                context = this,
+                title = "开机密码",
+                initial = "",
+                hint = "请输入开机密码",
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                positiveText = "确定",
+                negativeText = "退出",
+                cancelable = false,
+                validate = { text ->
+                    if (text == expected) {
+                        true
+                    } else {
+                        AppToast.show(this, "密码错误")
+                        false
+                    }
+                },
+                onPositive = { },
+                onNegative = { finish() },
+                onDismiss = { startupPasswordPopup = null },
             )
     }
 

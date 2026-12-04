@@ -911,6 +911,83 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_DOUBLE_BACK_TO_EXIT, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_DOUBLE_BACK_TO_EXIT, value).apply()
 
+    var screenOrientationMode: String
+        get() = prefs.getString(KEY_SCREEN_ORIENTATION_MODE, SCREEN_ORIENTATION_AUTO) ?: SCREEN_ORIENTATION_AUTO
+        set(value) = prefs.edit().putString(KEY_SCREEN_ORIENTATION_MODE, value).apply()
+
+    var tunnelPlaybackEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TUNNEL_PLAYBACK_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_TUNNEL_PLAYBACK_ENABLED, value).apply()
+
+    var customCdnEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CUSTOM_CDN_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_CUSTOM_CDN_ENABLED, value).apply()
+
+    var customCdnUpos: String
+        get() = prefs.getString(KEY_CUSTOM_CDN_UPOS, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_CUSTOM_CDN_UPOS, value.trim()).apply()
+
+    var cdnFullOverride: Boolean
+        get() = prefs.getBoolean(KEY_CDN_FULL_OVERRIDE, false)
+        set(value) = prefs.edit().putBoolean(KEY_CDN_FULL_OVERRIDE, value).apply()
+
+    var danmakuSpeedSyncPlayback: Boolean
+        get() = prefs.getBoolean(KEY_DANMAKU_SPEED_SYNC_PLAYBACK, false)
+        set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SPEED_SYNC_PLAYBACK, value).apply()
+
+    var playerHighEnergyProgressEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED, value).apply()
+
+    var playerHighEnergyProgressColored: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_COLORED, true)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_COLORED, value).apply()
+
+    var playerSkipOpeningEnding: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_SKIP_OPENING_ENDING, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_SKIP_OPENING_ENDING, value).apply()
+
+    var playerPerfMonitorEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_PERF_MONITOR_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_PERF_MONITOR_ENABLED, value).apply()
+
+    var inputDiagnosticsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_INPUT_DIAGNOSTICS_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_INPUT_DIAGNOSTICS_ENABLED, value).apply()
+
+    var startupPassword: String
+        get() = prefs.getString(KEY_STARTUP_PASSWORD, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_STARTUP_PASSWORD, value).apply()
+
+    var contentFilterEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CONTENT_FILTER_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_CONTENT_FILTER_ENABLED, value).apply()
+
+    var contentFilterKeywords: String
+        get() = prefs.getString(KEY_CONTENT_FILTER_KEYWORDS, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_CONTENT_FILTER_KEYWORDS, value).apply()
+
+    var contentFilterRegex: String
+        get() = prefs.getString(KEY_CONTENT_FILTER_REGEX, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_CONTENT_FILTER_REGEX, value).apply()
+
+    var contentFilterMinPlayCount: Int
+        get() = prefs.getInt(KEY_CONTENT_FILTER_MIN_PLAY_COUNT, 0)
+        set(value) = prefs.edit().putInt(KEY_CONTENT_FILTER_MIN_PLAY_COUNT, value).apply()
+
+    var contentFilterMinDanmaku: Int
+        get() = prefs.getInt(KEY_CONTENT_FILTER_MIN_DANMAKU, 0)
+        set(value) = prefs.edit().putInt(KEY_CONTENT_FILTER_MIN_DANMAKU, value).apply()
+
+    var sleepTimerMinutes: Int
+        get() = prefs.getInt(KEY_SLEEP_TIMER_MINUTES, 0)
+        set(value) = prefs.edit().putInt(KEY_SLEEP_TIMER_MINUTES, value).apply()
+
+    var playerSpeedFollowUp: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_SPEED_FOLLOW_UP, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_SPEED_FOLLOW_UP, value).apply()
+
+
     var playerDownKeyOsdFocusTarget: String
         get() {
             val raw =
@@ -1481,6 +1558,37 @@ class AppPrefs(context: Context) {
         private const val KEY_VIDEO_CARD_LONG_PRESS_ACTION = "video_card_long_press_action"
         private const val KEY_PLAYER_DEBUG = "player_debug_enabled"
         private const val KEY_GLOBAL_BLACKLIST_ENABLED = "global_blacklist_enabled"
+        private const val KEY_SLEEP_TIMER_MINUTES = "sleep_timer_minutes"
+        private const val KEY_PLAYER_SPEED_FOLLOW_UP = "player_speed_follow_up"
+        private const val KEY_SCREEN_ORIENTATION_MODE = "screen_orientation_mode"
+        private const val KEY_TUNNEL_PLAYBACK_ENABLED = "tunnel_playback_enabled"
+        private const val KEY_CUSTOM_CDN_ENABLED = "custom_cdn_enabled"
+        private const val KEY_CUSTOM_CDN_UPOS = "custom_cdn_upos"
+        private const val KEY_CDN_FULL_OVERRIDE = "cdn_full_override"
+        private const val KEY_DANMAKU_SPEED_SYNC_PLAYBACK = "danmaku_speed_sync_playback"
+        private const val KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED = "player_high_energy_progress_enabled"
+        private const val KEY_PLAYER_HIGH_ENERGY_PROGRESS_COLORED = "player_high_energy_progress_colored"
+        private const val KEY_PLAYER_SKIP_OPENING_ENDING = "player_skip_opening_ending"
+        private const val KEY_STARTUP_PASSWORD = "startup_password"
+        private const val KEY_PLAYER_PERF_MONITOR_ENABLED = "player_perf_monitor_enabled"
+        private const val KEY_INPUT_DIAGNOSTICS_ENABLED = "input_diagnostics_enabled"
+        private const val KEY_CONTENT_FILTER_ENABLED = "content_filter_enabled"
+        private const val KEY_CONTENT_FILTER_KEYWORDS = "content_filter_keywords"
+        private const val KEY_CONTENT_FILTER_REGEX = "content_filter_regex"
+        private const val KEY_CONTENT_FILTER_MIN_PLAY_COUNT = "content_filter_min_play_count"
+        private const val KEY_CONTENT_FILTER_MIN_DANMAKU = "content_filter_min_danmaku"
+
+        const val SCREEN_ORIENTATION_AUTO = "auto"
+        const val SCREEN_ORIENTATION_PORTRAIT = "portrait"
+        const val SCREEN_ORIENTATION_LANDSCAPE = "landscape"
+        const val SCREEN_ORIENTATION_LOCKED = "locked"
+        val SCREEN_ORIENTATION_OPTIONS: List<Pair<String, String>> =
+            listOf(
+                SCREEN_ORIENTATION_AUTO to "自动",
+                SCREEN_ORIENTATION_PORTRAIT to "竖屏",
+                SCREEN_ORIENTATION_LANDSCAPE to "横屏",
+                SCREEN_ORIENTATION_LOCKED to "锁定",
+            )
         private const val KEY_PLAYER_DOUBLE_BACK_TO_EXIT = "player_double_back_on_ended"
         private const val KEY_PLAYER_DOWN_KEY_OSD_FOCUS_TARGET = "player_down_key_osd_focus_target"
         private const val KEY_PLAYER_TOGGLE_PLAY_STATE_SHOW_OSD = "player_toggle_play_state_show_osd"
@@ -1669,6 +1777,8 @@ class AppPrefs(context: Context) {
         const val PLAYER_OSD_BTN_VOTE_SEGMENT = "vote_segment"
         const val PLAYER_OSD_BTN_ADVANCED = "advanced"
         const val PLAYER_OSD_BTN_CLOSE_PLAYER = "close_player"
+        const val PLAYER_OSD_BTN_AUDIO_ONLY = "audio_only"
+        const val PLAYER_OSD_BTN_INTERACT = "interact"
 
         val DEFAULT_PLAYER_OSD_BUTTONS: List<String> =
             listOf(
@@ -1704,6 +1814,8 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_VOTE_SEGMENT,
                 PLAYER_OSD_BTN_ADVANCED,
                 PLAYER_OSD_BTN_CLOSE_PLAYER,
+                PLAYER_OSD_BTN_AUDIO_ONLY,
+                PLAYER_OSD_BTN_INTERACT,
             )
 
         const val PLAYER_DOWN_KEY_OSD_FOCUS_PREV = "prev"

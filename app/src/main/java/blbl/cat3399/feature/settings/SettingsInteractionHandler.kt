@@ -949,6 +949,129 @@ class SettingsInteractionHandler(
                     AppToast.show(activity, "全站拉黑：关")
                 }
             }
+            SettingId.ContentFilterEnabled -> {
+                prefs.contentFilterEnabled = !prefs.contentFilterEnabled
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.ContentFilterKeywords -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "过滤·标题词",
+                    initial = prefs.contentFilterKeywords,
+                    hint = "每行一个关键词",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                    onPositive = { text ->
+                        prefs.contentFilterKeywords = text
+                        renderer.refreshSection(entry.id)
+                    },
+                )
+            }
+            SettingId.ContentFilterRegex -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "过滤·正则",
+                    initial = prefs.contentFilterRegex,
+                    hint = "每行一条正则表达式",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                    onPositive = { text ->
+                        prefs.contentFilterRegex = text
+                        renderer.refreshSection(entry.id)
+                    },
+                )
+            }
+            SettingId.ContentFilterMinPlayCount -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "过滤·最低播放",
+                    initial = prefs.contentFilterMinPlayCount.takeIf { it > 0 }?.toString() ?: "",
+                    hint = "播放量数字，0=不限",
+                    inputType = InputType.TYPE_CLASS_NUMBER,
+                    onPositive = { text ->
+                        prefs.contentFilterMinPlayCount = text.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        renderer.refreshSection(entry.id)
+                    },
+                )
+            }
+            SettingId.ContentFilterMinDanmaku -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "过滤·最低弹幕",
+                    initial = prefs.contentFilterMinDanmaku.takeIf { it > 0 }?.toString() ?: "",
+                    hint = "弹幕数数字，0=不限",
+                    inputType = InputType.TYPE_CLASS_NUMBER,
+                    onPositive = { text ->
+                        prefs.contentFilterMinDanmaku = text.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        renderer.refreshSection(entry.id)
+                    },
+                )
+            }
+            SettingId.SleepTimerMinutes -> {
+                val choices = listOf(0, 15, 30, 45, 60, 90, 120)
+                val labels = choices.map { if (it == 0) "关" else if (it >= 60 && it % 60 == 0) "${it / 60} 小时" else "$it 分钟" }
+                val currentIndex = choices.indexOf(prefs.sleepTimerMinutes).coerceAtLeast(0)
+                AppPopup.singleChoice(
+                    context = activity,
+                    title = "定时关闭",
+                    items = labels,
+                    checkedIndex = currentIndex,
+                ) { which, _ ->
+                    prefs.sleepTimerMinutes = choices.getOrNull(which) ?: 0
+                    renderer.refreshSection(entry.id)
+                }
+            }
+            SettingId.StartupPassword -> showStartupPasswordDialog(entry.id)
+            SettingId.PlayerSpeedFollowUp -> {
+                prefs.playerSpeedFollowUp = !prefs.playerSpeedFollowUp
+                AppToast.show(activity, "默认倍速：${if (prefs.playerSpeedFollowUp) "按UP推荐" else "手动 ${String.format(java.util.Locale.US, "%.2fx", prefs.playerSpeed)}"}")
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.ScreenOrientationMode -> {
+                val options = blbl.cat3399.core.prefs.AppPrefs.SCREEN_ORIENTATION_OPTIONS
+                val labels = options.map { it.second }
+                val checked = options.indexOfFirst { it.first == prefs.screenOrientationMode }.coerceAtLeast(0)
+                AppPopup.singleChoice(context = activity, title = "屏幕方向", items = labels, checkedIndex = checked) { which, _ ->
+                    options.getOrNull(which)?.first?.let { prefs.screenOrientationMode = it }
+                    renderer.refreshSection(entry.id)
+                }
+            }
+            SettingId.TunnelPlaybackEnabled -> { prefs.tunnelPlaybackEnabled = !prefs.tunnelPlaybackEnabled; renderer.refreshSection(entry.id) }
+            SettingId.CustomCdnEnabled -> { prefs.customCdnEnabled = !prefs.customCdnEnabled; evictNetworkConnections(); renderer.refreshSection(entry.id) }
+            SettingId.CustomCdnUpos ->
+                AppPopup.input(
+                    context = activity,
+                    title = "固定节点",
+                    initial = prefs.customCdnUpos,
+                    hint = "域名或完整 URL，留空不替换",
+                    onPositive = { text ->
+                        prefs.customCdnUpos = text
+                        evictNetworkConnections()
+                        renderer.refreshSection(entry.id)
+                    },
+                )
+            SettingId.CdnFullOverride -> { prefs.cdnFullOverride = !prefs.cdnFullOverride; evictNetworkConnections(); renderer.refreshSection(entry.id) }
+            SettingId.DanmakuSpeedSyncPlayback -> { prefs.danmakuSpeedSyncPlayback = !prefs.danmakuSpeedSyncPlayback; renderer.refreshSection(entry.id) }
+            SettingId.PlayerHighEnergyProgressEnabled -> {
+                prefs.playerHighEnergyProgressEnabled = !prefs.playerHighEnergyProgressEnabled
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.PlayerHighEnergyProgressColored -> {
+                prefs.playerHighEnergyProgressColored = !prefs.playerHighEnergyProgressColored
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.PlayerSkipOpeningEnding -> {
+                prefs.playerSkipOpeningEnding = !prefs.playerSkipOpeningEnding
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.PlayerPerfMonitorEnabled -> {
+                prefs.playerPerfMonitorEnabled = !prefs.playerPerfMonitorEnabled
+                renderer.refreshSection(entry.id)
+            }
+            SettingId.InputDiagnosticsEnabled -> {
+                prefs.inputDiagnosticsEnabled = !prefs.inputDiagnosticsEnabled
+                renderer.refreshSection(entry.id)
+            }
             SettingId.ExportLogs -> {
                 val prepared = prepareLogsExport()
                 launchDocumentExport(
@@ -2035,6 +2158,31 @@ class SettingsInteractionHandler(
         runCatching { ApkUpdater.evictConnections() }
     }
 
+    private fun showStartupPasswordDialog(focusId: SettingId) {
+        val prefs = BiliClient.prefs
+        AppPopup.input(
+            context = activity,
+            title = "开机密码",
+            initial = prefs.startupPassword,
+            hint = "留空表示不启用密码",
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            minLines = 1,
+            positiveText = "保存",
+            negativeText = "取消",
+            neutralText = if (prefs.startupPassword.isBlank()) null else "清除密码",
+            onPositive = { text ->
+                prefs.startupPassword = text.trim()
+                AppToast.show(activity, if (prefs.startupPassword.isBlank()) "已清除开机密码" else "开机密码已设置")
+                renderer.refreshSection(focusId)
+            },
+            onNeutral = {
+                prefs.startupPassword = ""
+                AppToast.show(activity, "已清除开机密码")
+                renderer.refreshSection(focusId)
+            },
+        )
+    }
+
     private fun showChoiceDialog(title: String, items: List<String>, current: String, onPicked: (String) -> Unit) {
         val checked = items.indexOf(current).takeIf { it >= 0 } ?: 0
         showChoiceDialog(
@@ -2383,6 +2531,8 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_VOTE_SEGMENT to "投票空降片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER to "关闭播放器",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_AUDIO_ONLY to "仅音频",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_INTERACT to "互动",
             )
         val keys = options.map { it.first }
         val labels = options.map { it.second }.toTypedArray()

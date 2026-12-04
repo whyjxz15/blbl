@@ -13,6 +13,8 @@ data class VideoPlayStream(
     val resume: VideoPlayResume?,
     val vVoucher: String?,
     val riskControl: VideoPlayRiskControl? = null,
+    /** UP 或服务端推荐的默认倍速（若接口提供）。 */
+    val recommendedSpeed: Float? = null,
 ) {
     fun hasPlayableStream(): Boolean {
         if (dash?.videos?.any { it.urls.isNotEmpty() } == true) return true

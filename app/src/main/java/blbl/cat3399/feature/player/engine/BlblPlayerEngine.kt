@@ -52,6 +52,9 @@ internal interface BlblPlayerEngine {
     val playbackSpeed: Float
     fun setPlaybackSpeed(speed: Float)
 
+    /** 仅音频：禁用视频轨，音频继续播放。 */
+    fun setVideoTrackEnabled(enabled: Boolean) {}
+
     val isSeamlessQualitySource: Boolean
         get() = false
 

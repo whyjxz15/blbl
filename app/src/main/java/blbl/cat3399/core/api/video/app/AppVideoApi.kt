@@ -8,6 +8,8 @@ import bilibili.playershared.VideoVod
 import blbl.cat3399.core.api.BiliApiCapability
 import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.api.BiliApiSource
+import blbl.cat3399.core.api.video.InteractEdgeInfo
+import blbl.cat3399.core.api.video.InteractEdgeInfoRequest
 import blbl.cat3399.core.api.video.ArchiveRelatedPage
 import blbl.cat3399.core.api.video.ArchiveRelatedRequest
 import blbl.cat3399.core.api.video.UgcSeasonArchivesPage
@@ -156,6 +158,7 @@ internal class AppVideoApi(
     override suspend fun archiveRelated(request: ArchiveRelatedRequest): ArchiveRelatedPage = notImplemented()
 
     override suspend fun playerInfo(request: VideoPlayerInfoRequest): VideoPlayerInfo = notImplemented()
+    override suspend fun interactEdgeInfo(request: InteractEdgeInfoRequest): InteractEdgeInfo = notImplemented()
 
     override suspend fun onlineStatus(request: VideoOnlineStatusRequest): VideoOnlineStatus = notImplemented()
 

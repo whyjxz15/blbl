@@ -22,6 +22,8 @@ import blbl.cat3399.core.api.video.VideoSeriesArchivesRequest
 import blbl.cat3399.core.api.video.VideoSourceApi
 import blbl.cat3399.core.api.video.VideoOnlineStatus
 import blbl.cat3399.core.api.video.VideoOnlineStatusRequest
+import blbl.cat3399.core.api.video.InteractEdgeInfo
+import blbl.cat3399.core.api.video.InteractEdgeInfoRequest
 import blbl.cat3399.core.api.video.VideoPlayerInfo
 import blbl.cat3399.core.api.video.VideoPlayerInfoRequest
 import blbl.cat3399.core.api.video.VideoShotInfo
@@ -248,6 +250,25 @@ internal class WebVideoApi(
                 "needLogin=${data.optBoolean("need_login_subtitle", false)} count=$subtitleCount",
         )
         return withContext(Dispatchers.Default) { mapper.parsePlayerInfo(data = data, request = request) }
+    }
+
+    override suspend fun interactEdgeInfo(request: InteractEdgeInfoRequest): InteractEdgeInfo {
+        val params =
+            mutableMapOf(
+                "bvid" to request.bvid.trim(),
+                "graph_version" to request.graphVersion.toString(),
+            )
+        request.edgeId?.takeIf { it > 0L }?.let { params["edge_id"] = it.toString() }
+        val url = transport.withQuery("https://api.bilibili.com/x/stein/edgeinfo_v2", params)
+        val json =
+            transport.getJson(
+                url = url,
+                headers = transport.webHeaders(targetUrl = url, includeCookie = true),
+                noCookies = true,
+            )
+        checkApiCode(json)
+        val data = json.optJSONObject("data") ?: JSONObject()
+        return withContext(Dispatchers.Default) { mapper.parseInteractEdgeInfo(data = data, request = request) }
     }
 
     private suspend fun requestPlayerInfoWbi(

@@ -588,6 +588,33 @@
                 app:tint="@color/player_button_tint" />
 
             <ImageButton
+                android:id="@+id/btn_interact"
+                android:layout_width="?attr/playerOsdButtonTargetSize"
+                android:layout_height="?attr/playerOsdButtonTargetSize"
+                android:layout_marginEnd="?attr/playerOsdGap"
+                android:background="?attr/blblFocusBgRound"
+                android:contentDescription="@string/player_btn_interact"
+                android:focusable="true"
+                android:padding="?attr/playerOsdPadSmall"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_player_interact"
+                android:visibility="gone"
+                app:tint="@color/player_button_tint" />
+            <ImageButton
+                android:id="@+id/btn_audio_only"
+                android:layout_width="?attr/playerOsdButtonTargetSize"
+                android:layout_height="?attr/playerOsdButtonTargetSize"
+                android:layout_marginEnd="?attr/playerOsdGap"
+                android:background="?attr/blblFocusBgRound"
+                android:contentDescription="@string/player_btn_audio_only"
+                android:focusable="true"
+                android:padding="?attr/playerOsdPadSmall"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_player_audio_only"
+                android:visibility="gone"
+                app:tint="@color/player_button_tint" />
+
+            <ImageButton
                 android:id="@+id/btn_skip_segment"
                 android:layout_width="?attr/playerOsdButtonTargetSize"
                 android:layout_height="?attr/playerOsdButtonTargetSize"

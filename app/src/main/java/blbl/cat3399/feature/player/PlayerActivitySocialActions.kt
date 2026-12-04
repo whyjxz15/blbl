@@ -38,6 +38,8 @@ internal fun PlayerActivity.applyOsdButtonsVisibility() {
     binding.btnSponsorSubmit.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT)) View.VISIBLE else View.GONE
     binding.btnAdvanced.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_ADVANCED)) View.VISIBLE else View.GONE
     binding.btnClosePlayer.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER)) View.VISIBLE else View.GONE
+    binding.btnAudioOnly.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_AUDIO_ONLY)) View.VISIBLE else View.GONE
+    binding.btnInteract.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_INTERACT)) View.VISIBLE else View.GONE
     updateOsdSegmentButtonsVisibility()
     if (binding.btnLike.visibility != View.VISIBLE) cancelLikeButtonHoldGesture(resetTriggered = true)
 

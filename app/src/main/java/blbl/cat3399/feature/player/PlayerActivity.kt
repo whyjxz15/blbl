@@ -133,6 +133,10 @@ class PlayerActivity : BaseActivity() {
 
     internal var player: BlblPlayerEngine? = null
     internal var playbackRecovery: PlayerRecoveryController? = null
+    internal var sleepTimer: PlayerSleepTimer? = null
+    private var perfMonitor: PlayerPerfMonitor? = null
+    private var inputDiagnostics: InputDiagnosticsOverlay? = null
+    private var highEnergyProgress: PlayerHighEnergyProgress? = null
     internal var recoveryEntryKey: String = ""
     internal var restoredPlaybackRecord: PlaybackRecoveryRecord? = null
     internal var initialPlaybackStartReason = PlaybackStartReason.Initial
@@ -748,9 +752,21 @@ class PlayerActivity : BaseActivity() {
                 },
             )
         setContentView(binding.root)
+        applyScreenOrientationMode(prefs.screenOrientationMode)
         Immersive.apply(this, prefs.fullscreenEnabled)
         PlayerUiMode.applyVideo(this, binding)
         ensureBottomBarConstraintSets()
+
+        if (prefs.playerPerfMonitorEnabled) {
+            perfMonitor = PlayerPerfMonitor(this).also { it.start() }
+        }
+        if (prefs.inputDiagnosticsEnabled) {
+            inputDiagnostics = InputDiagnosticsOverlay(this).also { it.attach() }
+        }
+        if (prefs.playerHighEnergyProgressEnabled) {
+            highEnergyProgress =
+                PlayerHighEnergyProgress(this, colored = prefs.playerHighEnergyProgressColored).also { it.attach() }
+        }
 
         binding.bottomBar.visibility = View.GONE
         binding.progressPersistentBottom.max = SEEK_MAX
@@ -947,7 +963,9 @@ class PlayerActivity : BaseActivity() {
         trace?.log("player:created", "kind=${engine.kind.prefValue}")
         binding.danmakuView.setPositionProvider { player?.currentPosition ?: 0L }
         binding.danmakuView.setIsPlayingProvider { player?.isPlaying == true }
-        binding.danmakuView.setPlaybackSpeedProvider { player?.playbackSpeed ?: 1.0f }
+        binding.danmakuView.setPlaybackSpeedProvider {
+            if (BiliClient.prefs.danmakuSpeedSyncPlayback) player?.playbackSpeed ?: 1.0f else 1.0f
+        }
         binding.danmakuView.setConfigProvider { session.danmaku.toConfig() }
         if (engine.capabilities.subtitlesSupported && exo != null) {
             configureSubtitleView()
@@ -1512,7 +1530,13 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
+    override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        inputDiagnostics?.onGenericMotionEvent(event)
+        return super.onGenericMotionEvent(event)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        inputDiagnostics?.onKeyEvent(event)
         val keyCode = event.keyCode
         if (::binding.isInitialized && binding.playbackRecovery.root.hasFocus() &&
             keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP,
@@ -2033,6 +2057,14 @@ class PlayerActivity : BaseActivity() {
 
     override fun onDestroy() {
         playbackRecovery?.release(exit = isFinishing)
+        highEnergyProgress?.detach()
+        highEnergyProgress = null
+        perfMonitor?.stop()
+        perfMonitor = null
+        inputDiagnostics?.detach()
+        inputDiagnostics = null
+        sleepTimer?.cancel()
+        sleepTimer = null
         val t0 = SystemClock.elapsedRealtime()
         exitTraceDestroyAtMs = t0
         if (exitCleanupRequested || isFinishing || exitTraceStartAtMs > 0L) {
@@ -2203,6 +2235,15 @@ class PlayerActivity : BaseActivity() {
     private fun initControls(engine: BlblPlayerEngine) {
         initTouchGestures()
 
+        binding.btnInteract.setOnClickListener {
+            openInteractionPanel()
+        }
+        binding.btnAudioOnly.setOnClickListener {
+            val enable = !binding.btnAudioOnly.isSelected
+            binding.btnAudioOnly.isSelected = enable
+            player?.setVideoTrackEnabled(!enable)
+            AppToast.show(this, if (enable) "仅音频：开" else "仅音频：关")
+        }
         binding.btnAdvanced.setOnClickListener {
             toggleSettingsPanel()
         }
@@ -2933,6 +2974,23 @@ class PlayerActivity : BaseActivity() {
         fun isMcdn(url: String): Boolean {
             val host = hostOf(url)
             return host.contains("mcdn") && host.contains("bilivideo")
+        }
+
+        fun replaceHost(url: String, node: String): String =
+            runCatching {
+                val uri = Uri.parse(url)
+                val b = uri.buildUpon().encodedAuthority(node)
+                b.build().toString()
+            }.getOrDefault(url)
+
+        // 固定节点替换（自定义 CDN）：完全覆盖时所有候选都用固定节点；否则只替换主源并保留原地址兜底
+        val upos = BiliClient.prefs.customCdnUpos.trim().trim('/')
+        if (BiliClient.prefs.customCdnEnabled && upos.isNotBlank()) {
+            return if (BiliClient.prefs.cdnFullOverride) {
+                candidates.map { replaceHost(it, upos) }.distinct()
+            } else {
+                candidates.map { replaceHost(it, upos) }.distinct() + candidates
+            }.distinct()
         }
 
         fun isBilivideo(url: String): Boolean {
@@ -3725,6 +3783,11 @@ class PlayerActivity : BaseActivity() {
                             }
                             binding.danmakuView.appendDanmakus(items, alreadySorted = true)
                             appendedAny = true
+                        }
+
+                        highEnergyProgress?.let { view ->
+                            val all = danmakuSegmentItems.values.flatten()
+                            view.setDanmakus(all, currentViewDurationMs ?: 0L)
                         }
 
                         trimDanmakuCacheIfNeeded(requestPositionMs)

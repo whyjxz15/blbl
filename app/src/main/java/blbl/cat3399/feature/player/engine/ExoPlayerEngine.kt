@@ -98,7 +98,15 @@ internal class ExoPlayerEngine(
     private val liveHlsPlaylistParserFactory: HlsPlaylistParserFactory =
         ExtXStartStrippingHlsPlaylistParserFactory(onPlaylistParsed = onLiveHlsDebugInfo)
     private val seamlessQualityController = SeamlessQualitySelectionController()
-    private val trackSelector = DefaultTrackSelector(context, SeamlessQualityTrackSelectionFactory(seamlessQualityController))
+    private val trackSelector =
+        DefaultTrackSelector(context, SeamlessQualityTrackSelectionFactory(seamlessQualityController)).apply {
+            if (blbl.cat3399.core.net.BiliClient.prefs.tunnelPlaybackEnabled) {
+                setParameters(
+                    buildUponParameters()
+                        .setTunnelingEnabled(true),
+                )
+            }
+        }
     private var preloadManager: DefaultPreloadManager? = null
     private var preloadDisabled = false
     private val targetPreloadStatusControl =
@@ -165,6 +173,14 @@ internal class ExoPlayerEngine(
 
     override fun setPlaybackSpeed(speed: Float) {
         exoPlayer.setPlaybackSpeed(speed)
+    }
+
+    override fun setVideoTrackEnabled(enabled: Boolean) {
+        exoPlayer.trackSelectionParameters =
+            exoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled)
+                .build()
     }
 
     override val isSeamlessQualitySource: Boolean

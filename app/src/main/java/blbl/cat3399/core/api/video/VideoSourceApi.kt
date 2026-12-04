@@ -100,6 +100,51 @@ data class VideoPlayerInfo(
     val subtitles: List<VideoSubtitle>,
     val needLoginSubtitle: Boolean,
     val resume: VideoPlayResume?,
+    /** 互动视频剧情图版本号；>0 表示该视频是互动视频。 */
+    val interactionGraphVersion: Long = 0L,
+)
+
+data class InteractEdgeInfoRequest(
+    val bvid: String,
+    val graphVersion: Long,
+    val edgeId: Long? = null,
+)
+
+data class InteractEdgeInfo(
+    val source: BiliApiSource,
+    val request: InteractEdgeInfoRequest,
+    val edgeId: Long,
+    val title: String,
+    val isLeaf: Boolean,
+    val storyList: List<InteractStoryNode>,
+    val questions: List<InteractQuestion>,
+)
+
+data class InteractStoryNode(
+    val nodeId: Long,
+    val cid: Long,
+    val title: String,
+    /** 节点起始位置（毫秒），用于把 question 的相对触发时间换算成绝对时间。 */
+    val startPosMs: Long,
+)
+
+data class InteractQuestion(
+    val id: Long,
+    val type: Int,
+    /** 相对当前 edge 起始的触发偏移（毫秒）。 */
+    val startTimeRMs: Long,
+    val durationMs: Long,
+    val pauseVideo: Boolean,
+    val title: String,
+    val choices: List<InteractChoice>,
+)
+
+data class InteractChoice(
+    val id: Long,
+    val cid: Long,
+    val option: String,
+    val isDefault: Boolean,
+    val isHidden: Boolean,
 )
 
 data class VideoOnlineStatusRequest(
@@ -211,6 +256,8 @@ internal interface VideoSourceApi : BiliApiSourceProvider {
 
     suspend fun playerInfo(request: VideoPlayerInfoRequest): VideoPlayerInfo
 
+    suspend fun interactEdgeInfo(request: InteractEdgeInfoRequest): InteractEdgeInfo
+
     suspend fun onlineStatus(request: VideoOnlineStatusRequest): VideoOnlineStatus
 
     suspend fun videoShot(request: VideoShotRequest): VideoShotInfo
@@ -254,6 +301,9 @@ internal class VideoApiSources(
 
     suspend fun playerInfo(request: VideoPlayerInfoRequest): VideoPlayerInfo =
         selector.providerFor(BiliApiCapability.VIDEO_PLAYER_INFO).playerInfo(request)
+
+    suspend fun interactEdgeInfo(request: InteractEdgeInfoRequest): InteractEdgeInfo =
+        selector.providerFor(BiliApiCapability.VIDEO_PLAYER_INFO).interactEdgeInfo(request)
 
     suspend fun onlineStatus(request: VideoOnlineStatusRequest): VideoOnlineStatus =
         selector.providerFor(BiliApiCapability.VIDEO_ONLINE_STATUS).onlineStatus(request)
@@ -306,6 +356,8 @@ internal object VideoApiGateway {
     suspend fun playUrl(request: VideoPlayRequest): VideoPlayStream = sources.playUrl(request)
 
     suspend fun playerInfo(request: VideoPlayerInfoRequest): VideoPlayerInfo = sources.playerInfo(request)
+
+    suspend fun interactEdgeInfo(request: InteractEdgeInfoRequest): InteractEdgeInfo = sources.interactEdgeInfo(request)
 
     suspend fun onlineStatus(request: VideoOnlineStatusRequest): VideoOnlineStatus = sources.onlineStatus(request)
 

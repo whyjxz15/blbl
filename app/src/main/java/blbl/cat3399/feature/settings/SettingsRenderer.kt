@@ -238,6 +238,14 @@ class SettingsRenderer(
                     SettingEntry(SettingId.LanConfigTransfer, "局域网导入/导出配置", "打开", "同一 WiFi 下用手机或电脑扫码传配置文件，电视上没有文件选择器时用"),
                     SettingEntry(SettingId.ClearLogin, "清除登录", loginStatusText(), null),
                     SettingEntry(SettingId.GlobalBlacklistEnabled, "全站拉黑", if (prefs.globalBlacklistEnabled) "开" else "关", "屏蔽黑名单UP主在推荐/热点/动态中的视频"),
+                    SettingEntry(SettingId.ContentFilterEnabled, "推荐页内容过滤", if (prefs.contentFilterEnabled) "开" else "关", "按下面的标题词/正则/最低播放/最低弹幕过滤推荐视频"),
+                    SettingEntry(SettingId.ContentFilterKeywords, "过滤·标题词", "${prefs.contentFilterKeywords.lines().count { it.isNotBlank() }} 条", "每行一个关键词，标题包含即过滤（不区分大小写）"),
+                    SettingEntry(SettingId.ContentFilterRegex, "过滤·正则", "${prefs.contentFilterRegex.lines().count { it.isNotBlank() }} 条", "每行一条正则表达式，匹配标题即过滤；非法正则会被跳过"),
+                    SettingEntry(SettingId.ContentFilterMinPlayCount, "过滤·最低播放", if (prefs.contentFilterMinPlayCount > 0) prefs.contentFilterMinPlayCount.toString() else "不限", "播放量低于该值的推荐视频被过滤，0=不限"),
+                    SettingEntry(SettingId.ContentFilterMinDanmaku, "过滤·最低弹幕", if (prefs.contentFilterMinDanmaku > 0) prefs.contentFilterMinDanmaku.toString() else "不限", "弹幕数低于该值的推荐视频被过滤，0=不限"),
+                    SettingEntry(SettingId.SleepTimerMinutes, "定时关闭", sleepTimerText(prefs.sleepTimerMinutes), "到点后停止播放并退出，仅生效一次"),
+                    SettingEntry(SettingId.StartupPassword, "开机密码", if (prefs.startupPassword.isBlank()) "未设置" else "已设置", null),
+                    SettingEntry(SettingId.PlayerSpeedFollowUp, "默认倍速跟随UP", if (prefs.playerSpeedFollowUp) "按UP" else String.format(java.util.Locale.US, "%.2fx", prefs.playerSpeed), null),
                 )
 
             "页面设置" ->
@@ -478,6 +486,16 @@ class SettingsRenderer(
                     SettingEntry(SettingId.PlayerOsdButtons, "控制栏按钮", SettingsText.playerOsdButtonsText(prefs.playerOsdButtons), null),
                     SettingEntry(SettingId.PlayerUpQuickCardEnabled, "UP关注卡片", if (prefs.playerUpQuickCardEnabled) "开" else "关", null),
                     SettingEntry(SettingId.PlayerDoubleBackToExit, "按两次退出键才退出播放器", if (prefs.playerDoubleBackToExit) "开" else "关", null),
+                    SettingEntry(SettingId.ScreenOrientationMode, "屏幕方向", screenOrientationNameOf(prefs.screenOrientationMode), null),
+                    SettingEntry(SettingId.TunnelPlaybackEnabled, "隧道播放模式", if (prefs.tunnelPlaybackEnabled) "开" else "关", "绕过 SurfaceFlinger 合成路径直送解码器帧到显示。部分设备起播瞬间可能有轻微杂音。切换后需重新进入播放生效。"),
+                    SettingEntry(SettingId.PlayerHighEnergyProgressEnabled, "高能进度条", if (prefs.playerHighEnergyProgressEnabled) "开" else "关", "进度条上显示弹幕峰值"),
+                    SettingEntry(SettingId.PlayerHighEnergyProgressColored, "高能进度条着色", if (prefs.playerHighEnergyProgressColored) "开" else "关", "按弹幕密度着色"),
+                    SettingEntry(SettingId.PlayerSkipOpeningEnding, "跳过片头片尾", if (prefs.playerSkipOpeningEnding) "开" else "关", "仅番剧：使用官方标记自动跳过片头片尾"),
+                    SettingEntry(SettingId.PlayerPerfMonitorEnabled, "性能监控", if (prefs.playerPerfMonitorEnabled) "开" else "关", "左下角显示 CPU/内存/网速"),
+                    SettingEntry(SettingId.InputDiagnosticsEnabled, "输入诊断", if (prefs.inputDiagnosticsEnabled) "开" else "关", "实时显示按键 keycode 和摇杆轴值"),
+                    SettingEntry(SettingId.CustomCdnEnabled, "自定义CDN", if (prefs.customCdnEnabled) "开" else "关", "为普通视频/番剧固定一个 upos 节点。切换后重新进播放生效。"),
+                    SettingEntry(SettingId.CustomCdnUpos, "固定节点", prefs.customCdnUpos.ifBlank { "未设置" }, "域名或完整 URL，留空不替换"),
+                    SettingEntry(SettingId.CdnFullOverride, "完全覆盖", if (prefs.cdnFullOverride) "开" else "关", "开=所有候选地址都换成固定节点；关=只替换主源并保留原地址兜底"),
                     SettingEntry(
                         SettingId.PlayerDownKeyOsdFocusTarget,
                         "下键呼出控制栏后的焦点",
@@ -572,6 +590,7 @@ class SettingsRenderer(
                     SettingEntry(SettingId.DanmakuKeywordExact, "屏蔽词·完全匹配", "${prefs.danmakuKeywordExact.lines().count { it.isNotBlank() }} 条", "每行一个关键词，弹幕整条相同才屏蔽（不区分大小写）"),
                     SettingEntry(SettingId.DanmakuKeywordRegex, "屏蔽词·正则", "${prefs.danmakuKeywordRegex.lines().count { it.isNotBlank() }} 条", "每行一条正则表达式，非法正则会被跳过"),
                     SettingEntry(SettingId.DanmakuShieldStatsEnabled, "屏蔽统计", if (prefs.danmakuShieldStatsEnabled) "开" else "关", "开启后屏蔽发生时提示被屏蔽数量"),
+                    SettingEntry(SettingId.DanmakuSpeedSyncPlayback, "弹幕速度跟随倍速", if (prefs.danmakuSpeedSyncPlayback) "开" else "关", null),
                 )
 
             "关于应用" ->
@@ -648,6 +667,14 @@ class SettingsRenderer(
         val size = state.cacheSizeBytes ?: return "-"
         return SettingsText.formatBytes(size)
     }
+
+    private fun sleepTimerText(minutes: Int): String {
+        if (minutes <= 0) return "关"
+        return if (minutes >= 60) "${minutes / 60} 小时 ${minutes % 60} 分".replace(" 0 分", "") else "$minutes 分钟"
+    }
+
+    private fun screenOrientationNameOf(key: String): String =
+        blbl.cat3399.core.prefs.AppPrefs.SCREEN_ORIENTATION_OPTIONS.firstOrNull { it.first == key }?.second ?: key
 
     private fun aboutUpdateEntry(): SettingEntry {
         val currentVersion = BuildConfig.VERSION_NAME

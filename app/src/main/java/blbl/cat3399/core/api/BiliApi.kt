@@ -29,6 +29,8 @@ import blbl.cat3399.core.api.video.VideoDetailRequest
 import blbl.cat3399.core.api.video.VideoDynamicTagRequest
 import blbl.cat3399.core.api.video.VideoOnlineStatus
 import blbl.cat3399.core.api.video.VideoOnlineStatusRequest
+import blbl.cat3399.core.api.video.InteractEdgeInfo
+import blbl.cat3399.core.api.video.InteractEdgeInfoRequest
 import blbl.cat3399.core.api.video.VideoPlayerInfo
 import blbl.cat3399.core.api.video.VideoPlayerInfoRequest
 import blbl.cat3399.core.api.video.VideoPlayRequest
@@ -1621,6 +1623,7 @@ object BiliApi {
         VideoApiGateway
             .recommend(VideoRecommendRequest(freshIdx = freshIdx, ps = ps, fetchRow = fetchRow))
             .items
+            .let(blbl.cat3399.core.model.ContentFilter::apply)
 
     suspend fun popular(pn: Int = 1, ps: Int = 20): List<VideoCard> = popularPage(pn = pn, ps = ps).items
 
@@ -1747,6 +1750,11 @@ object BiliApi {
 
     suspend fun videoPlayerInfo(bvid: String, cid: Long): VideoPlayerInfo =
         VideoApiGateway.playerInfo(VideoPlayerInfoRequest(bvid = bvid, cid = cid))
+
+    suspend fun interactEdgeInfo(bvid: String, graphVersion: Long, edgeId: Long? = null): InteractEdgeInfo =
+        VideoApiGateway.interactEdgeInfo(
+            InteractEdgeInfoRequest(bvid = bvid, graphVersion = graphVersion, edgeId = edgeId),
+        )
 
     suspend fun dmViewSubtitles(aid: Long, cid: Long): List<VideoSubtitle> =
         blbl.cat3399.core.api.video.app.DmViewGrpcApi.subtitles(aid = aid, cid = cid)

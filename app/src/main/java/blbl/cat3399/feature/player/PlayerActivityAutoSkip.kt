@@ -202,7 +202,7 @@ internal fun PlayerActivity.dismissAutoSkipHint() {
 }
 
 internal fun PlayerActivity.maybeUpdateAutoSkipSegmentMarkers(durationMs: Long) {
-    val enabled = BiliClient.prefs.playerAutoSkipSegmentsEnabled
+    val enabled = BiliClient.prefs.playerAutoSkipSegmentsEnabled || BiliClient.prefs.playerSkipOpeningEnding
     if (!enabled || durationMs <= 0L || autoSkipSegments.isEmpty()) {
         if (autoSkipMarkersShown) {
             binding.seekProgress.clearSegments()
@@ -227,7 +227,7 @@ internal fun PlayerActivity.maybeUpdateAutoSkipSegmentMarkers(durationMs: Long) 
 }
 
 internal fun PlayerActivity.maybeTickAutoSkipSegments(posMs: Long) {
-    if (!BiliClient.prefs.playerAutoSkipSegmentsEnabled) return
+    if (!BiliClient.prefs.playerAutoSkipSegmentsEnabled && !BiliClient.prefs.playerSkipOpeningEnding) return
     val exo = player ?: return
     if (!exo.playWhenReady) return
     if (scrubbing) return
@@ -376,15 +376,18 @@ internal fun PlayerActivity.maybeStartAutoSkipSegments(
     cid: Long,
     playbackToken: Int,
 ) {
-    if (!BiliClient.prefs.playerAutoSkipSegmentsEnabled) return
+    if (!BiliClient.prefs.playerAutoSkipSegmentsEnabled && !BiliClient.prefs.playerSkipOpeningEnding) return
     if (playbackToken != autoSkipToken) return
     if (bvid.isBlank() || cid <= 0L) return
 
     autoSkipFetchJob?.cancel()
     autoSkipFetchJob = null
 
-    val clipSegments = extractClipInfoSegmentsFromPlayStream(playStream)
+    val clipSegments =
+        if (BiliClient.prefs.playerSkipOpeningEnding) extractClipInfoSegmentsFromPlayStream(playStream) else emptyList()
     setAutoSkipSegments(playbackToken, clipSegments)
+
+    if (!BiliClient.prefs.playerAutoSkipSegmentsEnabled) return
 
     autoSkipFetchJob =
         lifecycleScope.launch {

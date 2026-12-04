@@ -603,6 +603,30 @@ internal fun PlayerActivity.startPlayback(
                     currentViewDurationMs = durationMs
                     trace?.log("duration:playurl", "duration=${durationMs}ms")
                 }
+                if (BiliClient.prefs.playerSpeedFollowUp) {
+                    val speed = playStream.recommendedSpeed
+                    if (speed != null && speed.isFinite() && speed in 0.25f..4.0f) {
+                        session = session.copy(playbackSpeed = speed)
+                        engine.setPlaybackSpeed(speed)
+                    }
+                }
+                val sleepMinutes = BiliClient.prefs.sleepTimerMinutes
+                if (sleepMinutes > 0) {
+                    sleepTimer =
+                        PlayerSleepTimer(
+                            onTimeout = {
+                                runOnUiThread {
+                                    AppToast.show(this@PlayerActivity, "定时关闭已到，停止播放")
+                                    finish()
+                                }
+                            },
+                            onTick = { remaining ->
+                                if (remaining <= 10L) {
+                                    runOnUiThread { AppToast.show(this@PlayerActivity, "还剩 ${remaining} 秒停止播放") }
+                                }
+                            },
+                        ).also { it.start(sleepMinutes) }
+                }
                 showRiskControlBypassHintIfNeeded(playStream)
                 val initialResume =
                     if (pendingSeekMs == null) {
