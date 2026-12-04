@@ -177,6 +177,7 @@
     <string name="player_btn_close_player">关闭播放器</string>
     <string name="player_btn_audio_only">仅音频</string>
     <string name="player_btn_interact">互动</string>
+    <string name="player_btn_to_view">稍后再看</string>
     <string name="player_sponsor_submit_upload">上传</string>
     <string name="player_sponsor_submit_delete">删除</string>
     <string name="player_sponsor_submit_close">关闭</string>

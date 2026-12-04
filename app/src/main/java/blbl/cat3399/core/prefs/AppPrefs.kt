@@ -1789,6 +1789,7 @@ class AppPrefs(context: Context) {
         const val PLAYER_OSD_BTN_CLOSE_PLAYER = "close_player"
         const val PLAYER_OSD_BTN_AUDIO_ONLY = "audio_only"
         const val PLAYER_OSD_BTN_INTERACT = "interact"
+        const val PLAYER_OSD_BTN_TO_VIEW = "to_view"
 
         val DEFAULT_PLAYER_OSD_BUTTONS: List<String> =
             listOf(
@@ -1800,6 +1801,7 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_DETAIL,
                 PLAYER_OSD_BTN_SPONSOR_SUBMIT,
                 PLAYER_OSD_BTN_UP,
+                PLAYER_OSD_BTN_TO_VIEW,
                 PLAYER_OSD_BTN_LIST_PANEL,
                 PLAYER_OSD_BTN_ADVANCED,
                 PLAYER_OSD_BTN_CLOSE_PLAYER,
@@ -1818,6 +1820,7 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_LIKE,
                 PLAYER_OSD_BTN_COIN,
                 PLAYER_OSD_BTN_FAV,
+                PLAYER_OSD_BTN_TO_VIEW,
                 PLAYER_OSD_BTN_LIST_PANEL,
                 PLAYER_OSD_BTN_SPONSOR_SUBMIT,
                 PLAYER_OSD_BTN_SKIP_SEGMENT,

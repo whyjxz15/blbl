@@ -2540,6 +2540,7 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_LIKE to "点赞",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_COIN to "投币",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_FAV to "收藏",
+                blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_TO_VIEW to "稍后再看",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_LIST_PANEL to "列表",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT to "提交空降片段",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_SKIP_SEGMENT to "跳过片段",
