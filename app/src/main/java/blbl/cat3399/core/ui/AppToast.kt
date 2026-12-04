@@ -18,6 +18,7 @@ import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import blbl.cat3399.R
+import blbl.cat3399.core.net.BiliClient
 
 object AppToast {
     private const val DURATION_SHORT_MS: Long = 2000L
@@ -59,10 +60,18 @@ object AppToast {
         view.isFocusable = false
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 
-        view.findViewById<ImageView>(R.id.iv_app_icon).setImageDrawable(
-            runCatching { root.context.applicationInfo.loadIcon(root.context.packageManager) }
-                .getOrElse { root.context.getDrawable(R.mipmap.ic_launcher) },
-        )
+        val iconView = view.findViewById<ImageView>(R.id.iv_app_icon)
+        if (BiliClient.prefs.toastShowAppIcon) {
+            iconView.setImageDrawable(
+                runCatching { root.context.applicationInfo.loadIcon(root.context.packageManager) }
+                    .getOrElse { root.context.getDrawable(R.mipmap.ic_launcher) },
+            )
+        } else {
+            // 隐藏图标但文字可用宽度按「有图标」时的排版预留（见下 maxWidth），
+            // 保证同一句话在开/关两种状态下的换行、省略位置完全一致
+            iconView.setImageDrawable(null)
+            iconView.visibility = View.GONE
+        }
 
         val tvText = view.findViewById<TextView>(R.id.tv_text)
         tvText.text = text
@@ -73,6 +82,8 @@ object AppToast {
         val iconPx = (screenWpx * 0.03f).toInt().coerceAtLeast(dp(root.context, 20f))
         val cardWpx = (screenWpx * 0.30f).toInt().coerceAtLeast(dp(root.context, 200f))
         tvText.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx.toFloat())
+        // 文字可用宽 = 卡片宽 - 左右内边距(16dp×2) - 图标位(3%屏宽) - 图标与文字间距(12dp)
+        tvText.maxWidth = cardWpx - 2 * dp(root.context, 16f) - iconPx - dp(root.context, 12f)
         view.findViewById<ImageView>(R.id.iv_app_icon).layoutParams =
             view.findViewById<ImageView>(R.id.iv_app_icon).layoutParams?.apply {
                 width = iconPx

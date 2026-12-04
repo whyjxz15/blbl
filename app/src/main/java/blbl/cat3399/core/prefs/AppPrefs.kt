@@ -1110,6 +1110,11 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_PERSISTENT_CLOCK, false)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_PERSISTENT_CLOCK, value).apply()
 
+    // 提示条卡片左侧是否显示应用图标；隐藏时文字排版与显示时保持一致（73 号⑦）
+    var toastShowAppIcon: Boolean
+        get() = prefs.getBoolean(KEY_TOAST_SHOW_APP_ICON, true)
+        set(value) = prefs.edit().putBoolean(KEY_TOAST_SHOW_APP_ICON, value).apply()
+
     // 播放器评论卡背景：false=纯黑（原样），true=跟随页面主题底色（73 号⑥）
     var playerCommentCardFollowTheme: Boolean
         get() = prefs.getBoolean(KEY_PLAYER_COMMENT_CARD_FOLLOW_THEME, false)
@@ -1650,6 +1655,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT = "player_persistent_bottom_progress_height"
         private const val KEY_PLAYER_PERSISTENT_CLOCK = "player_persistent_clock"
         private const val KEY_PLAYER_COMMENT_CARD_FOLLOW_THEME = "player_comment_card_follow_theme"
+        private const val KEY_TOAST_SHOW_APP_ICON = "toast_show_app_icon"
         private const val KEY_PLAYER_TOUCH_GESTURES_ENABLED = "player_touch_gestures_enabled"
         private const val KEY_PLAYER_VIDEOSHOT_PREVIEW_SIZE = "player_videoshot_preview_size"
         private const val KEY_PLAYER_AUDIO_BALANCE_LEVEL = "player_audio_balance_level"

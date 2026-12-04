@@ -12,6 +12,7 @@ enum class SettingId(
     ImageQuality("image_quality"),
     ThemePreset("theme_preset"),
     ApiSource("api_source"),
+    ToastShowAppIcon("toast_show_app_icon"),
     UserAgent("user_agent"),
     Ipv4OnlyEnabled("ipv4_only_enabled"),
     GaiaVgate("gaia_vgate"),

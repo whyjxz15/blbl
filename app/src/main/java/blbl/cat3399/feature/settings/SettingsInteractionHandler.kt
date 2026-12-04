@@ -930,6 +930,10 @@ class SettingsInteractionHandler(
                 evictNetworkConnections()
                 renderer.refreshSection(entry.id)
             }
+            SettingId.ToastShowAppIcon -> {
+                prefs.toastShowAppIcon = !prefs.toastShowAppIcon
+                renderer.refreshSection(entry.id)
+            }
             SettingId.GaiaVgate -> showGaiaVgateDialog(state.currentSectionIndex, entry.id)
             SettingId.ClearCache -> showClearCacheDialog(state.currentSectionIndex, entry.id)
             SettingId.ConfigTransfer -> showConfigTransferDialog()
