@@ -964,8 +964,7 @@ class LivePlayerActivity : BaseActivity() {
                 }
             }
 
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                binding.btnPlayPause.performClick()
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {                binding.btnPlayPause.performClick()
                 return true
             }
 
@@ -991,6 +990,16 @@ class LivePlayerActivity : BaseActivity() {
                     focusLastOsdControlOrFirst()
                     return true
                 }
+            }
+
+            KeyEvent.KEYCODE_CHANNEL_UP,
+            KeyEvent.KEYCODE_CHANNEL_DOWN,
+            -> {
+                // 频道键循环切换直播线路：上=上一条、下=下一条，到头绕回
+                if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
+                if (event.repeatCount > 0) return true
+                switchLineByChannel(delta = if (keyCode == KeyEvent.KEYCODE_CHANNEL_UP) -1 else 1)
+                return true
             }
         }
         if (isExitKey(keyCode)) {
@@ -2672,6 +2681,25 @@ class LivePlayerActivity : BaseActivity() {
             refreshSettings()
             requestStreamReload(initial = false)
         }
+    }
+
+    private fun switchLineByChannel(delta: Int) {
+        val lines = lastPlay?.lines.orEmpty()
+        if (lines.size < 2) return
+        val current = (session.lineOrder - 1).coerceIn(0, lines.lastIndex)
+        val next = (current + delta + lines.size) % lines.size
+        val picked = lines[next]
+        session =
+            if (isSignedLiveUrl(picked.url)) {
+                session.copy(lineOrder = picked.order)
+            } else {
+                // Explicitly picking an origin line allows retrying origin mode.
+                session.copy(lineOrder = picked.order, originFailCount = 0)
+            }
+        resetPlaybackRecoveryState()
+        refreshSettings()
+        requestStreamReload(initial = false)
+        AppToast.show(this, "线路 ${picked.order} / 共 ${lines.size}")
     }
 
     private fun showLineDialog() {
