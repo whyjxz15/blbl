@@ -77,6 +77,7 @@ import blbl.cat3399.feature.player.applyVideoFillMode
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.danmaku.DanmakuFontWeight
 import blbl.cat3399.feature.player.danmaku.DanmakuLaneDensity
+import blbl.cat3399.feature.player.danmaku.DanmakuKeywordFilter
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
 import blbl.cat3399.feature.player.engine.ExoPlayerEngine
 import blbl.cat3399.feature.player.engine.IjkPlayerPlugin
@@ -123,6 +124,7 @@ private object LivePlayerSettingKeys {
     const val DANMAKU_ALLOW_TOP = "danmaku_allow_top"
     const val DANMAKU_ALLOW_BOTTOM = "danmaku_allow_bottom"
     const val DANMAKU_ALLOW_COLOR = "danmaku_allow_color"
+    const val DANMAKU_KEYWORD_SHIELD = "danmaku_keyword_shield"
     const val DANMAKU_EMOJI = "danmaku_emoji"
 }
 
@@ -266,6 +268,8 @@ class LivePlayerActivity : BaseActivity() {
     private var messageClient: LiveMessageClient? = null
     private var liveDanmakuBaseUptimeMs: Long = 0L
     private var liveSettingsMenu = LiveSettingsMenu.ROOT
+    private var liveKeywordBlockedPending = 0
+    private var liveKeywordStatsLastToastMs = 0L
     private var liveDanmakuLastAppendMs: Int = Int.MIN_VALUE
     private var temporarySuperChatPreviewStarted = false
 
@@ -1263,6 +1267,10 @@ class LivePlayerActivity : BaseActivity() {
                     LivePlayerSettingKeys.DANMAKU_ALLOW_TOP -> toggleLiveDanmakuAllow { copy(allowTop = !allowTop) }
                     LivePlayerSettingKeys.DANMAKU_ALLOW_BOTTOM -> toggleLiveDanmakuAllow { copy(allowBottom = !allowBottom) }
                     LivePlayerSettingKeys.DANMAKU_ALLOW_COLOR -> toggleLiveDanmakuAllow { copy(allowColor = !allowColor) }
+                    LivePlayerSettingKeys.DANMAKU_KEYWORD_SHIELD -> {
+                        BiliClient.prefs.danmakuKeywordShieldEnabled = !BiliClient.prefs.danmakuKeywordShieldEnabled
+                        refreshSettings()
+                    }
                     LivePlayerSettingKeys.DANMAKU_EMOJI -> {
                         BiliClient.prefs.danmakuLiveRoomEmotes = !BiliClient.prefs.danmakuLiveRoomEmotes
                         refreshSettings()
@@ -1416,6 +1424,7 @@ class LivePlayerActivity : BaseActivity() {
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_TOP, title = "允许顶部悬停弹幕", subtitle = dan.allowTop.liveOnOff()),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, title = "允许底部悬停弹幕", subtitle = dan.allowBottom.liveOnOff()),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_COLOR, title = "允许彩色弹幕", subtitle = dan.allowColor.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_KEYWORD_SHIELD, title = "弹幕关键词屏蔽", subtitle = liveKeywordShieldSubtitle()),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_EMOJI, title = "直播弹幕表情图", subtitle = BiliClient.prefs.danmakuLiveRoomEmotes.liveOnOff()),
                     )
                 }
@@ -1430,6 +1439,12 @@ class LivePlayerActivity : BaseActivity() {
         BiliClient.prefs.danmakuAllowBottom = session.danmaku.allowBottom
         BiliClient.prefs.danmakuAllowColor = session.danmaku.allowColor
         refreshSettings()
+    }
+
+    private fun liveKeywordShieldSubtitle(): String {
+        if (!BiliClient.prefs.danmakuKeywordShieldEnabled) return "关"
+        val rules = DanmakuKeywordFilter.rulesFromPrefs(BiliClient.prefs) ?: return "开（无规则）"
+        return "开（${rules.ruleCount} 条规则）"
     }
 
     private fun liveStreamModeLabel(mode: BiliApi.LiveStreamMode): String =
@@ -2762,7 +2777,23 @@ class LivePlayerActivity : BaseActivity() {
             val rgb = d.color and 0xFFFFFF
             if (rgb != 0 && rgb != 0xFFFFFF) return
         }
+        val keywordRules = DanmakuKeywordFilter.rulesFromPrefs(BiliClient.prefs)
+        if (keywordRules != null && DanmakuKeywordFilter.blocks(d.text, keywordRules)) {
+            recordLiveKeywordBlocked()
+            return
+        }
         binding.danmakuView.appendDanmakus(listOf(d), maxItems = 2000, alreadySorted = true)
+    }
+
+    private fun recordLiveKeywordBlocked() {
+        liveKeywordBlockedPending++
+        if (!BiliClient.prefs.danmakuShieldStatsEnabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - liveKeywordStatsLastToastMs >= 5_000L) {
+            AppToast.show(this, "已屏蔽弹幕 ${liveKeywordBlockedPending} 条")
+            liveKeywordBlockedPending = 0
+            liveKeywordStatsLastToastMs = now
+        }
     }
 
     private fun loadInitialSuperChats(roomId: Long) {

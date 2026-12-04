@@ -567,6 +567,11 @@ class SettingsRenderer(
                     SettingEntry(SettingId.DanmakuAllowSpecial, "允许特殊弹幕", if (prefs.danmakuAllowSpecial) "开" else "关", null),
                     SettingEntry(SettingId.DanmakuAiShieldEnabled, "智能云屏蔽", if (prefs.danmakuAiShieldEnabled) "${prefs.danmakuAiShieldLevel.coerceIn(1, 10)}" else "0", "由下项决定网页端弹幕屏蔽（关键词、正则、用户ID、智能屏蔽）是否叠加进本机，取两边等级更大的生效"),
                     SettingEntry(SettingId.DanmakuFollowBiliShield, "跟随B站网页端弹幕屏蔽", if (prefs.danmakuFollowBiliShield) "开" else "关", null),
+                    SettingEntry(SettingId.DanmakuKeywordShieldEnabled, "弹幕关键词屏蔽", if (prefs.danmakuKeywordShieldEnabled) "开" else "关", "包含=含词即屏蔽；完全匹配=整条相同才屏蔽；词表在下面三项编辑，视频直播生效"),
+                    SettingEntry(SettingId.DanmakuKeywordInclude, "屏蔽词·包含", "${prefs.danmakuKeywordInclude.lines().count { it.isNotBlank() }} 条", "每行一个关键词，弹幕包含即屏蔽（不区分大小写）"),
+                    SettingEntry(SettingId.DanmakuKeywordExact, "屏蔽词·完全匹配", "${prefs.danmakuKeywordExact.lines().count { it.isNotBlank() }} 条", "每行一个关键词，弹幕整条相同才屏蔽（不区分大小写）"),
+                    SettingEntry(SettingId.DanmakuKeywordRegex, "屏蔽词·正则", "${prefs.danmakuKeywordRegex.lines().count { it.isNotBlank() }} 条", "每行一条正则表达式，非法正则会被跳过"),
+                    SettingEntry(SettingId.DanmakuShieldStatsEnabled, "屏蔽统计", if (prefs.danmakuShieldStatsEnabled) "开" else "关", "开启后屏蔽发生时提示被屏蔽数量"),
                 )
 
             "关于应用" ->

@@ -1310,6 +1310,61 @@ class SettingsInteractionHandler(
                 renderer.refreshSection(entry.id)
             }
 
+            SettingId.DanmakuKeywordShieldEnabled -> {
+                prefs.danmakuKeywordShieldEnabled = !prefs.danmakuKeywordShieldEnabled
+                renderer.refreshSection(entry.id)
+            }
+
+            SettingId.DanmakuKeywordInclude -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "屏蔽词·包含",
+                    initial = prefs.danmakuKeywordInclude,
+                    hint = "每行一个关键词",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                ),
+                    onPositive = { text ->
+                    prefs.danmakuKeywordInclude = text
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.DanmakuKeywordExact -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "屏蔽词·完全匹配",
+                    initial = prefs.danmakuKeywordExact,
+                    hint = "每行一个关键词",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                ),
+                    onPositive = { text ->
+                    prefs.danmakuKeywordExact = text
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.DanmakuKeywordRegex -> {
+                AppPopup.input(
+                    context = activity,
+                    title = "屏蔽词·正则",
+                    initial = prefs.danmakuKeywordRegex,
+                    hint = "每行一条正则表达式",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                ),
+                    onPositive = { text ->
+                    prefs.danmakuKeywordRegex = text
+                    renderer.refreshSection(entry.id)
+                }
+            }
+
+            SettingId.DanmakuShieldStatsEnabled -> {
+                prefs.danmakuShieldStatsEnabled = !prefs.danmakuShieldStatsEnabled
+                renderer.refreshSection(entry.id)
+            }
+
             SettingId.DanmakuShowHighLikeIcon -> {
                 prefs.danmakuShowHighLikeIcon = !prefs.danmakuShowHighLikeIcon
                 renderer.refreshSection(entry.id)
