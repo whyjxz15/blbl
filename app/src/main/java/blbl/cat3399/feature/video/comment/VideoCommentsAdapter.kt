@@ -17,8 +17,8 @@ import blbl.cat3399.R
 import blbl.cat3399.core.emote.EmoteSpannable
 import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
+import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.note.NoteImageRepository
-import blbl.cat3399.core.prefs.BiliClient
 import blbl.cat3399.core.ui.DpadItemKeyHandler
 import blbl.cat3399.core.ui.ThemeColor
 import blbl.cat3399.core.ui.cloneInUserScale
