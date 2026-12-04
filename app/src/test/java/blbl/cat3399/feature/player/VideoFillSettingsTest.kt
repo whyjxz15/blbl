@@ -192,6 +192,7 @@ class VideoFillSettingsTest {
         subtitleTextSizeSp = 26f,
         subtitleBottomPaddingFraction = 0.16f,
         subtitleBackgroundOpacity = 0.1f,
+        subtitleOffsetMs = 0,
         audioBalanceLevel = AudioBalanceLevel.Off,
         persistentBottomProgressEnabled = true,
         danmaku = LivePlayerActivity.LiveSession().danmaku,
