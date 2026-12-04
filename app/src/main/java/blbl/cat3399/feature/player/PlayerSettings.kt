@@ -19,7 +19,6 @@ import blbl.cat3399.core.prefs.VideoFillMode
 import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.feature.player.danmaku.DanmakuFontWeight
-import blbl.cat3399.feature.player.danmaku.DanmakuKeywordFilter
 import blbl.cat3399.feature.player.danmaku.DanmakuLaneDensity
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
@@ -57,7 +56,6 @@ internal object PlayerSettingKeys {
     const val DANMAKU_FONT_WEIGHT = "danmaku_font_weight"
     const val DANMAKU_LANE_DENSITY = "danmaku_lane_density"
     const val DANMAKU_FOLLOW_BILI_SHIELD = "danmaku_follow_bili_shield"
-    const val DANMAKU_KEYWORD_SHIELD = "danmaku_keyword_shield"
     const val DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
     const val DANMAKU_MERGE_DUPLICATE = "danmaku_merge_duplicate"
     const val DANMAKU_AI_SHIELD_ENABLED = "danmaku_ai_shield_enabled"
@@ -374,12 +372,6 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
                 updateDanmaku = { copy(followBiliShield = it) },
                 syncToGlobal = { danmakuFollowBiliShield = it },
             )
-        PlayerSettingKeys.DANMAKU_KEYWORD_SHIELD -> {
-            BiliClient.prefs.danmakuKeywordShieldEnabled = !BiliClient.prefs.danmakuKeywordShieldEnabled
-            (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.let {
-                refreshSettings(it, PlayerSettingKeys.DANMAKU_KEYWORD_SHIELD)
-            }
-        }
         PlayerSettingKeys.DANMAKU_SHOW_HIGH_LIKE_ICON ->
             applyDanmakuSettingValue(
                 value = !session.danmaku.showHighLikeIcon,
@@ -579,15 +571,7 @@ private fun PlayerActivity.buildDanmakuSettingsItems(): List<PlayerSettingsAdapt
         settingItem(PlayerSettingKeys.DANMAKU_ALLOW_SPECIAL, "允许特殊弹幕", session.danmaku.allowSpecial.switchText()),
         settingItem(PlayerSettingKeys.DANMAKU_AI_SHIELD_ENABLED, "智能云屏蔽", if (session.danmaku.aiShieldEnabled) "${session.danmaku.aiShieldLevel.coerceIn(1, 10)}" else "0"),
         settingItem(PlayerSettingKeys.DANMAKU_FOLLOW_BILI_SHIELD, "跟随B站网页端弹幕屏蔽", session.danmaku.followBiliShield.switchText()),
-        settingItem(PlayerSettingKeys.DANMAKU_KEYWORD_SHIELD, "弹幕关键词屏蔽", danmakuKeywordShieldSubtitle()),
     )
-}
-
-private fun danmakuKeywordShieldSubtitle(): String {
-    val prefs = BiliClient.prefs
-    if (!prefs.danmakuKeywordShieldEnabled) return "关"
-    val rules = DanmakuKeywordFilter.rulesFromPrefs(prefs) ?: return "开（无规则）"
-    return "开（${rules.ruleCount} 条规则）"
 }
 
 private fun PlayerActivity.playerEngineSubtitle(): String {
