@@ -21,7 +21,7 @@
 | [xiangagou163/blbl](https://github.com/xiangagou163/blbl) | main | `cd09bd9` | 4 | cherry-pick | 4 |
 | [juning98/blbl](https://github.com/juning98/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
 | [sdy-17/blbl](https://github.com/sdy-17/blbl) | main | `cd09bd9` | 4 | cherry-pick | 2 |
-| [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 2 |
+| [jadylc/blbl](https://github.com/jadylc/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 4 |
 | [xmbl4399/blbl-Bangumi](https://github.com/xmbl4399/blbl-Bangumi) | main | `cd09bd9` | 4 | 手动 | 2 |
 | [Adonis511/blbl](https://github.com/Adonis511/blbl) | main | `f02eeea` | 56 ‡ | cherry-pick | 1 |
 | [souno-io/blbl](https://github.com/souno-io/blbl) | main | `cd09bd9` | 4 | cherry-pick | 1 |
@@ -193,8 +193,10 @@
 
 | # | 功能 | 状态 |
 |---|---|---|
-| 17 | 播放器里加入稍后再看 | 已搬（本地未推，见按来源 `55434e1`） |
+| 17 | 播放器里加入稍后再看 | 已搬（`55434e1`） |
 | 54 | 一键清除 Cookie | 不做（编号占坑；复核无此功能，2026-12-06 删） |
+| 70 | 连按快进逐级加速、长按快进（倍率加速档）速度爬升 | 搁置（2026-12-07 用户拍板；细节见按功能 70，做时要大改：最大倍率和交互都要改） |
+| 71 | 分类页分区翻页 | 确定（待搬） |
 
 ## xmbl4399/blbl-Bangumi
 
