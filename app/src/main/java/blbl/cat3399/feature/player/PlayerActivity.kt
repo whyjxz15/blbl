@@ -81,6 +81,8 @@ import blbl.cat3399.core.ui.FocusReturn
 import blbl.cat3399.core.ui.FocusTreeUtils
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.core.ui.dispatchToDpadItemKeyHandler
+import blbl.cat3399.core.ui.popup.AppPopup
+import blbl.cat3399.core.ui.popup.PopupHandle
 import blbl.cat3399.core.ui.popup.PopupHost
 import blbl.cat3399.core.util.Format as BlblFormat
 import blbl.cat3399.feature.my.BangumiDetailActivity
@@ -368,6 +370,7 @@ class PlayerActivity : BaseActivity() {
     private var playUrlAutoRefreshJob: kotlinx.coroutines.Job? = null
     private var playUrlAutoRefreshToken: Int = 0
     private var playUrlAutoRefreshLastReloadAtElapsedMs: Long = 0L
+    private var playbackErrorDialog: PopupHandle? = null
 
     internal var currentVideoShot: VideoShot? = null
     internal var videoShotImageCache: VideoShotImageCache? = null
@@ -393,6 +396,41 @@ class PlayerActivity : BaseActivity() {
                 "exitCleanup=${if (exitCleanupRequested) 1 else 0} releaseOnStop=${if (decoderReleaseRequestedOnStop) 1 else 0} type=$errorLabel",
         )
         return true
+    }
+
+    /** 播放失败弹窗：给「重试 / 退出播放器」两个出口，替代原来的错误 toast（20 号，bnbn）。 */
+    private fun showPlaybackFailureDialog(message: String) {
+        if (isPlayerTeardownInProgress()) return
+        if (playbackErrorDialog?.isShowing == true) return
+        playbackErrorDialog =
+            AppPopup.confirm(
+                context = this,
+                title = "播放失败",
+                message = message,
+                positiveText = "重试",
+                negativeText = "退出播放器",
+                onPositive = { retryPlaybackAfterFailure() },
+                onNegative = {
+                    requestExitCleanup(reason = "playback_error_exit")
+                    finish()
+                },
+                onDismiss = { playbackErrorDialog = null },
+            )
+    }
+
+    private fun retryPlaybackAfterFailure() {
+        if (currentBvid.isBlank() || currentCid <= 0L) {
+            requestExitCleanup(reason = "playback_error_retry_invalid")
+            finish()
+            return
+        }
+        AppToast.show(this, "正在重试…")
+        reloadStream(keepPosition = true, resetConstraints = true, autoPlay = true)
+    }
+
+    private fun dismissPlaybackFailureDialog() {
+        playbackErrorDialog?.dismiss()
+        playbackErrorDialog = null
     }
 
     private fun exitTraceStart(trigger: String) {
@@ -1043,11 +1081,13 @@ class PlayerActivity : BaseActivity() {
                             }
                         }
                         if (playbackRecovery?.waiting == true) playbackRecovery?.fail()
-                        else AppToast.show(this@PlayerActivity, "播放失败：${playbackException.errorCodeName}")
+                        else showPlaybackFailureDialog(
+                            playbackFailureTip(error = playbackException, httpStatusCode = httpCode),
+                        )
                         return
                     }
                     if (playbackRecovery?.waiting == true) playbackRecovery?.fail()
-                    else AppToast.showLong(this@PlayerActivity, "播放失败：${error.message ?: "未知错误"}")
+                    else showPlaybackFailureDialog(playbackFailureTip(error))
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1079,6 +1119,7 @@ class PlayerActivity : BaseActivity() {
                             else -> playbackState.toString()
                         }
                     trace?.log("player:state", "state=$state pos=${engine.currentPosition}ms buf=${engine.bufferedPosition}ms rebuf=${debug.rebufferCount} cdn=${debug.videoTransferHost.orEmpty()}/${debug.audioTransferHost.orEmpty()}")
+                    if (playbackState == Player.STATE_READY) dismissPlaybackFailureDialog()
                     if (debug.lastPlaybackState == Player.STATE_BUFFERING && playbackState != Player.STATE_BUFFERING) {
                         val durMs = bufferingOverlayController.bufferingDurationMs()
                         val spd = bufferingOverlayController.currentSpeedBytesPerSecond()
@@ -1134,6 +1175,7 @@ class PlayerActivity : BaseActivity() {
                     if (traceFirstFrameLogged) return
                     traceFirstFrameLogged = true
                     trace?.log("ijk:firstFrame", "pos=${engine.currentPosition}ms")
+                    dismissPlaybackFailureDialog()
                 }
 
                 override fun onPlaylistItemTransition() {
@@ -3496,7 +3538,7 @@ class PlayerActivity : BaseActivity() {
                 if (!isCurrent()) return@launch
                 AppLog.e("Player", "reloadStream failed", t)
                 if (!handlePlayUrlErrorIfNeeded(t)) {
-                    AppToast.show(this@PlayerActivity, "切换失败：${t.message?.takeIf { it.isNotBlank() } ?: "未知错误"}")
+                    AppToast.showLong(this@PlayerActivity, playbackFailureTip(t))
                 }
             }
         }

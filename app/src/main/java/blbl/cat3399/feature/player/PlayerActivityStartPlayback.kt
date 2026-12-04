@@ -71,14 +71,7 @@ private suspend fun <T> runSuspendCatchingNonCancellation(block: suspend () -> T
         Result.failure(throwable)
     }
 
-private fun PlayerActivity.startPlaybackFailureMessage(throwable: Throwable): String {
-    val apiError = throwable as? BiliApiException
-    return when {
-        apiError?.apiCode == -404 -> "当前视频暂时无法播放（接口返回 -404）"
-        !throwable.message.isNullOrBlank() -> "加载播放信息失败：${throwable.message}"
-        else -> "加载播放信息失败：未知错误"
-    }
-}
+private fun PlayerActivity.startPlaybackFailureMessage(throwable: Throwable): String = playbackFailureTip(throwable)
 
 private fun PlayerActivity.finishAfterStartPlaybackFailure(throwable: Throwable) {
     if (isFinishing || isDestroyed) return
