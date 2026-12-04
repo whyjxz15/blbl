@@ -33,7 +33,7 @@
 | 3 | 默认倍速跟随 UP 主 | y3881811 † | 已搬 | 【已搬：`df17e21（playurl 的 speed 字段直读进 VideoPlayStream.recommendedSpeed，0.25–4.0 内生效）`】 | |
 | 4 | 长按加速松手后保持倍速，按左键恢复 | bswy311 | 确定 | 【已搬：`c3d9324`（来源提交 `b3ac2f8`，带 `PlayerHoldSpeedModesTest`）】 |
 | 5 | 进度条灵敏度 | bnbn ‡ | 确定 | 【侦察 2026-12-07：bnbn `deddef7`（「进度条点按次数设置」，ControlsSeek/PlayerSettings/设置三项，81 行；与 70 号点按加速无关，语义待细读 diff）】 |
-| 6 | 字幕提前 / 延后 | MyMaskKing ‡ | 确定 | 【侦察 2026-12-07：MyMaskKing `c7bc171` 的「字幕时间轴校准」部分（PlaybackSettingChoices/PlayerSettings +47/PlayerTextFormats/ExoPlayerEngine；同提交还带媒体会话=我们已搬的 68 号，要拆开只拿字幕校准）】 |
+| 6 | 字幕提前 / 延后 | MyMaskKing ‡ | 已搬 | 【已搬：`3142652`（取自 `c7bc171` 的字幕偏移部分；同提交的媒体会话 mediaTitle 没搬——68 号已原样搬过，它的媒体标题展示另议）。字幕设置菜单新增「字幕时间轴」：25 档选择（无偏移 / ±100ms…±10s，负=提前、正=延后），即时生效（重建 VTT 缓存后重载流保位置，文件名带偏移量防旧缓存），跟随「播放器设置应用到全局」；底层=pref subtitle_offset_ms（±10s 钳制）+ buildWebVtt 整体平移 + 引擎切换 JSON 保留。单元测试：无可参照，未补】 |
 | 7 | 画面填充模式 | juning98 | 已搬 | 【已搬：`9408c80`（原比例适应/等比铺满/拉伸铺满，ExoPlayer 与 IJK 都生效；设置页默认值 + 播放页齿轮菜单临时切换，切内核保留；字幕挂在播放视口上不被裁切）】 |
 | 8 | 播放器屏幕方向 | y3881811 † | 已搬 | 【已搬：`df17e21（PlayerOrientationMode：自动/竖屏/横屏/锁定，进播放器时应用）`】 | |
 | 9 | 隧道播放模式 | y3881811 † | 已搬 | 【已搬：`df17e21（ExoPlayer DefaultTrackSelector.setTunnelingEnabled，切换后重新进播放生效）`】 | |
