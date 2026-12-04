@@ -612,7 +612,11 @@ private fun PlayerActivity.restartForEngineSwitch(picked: PlayerEngineKind) {
 
 internal fun PlayerActivity.showPlayerEngineDialog() {
     val currentKind = player?.kind ?: session.engineKind
-    val items = listOf("ExoPlayer", "IjkPlayer")
+    val items =
+        listOf(
+            "ExoPlayer（支持字幕、杜比音轨、换画质不卡顿）",
+            "IjkPlayer（不支持字幕，部分视频不能播，备用）",
+        )
     val checked = if (currentKind == PlayerEngineKind.IjkPlayer) 1 else 0
     showSettingsSingleChoiceDialog(
         title = "播放器内核",
