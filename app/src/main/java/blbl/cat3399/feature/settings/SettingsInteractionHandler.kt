@@ -1152,9 +1152,9 @@ class SettingsInteractionHandler(
                 val options =
                     listOf(
                         AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_MANUAL to "手动选择",
+                        AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_WATCH_LATER to "添加到稍后再看",
                         AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_VIDEO_DISLIKE to "对视频不感兴趣",
                         AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_UP_DISLIKE to "对UP主不感兴趣",
-                        AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_OPEN_UP to "进入UP主页",
                         AppPrefs.VIDEO_CARD_LONG_PRESS_ACTION_DISMISS to "不感兴趣",
                     )
                 showChoiceDialog(

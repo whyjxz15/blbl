@@ -251,9 +251,9 @@ class VideoCardAdapter(
                 true
             }
 
-            VideoCardConfiguredLongPressAction.OPEN_UP -> {
+            VideoCardConfiguredLongPressAction.WATCH_LATER -> {
                 delegate.manualActions(item, position)
-                    .firstOrNull { it.id == VideoCardQuickActionId.OPEN_UP }
+                    .firstOrNull { it.id == VideoCardQuickActionId.WATCH_LATER }
                     ?.let { delegate.onActionSelected(item, position, it) }
                 true
             }

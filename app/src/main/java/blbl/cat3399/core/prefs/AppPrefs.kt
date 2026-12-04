@@ -1517,9 +1517,9 @@ class AppPrefs(context: Context) {
         const val MAIN_BACK_FOCUS_SCHEME_C = "C"
 
         const val VIDEO_CARD_LONG_PRESS_ACTION_MANUAL = "manual"
+        const val VIDEO_CARD_LONG_PRESS_ACTION_WATCH_LATER = "watch_later"
         const val VIDEO_CARD_LONG_PRESS_ACTION_VIDEO_DISLIKE = "video_dislike"
         const val VIDEO_CARD_LONG_PRESS_ACTION_UP_DISLIKE = "up_dislike"
-        const val VIDEO_CARD_LONG_PRESS_ACTION_OPEN_UP = "open_up"
         const val VIDEO_CARD_LONG_PRESS_ACTION_DISMISS = "dismiss"
 
         private const val KEY_DISCLAIMER_ACCEPTED = "disclaimer_accepted"
@@ -1773,9 +1773,9 @@ class AppPrefs(context: Context) {
 
         fun normalizeVideoCardLongPressAction(value: String?): String {
             return when (value?.trim()) {
+                VIDEO_CARD_LONG_PRESS_ACTION_WATCH_LATER -> VIDEO_CARD_LONG_PRESS_ACTION_WATCH_LATER
                 VIDEO_CARD_LONG_PRESS_ACTION_VIDEO_DISLIKE -> VIDEO_CARD_LONG_PRESS_ACTION_VIDEO_DISLIKE
                 VIDEO_CARD_LONG_PRESS_ACTION_UP_DISLIKE -> VIDEO_CARD_LONG_PRESS_ACTION_UP_DISLIKE
-                VIDEO_CARD_LONG_PRESS_ACTION_OPEN_UP -> VIDEO_CARD_LONG_PRESS_ACTION_OPEN_UP
                 VIDEO_CARD_LONG_PRESS_ACTION_DISMISS -> VIDEO_CARD_LONG_PRESS_ACTION_DISMISS
                 else -> VIDEO_CARD_LONG_PRESS_ACTION_MANUAL
             }
