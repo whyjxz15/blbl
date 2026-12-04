@@ -151,6 +151,12 @@ internal class VideoCommentsPanelController(
 
     fun isThreadVisible(): Boolean = views.thread.visibility == View.VISIBLE
 
+    /** 切换「评论卡背景」设置后立即重刷已绑定卡片的背景色（73 号⑥）。 */
+    fun refreshCommentCardBackdrops() {
+        (views.comments.adapter as? VideoCommentsAdapter)?.notifyDataSetChanged()
+        (views.thread.adapter as? VideoCommentsAdapter)?.notifyDataSetChanged()
+    }
+
     fun isImageViewerVisible(): Boolean = imageViewer?.isVisible() == true
 
     fun dispatchImageViewerKeyEvent(event: KeyEvent): Boolean =

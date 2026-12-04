@@ -51,6 +51,7 @@ internal object PlayerSettingKeys {
     const val SUBTITLE_OFFSET = "subtitle_offset"
     const val DANMAKU_MENU = "danmaku_menu"
     const val SLEEP_TIMER = "sleep_timer"
+    const val COMMENT_CARD_BACKDROP = "comment_card_backdrop"
     const val DANMAKU_ENABLED = "danmaku_enabled"
     const val DANMAKU_SPEED = "danmaku_speed"
     const val DANMAKU_OPACITY = "danmaku_opacity"
@@ -374,6 +375,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
         PlayerSettingKeys.SUBTITLE_OFFSET -> showSubtitleOffsetDialog()
         PlayerSettingKeys.DANMAKU_MENU -> showDanmakuSettingsMenu()
         PlayerSettingKeys.SLEEP_TIMER -> showSleepTimerDialog()
+        PlayerSettingKeys.COMMENT_CARD_BACKDROP -> showCommentCardBackdropDialog()
         PlayerSettingKeys.DANMAKU_ENABLED -> setDanmakuEnabled(!session.danmaku.enabled)
 
         PlayerSettingKeys.DANMAKU_SPEED -> showDanmakuSpeedDialog()
@@ -477,6 +479,25 @@ private fun PlayerActivity.sleepTimerSubtitle(): String {
     val minutes = BiliClient.prefs.sleepTimerMinutes
     if (minutes <= 0) return "关"
     return if (minutes >= 60) "${minutes / 60} 小时 ${minutes % 60} 分".replace(" 0 分", "") else "$minutes 分钟"
+}
+
+// 评论卡背景：纯黑（原样）/ 跟随主题色；改完立即刷新已绑定的评论卡（73 号⑥）
+internal fun PlayerActivity.commentCardBackdropSubtitle(): String =
+    if (BiliClient.prefs.playerCommentCardFollowTheme) "跟随主题色" else "纯黑"
+
+internal fun PlayerActivity.showCommentCardBackdropDialog() {
+    val choices = listOf(false, true)
+    val labels = listOf("纯黑", "跟随主题色")
+    val currentIndex = choices.indexOf(BiliClient.prefs.playerCommentCardFollowTheme).coerceAtLeast(0)
+    showSettingsSingleChoiceDialog(
+        title = "评论卡背景",
+        items = labels,
+        checkedIndex = currentIndex,
+    ) { which, _ ->
+        BiliClient.prefs.playerCommentCardFollowTheme = choices.getOrNull(which) ?: false
+        videoCommentsController?.refreshCommentCardBackdrops()
+        refreshSettingsPanel()
+    }
 }
 
 internal fun PlayerActivity.showSleepTimerDialog() {
@@ -588,6 +609,7 @@ private fun PlayerActivity.buildRootSettingsItems(
         subtitleSupported.takeIf { it }?.let { settingItem(PlayerSettingKeys.SUBTITLE_MENU, "字幕设置", ">") },
         settingItem(PlayerSettingKeys.DANMAKU_MENU, "弹幕设置", ">"),
         settingItem(PlayerSettingKeys.SLEEP_TIMER, "定时关闭", sleepTimerSubtitle()),
+        settingItem(PlayerSettingKeys.COMMENT_CARD_BACKDROP, "评论卡背景", commentCardBackdropSubtitle()),
         settingItem(PlayerSettingKeys.AUDIO_BALANCE, "音量均衡", session.audioBalanceLevel.label),
         settingItem(
             PlayerSettingKeys.PERSISTENT_BOTTOM_PROGRESS,

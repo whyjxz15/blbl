@@ -109,6 +109,7 @@ class UpDetailActivity : BaseActivity() {
     private var archiveGridController: DpadGridController? = null
     private var focusListener: android.view.ViewTreeObserver.OnGlobalFocusChangeListener? = null
     private var didRequestInitialTab0Focus: Boolean = false
+    private var archiveSortOrder = "pubdate" // "pubdate" = 按发布时间, "click" = 按播放量
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -132,6 +133,7 @@ class UpDetailActivity : BaseActivity() {
         setupAppBar()
         setupAdapters()
         setupTabs()
+        setupSortButton()
 
         binding.recycler.setHasFixedSize(true)
         (binding.recycler.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
@@ -414,9 +416,34 @@ class UpDetailActivity : BaseActivity() {
         }
     }
 
+    private fun setupSortButton() {
+        // 排序栏只在「投稿」页显示；首帧布局后再断言一次可见性，防止布局回写把它藏掉
+        applySortBarVisibility()
+        binding.btnSortOrder.text =
+            if (archiveSortOrder == "pubdate") "按发布时间排序" else "按播放量排序"
+        binding.btnSortOrder.setOnClickListener {
+            val next = if (archiveSortOrder == "pubdate") "click" else "pubdate"
+            archiveSortOrder = next
+            binding.btnSortOrder.text =
+                if (next == "pubdate") "按发布时间排序" else "按播放量排序"
+            resetAndLoadArchive()
+        }
+        binding.llSortBar.postIfAlive(isAlive = { !isFinishing && !isDestroyed }) {
+            applySortBarVisibility()
+        }
+    }
+
+    private fun applySortBarVisibility() {
+        binding.llSortBar.isVisible = (currentTab == UpTab.ARCHIVE)
+    }
+
     private fun switchTab(next: UpTab) {
-        if (currentTab == next) return
+        if (currentTab == next) {
+            applySortBarVisibility()
+            return
+        }
         currentTab = next
+        applySortBarVisibility()
         // Tab switching can be triggered by focus changes while RecyclerView is recycling children
         // (e.g. during generic motion scroll). Switching adapter/layout manager synchronously at that
         // moment can crash with "Cannot call removeView(At) within removeView(At)".
@@ -690,6 +717,7 @@ class UpDetailActivity : BaseActivity() {
                         mid = mid,
                         pn = targetPage,
                         ps = 30,
+                        order = archiveSortOrder,
                     )
                 if (token != archiveRequestToken) return@launch
 
@@ -1251,7 +1279,7 @@ class UpDetailActivity : BaseActivity() {
             hasMoreProvider = { !archiveEndReached },
         ) { pageNum ->
             val targetPage = pageNum.coerceAtLeast(1)
-            val page = BiliApi.spaceArcSearchPage(mid = mid, pn = targetPage, ps = 30)
+            val page = BiliApi.spaceArcSearchPage(mid = mid, pn = targetPage, ps = 30, order = archiveSortOrder)
             VideoCardPlaylistPage(
                 cards = page.items,
                 nextCursor = targetPage + 1,

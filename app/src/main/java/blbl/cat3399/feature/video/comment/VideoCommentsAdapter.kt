@@ -18,7 +18,9 @@ import blbl.cat3399.core.emote.EmoteSpannable
 import blbl.cat3399.core.image.ImageLoader
 import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.note.NoteImageRepository
+import blbl.cat3399.core.prefs.BiliClient
 import blbl.cat3399.core.ui.DpadItemKeyHandler
+import blbl.cat3399.core.ui.ThemeColor
 import blbl.cat3399.core.ui.cloneInUserScale
 import blbl.cat3399.core.ui.setDpadItemKeyHandler
 import blbl.cat3399.core.util.Format
@@ -157,7 +159,14 @@ internal class VideoCommentsAdapter(
             rootClickFromTouch = false
             val ctx = binding.root.context
             val previewUserColor = ContextCompat.getColor(ctx, R.color.blbl_blue)
-            binding.root.setCardBackgroundColor(ContextCompat.getColor(ctx, android.R.color.black))
+            // 评论卡背景：默认纯黑（原样），开了「评论卡背景=跟随主题色」后跟随页面主题底色（73 号⑥）
+            binding.root.setCardBackgroundColor(
+                if (BiliClient.prefs.playerCommentCardFollowTheme) {
+                    ThemeColor.resolve(ctx, blbl.cat3399.R.attr.blblPageBackdrop, android.R.color.black)
+                } else {
+                    ContextCompat.getColor(ctx, android.R.color.black)
+                },
+            )
 
             binding.tvContextTag.text = item.contextTag.orEmpty()
             binding.tvContextTag.visibility = if (item.contextTag.isNullOrBlank()) View.GONE else View.VISIBLE
