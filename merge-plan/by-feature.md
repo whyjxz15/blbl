@@ -58,7 +58,7 @@
 |---|---|---|---|---|
 | 18 | 自定义 CDN | y3881811 † | 已搬 | 【已搬：`30dfd52（固定 upos 节点+完全覆盖；自定义节点每行一个追加候选；允许家用 CDN 默认屏蔽 mcdn；不做并发/分块）`】 | 只做固定 upos 节点、自定义节点、允许家用 CDN；不做并发连接数、分块大小（只有开关） |
 | 19 | 网速慢时自动降清晰度并提示 | bnbn ‡ | 确定 | y3881811 的「卡顿自动降画质」只有开关，不用 【侦察 2026-12-07：候选 bnbn `b71848e`/`8c532c1`（player buffering），待细读】 |
-| 20 | 播放失败时分类说明原因 | bnbn ‡ | 确定 | 【侦察 2026-12-07：bnbn `b71848e`（含 `PlayerPlaybackFailureTipsTest` 69 行测试=20 号本体强信号），待细读】 |
+| 20 | 播放失败时分类说明原因 | bnbn ‡ | 已搬 | 【已搬：`c3610e6`（取自 `b71848e`）。新增 PlayerPlaybackFailureTips：B 站 API 码（-404 下架/地区、-403/-10403 地区版权、87007/87008 会员付费、-412/-352 风控）、ExoPlayer 错误码（网络/HTTP 状态 401-599/解析/解码/DRM/落后直播窗口/超时）、IjkPlayer FFmpeg 码（-1004/-1007/-1010/-110）→ 具体人话提示。接线：onPlayerError 兜底 toast→「播放失败」弹窗（重试=reloadStream 保位置重置约束/退出播放器），STATE_READY 与 IJK 首帧自动关弹窗，reloadStream 失败 toast→playbackFailureTip，开播失败弹窗文案→playbackFailureTip（替换原 startPlaybackFailureMessage 三行）。单元测试 PlayerPlaybackFailureTipsTest 4 个照搬。b71848e 同提交的 playUrlParams qn 127→980 改动没搬（他们自己的决定）】 |
 | 21 | 切清晰度失败时说明原因 | Bais233 | 已搬 | 【已搬：`0e8cbba`（取自 `6685933`，路径同款未受其包名改动影响）。selectVideoQuality 从 Boolean 改为 QualitySelectResult 枚举（ACCEPTED/NOT_SEAMLESS/NOT_AVAILABLE/DECODER_UNSUPPORTED），无缝切失败时提示具体原因：「该清晰度当前不可用」（qn 不在无缝列表）/「本机无法解码该清晰度（HEVC/AV1）」（已知不支持解码）/「切换失败」兜底；非无缝源行为不变（照旧 reloadStream 重载）。IjkPlayer 不重写、走默认 NOT_SEAMLESS，行为与原 false 一致】 |
 | 22 | 画面异常时自动恢复、可手动重试 | juning98 | 已搬 | 【已搬：`9408c80`（回播放页先显示静帧/封面/标题兜底并保留焦点，出帧后撤下；后台保存进度、暂停状态和会话设置；失败显示重试/返回，不再直接退出；点播和直播同一套恢复控制器，带 3 个 Robolectric 测试）】 |
 | 23 | 竖屏视频单独设默认画质 | lihuom | 已搬 | 【已搬：`f202e95`（功能本体基础已有——分叉点 `cd09bd9` 之前上游就有；只搬 `2c3d246` 的修错：竖屏改用视频轨道实际尺寸判断，并把想要的画质钳在竖屏上限内）】 |
