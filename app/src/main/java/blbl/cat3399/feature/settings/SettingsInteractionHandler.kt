@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.BuildConfig
+import blbl.cat3399.core.api.BangumiApi
 import blbl.cat3399.core.api.BlacklistCache
 import blbl.cat3399.core.api.SponsorBlockApi
 import blbl.cat3399.core.api.SponsorBlockCategories
@@ -1239,6 +1240,14 @@ class SettingsInteractionHandler(
                     options = MyTabs.all.map { it.key to activity.getString(it.titleRes) },
                     selectedKeys = prefs.mainMyVisibleTabs,
                 ) { prefs.mainMyVisibleTabs = it }
+            }
+
+            SettingId.HideNoScoreMedia -> {
+                prefs.hideNoScoreMedia = !prefs.hideNoScoreMedia
+                // 开关变化都强制清空全部页面缓存,保证下次拉取按当前开关过滤
+                BangumiApi.clearAllBrowseCache()
+                AppToast.show(activity, "隐藏无评分：${if (prefs.hideNoScoreMedia) "开" else "关"}（已清空页面缓存）")
+                renderer.refreshSection(entry.id)
             }
 
             SettingId.UiScaleFactor -> {

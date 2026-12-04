@@ -6,6 +6,8 @@
     <string name="tab_recommend">首页</string>
     <string name="tab_bangumi">番剧</string>
     <string name="tab_cinema">影视</string>
+    <string name="tab_bangumi_calendar">TV动画</string>
+    <string name="tab_anime_movie">其他动画</string>
     <string name="tab_popular">热门</string>
     <string name="player_hold_speed_release_mode_title">长按快进松开后速度</string>
     <string name="player_hold_speed_release_restore">松开恢复原速（默认）</string>

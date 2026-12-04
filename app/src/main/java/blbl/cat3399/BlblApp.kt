@@ -2,6 +2,7 @@ package blbl.cat3399
 
 import android.app.Application
 import android.os.Build
+import blbl.cat3399.core.api.BangumiApi
 import blbl.cat3399.core.api.BlacklistCache
 import blbl.cat3399.core.log.AppLog
 import blbl.cat3399.core.log.CrashTracker
@@ -21,6 +22,7 @@ class BlblApp : Application() {
         super.onCreate()
         instance = this
         AppLog.init(this)
+        BangumiApi.init(this)
         CrashTracker.install(this)
         AppLog.i(
             "Startup",

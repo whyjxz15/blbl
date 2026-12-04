@@ -324,6 +324,12 @@ class SettingsRenderer(
                         SettingsText.mainMyVisibleTabsText(activity, prefs.mainMyVisibleTabs),
                         null,
                     ),
+                    SettingEntry(
+                        SettingId.HideNoScoreMedia,
+                        "隐藏无评分条目",
+                        if (prefs.hideNoScoreMedia) "开" else "关",
+                        "新番表等 Bangumi 页面不显示没有评分的条目（改动后重新拉取）",
+                    ),
                 )
 
             "播放设置" ->
