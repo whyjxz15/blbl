@@ -496,6 +496,8 @@ class SettingsRenderer(
                     SettingEntry(SettingId.CustomCdnEnabled, "自定义CDN", if (prefs.customCdnEnabled) "开" else "关", "为普通视频/番剧固定一个 upos 节点。切换后重新进播放生效。"),
                     SettingEntry(SettingId.CustomCdnUpos, "固定节点", prefs.customCdnUpos.ifBlank { "未设置" }, "域名或完整 URL，留空不替换"),
                     SettingEntry(SettingId.CdnFullOverride, "完全覆盖", if (prefs.cdnFullOverride) "开" else "关", "开=所有候选地址都换成固定节点；关=只替换主源并保留原地址兜底"),
+                    SettingEntry(SettingId.CdnAllowHouse, "允许家用 CDN", if (prefs.cdnAllowHouse) "开" else "关", "默认屏蔽家用反代（PCDN/mcdn）节点，开启后不再屏蔽"),
+                    SettingEntry(SettingId.CustomCdnNodes, "自定义节点", "${prefs.cdnCustomNodes.lines().count { it.isNotBlank() }} 个", "每行一个节点（域名或完整 URL），原地址保留在候选末尾兜底"),
                     SettingEntry(
                         SettingId.PlayerDownKeyOsdFocusTarget,
                         "下键呼出控制栏后的焦点",

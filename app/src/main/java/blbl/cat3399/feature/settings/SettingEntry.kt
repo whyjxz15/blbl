@@ -28,6 +28,8 @@ enum class SettingId(
     CustomCdnEnabled("custom_cdn_enabled"),
     CustomCdnUpos("custom_cdn_upos"),
     CdnFullOverride("cdn_full_override"),
+    CdnAllowHouse("cdn_allow_house"),
+    CustomCdnNodes("custom_cdn_nodes"),
     DanmakuSpeedSyncPlayback("danmaku_speed_sync_playback"),
     PlayerHighEnergyProgressEnabled("player_high_energy_progress_enabled"),
     PlayerHighEnergyProgressColored("player_high_energy_progress_colored"),

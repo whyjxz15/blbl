@@ -15,6 +15,7 @@ import blbl.cat3399.core.api.video.VideoDashStream
 import blbl.cat3399.core.api.video.VideoMediaRequestProfile
 import blbl.cat3399.core.api.video.VideoPlayRequest
 import blbl.cat3399.core.api.video.VideoPlayResume
+import blbl.cat3399.core.api.video.VideoPlayClipSegment
 import blbl.cat3399.core.api.video.VideoPlayStream
 import blbl.cat3399.core.api.video.VideoProgressiveStream
 import blbl.cat3399.core.api.video.VideoResumeTimeUnit
@@ -26,6 +27,7 @@ import blbl.cat3399.core.model.VideoCard
 import org.json.JSONArray
 import org.json.JSONObject
 import bilibili.pgc.gateway.player.v2.DashItem as PgcDashItem
+import bilibili.pgc.gateway.player.v2.ClipType as PgcClipType
 import bilibili.pgc.gateway.player.v2.DashVideo as PgcDashVideo
 import bilibili.pgc.gateway.player.v2.ResponseUrl as PgcResponseUrl
 import bilibili.pgc.gateway.player.v2.Stream as PgcStream
@@ -116,6 +118,19 @@ internal class AppVideoMapper(
             reply.business.userStatus.watchProgress.progress
                 .takeIf { it > 0L }
                 ?.let { VideoPlayResume(rawTime = it, timeUnit = VideoResumeTimeUnit.SECONDS, lastCid = null) }
+        val clipSegments =
+            reply.business.clipInfoList.mapNotNull { clip ->
+                val category =
+                    when (clip.clipType) {
+                        PgcClipType.CLIP_TYPE_OP -> "intro"
+                        PgcClipType.CLIP_TYPE_ED -> "outro"
+                        else -> return@mapNotNull null
+                    }
+                val startMs = clip.start.toLong() * 1000L
+                val endMs = clip.end.toLong() * 1000L
+                if (endMs <= startMs) return@mapNotNull null
+                VideoPlayClipSegment(category = category, startMs = startMs, endMs = endMs)
+            }
         return VideoPlayStream(
             source = source,
             request = request,
@@ -123,7 +138,7 @@ internal class AppVideoMapper(
             dash = VideoDashStream(durationMs = video.timelength.takeIf { it > 0L }, videos = dashVideos, audios = audios),
             progressive = fallbackProgressive,
             supportFormats = pgcSupportFormats(video),
-            clipSegments = emptyList(),
+            clipSegments = clipSegments,
             resume = resume,
             vVoucher = null,
         )

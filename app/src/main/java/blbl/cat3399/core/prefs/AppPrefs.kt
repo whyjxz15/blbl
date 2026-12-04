@@ -931,6 +931,14 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_CDN_FULL_OVERRIDE, false)
         set(value) = prefs.edit().putBoolean(KEY_CDN_FULL_OVERRIDE, value).apply()
 
+    var cdnAllowHouse: Boolean
+        get() = prefs.getBoolean(KEY_CDN_ALLOW_HOUSE, false)
+        set(value) = prefs.edit().putBoolean(KEY_CDN_ALLOW_HOUSE, value).apply()
+
+    var cdnCustomNodes: String
+        get() = prefs.getString(KEY_CDN_CUSTOM_NODES, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_CDN_CUSTOM_NODES, value).apply()
+
     var danmakuSpeedSyncPlayback: Boolean
         get() = prefs.getBoolean(KEY_DANMAKU_SPEED_SYNC_PLAYBACK, false)
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SPEED_SYNC_PLAYBACK, value).apply()
@@ -944,7 +952,7 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_COLORED, value).apply()
 
     var playerSkipOpeningEnding: Boolean
-        get() = prefs.getBoolean(KEY_PLAYER_SKIP_OPENING_ENDING, false)
+        get() = prefs.getBoolean(KEY_PLAYER_SKIP_OPENING_ENDING, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_SKIP_OPENING_ENDING, value).apply()
 
     var playerPerfMonitorEnabled: Boolean
@@ -1565,6 +1573,8 @@ class AppPrefs(context: Context) {
         private const val KEY_CUSTOM_CDN_ENABLED = "custom_cdn_enabled"
         private const val KEY_CUSTOM_CDN_UPOS = "custom_cdn_upos"
         private const val KEY_CDN_FULL_OVERRIDE = "cdn_full_override"
+        private const val KEY_CDN_ALLOW_HOUSE = "cdn_allow_house"
+        private const val KEY_CDN_CUSTOM_NODES = "cdn_custom_nodes"
         private const val KEY_DANMAKU_SPEED_SYNC_PLAYBACK = "danmaku_speed_sync_playback"
         private const val KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED = "player_high_energy_progress_enabled"
         private const val KEY_PLAYER_HIGH_ENERGY_PROGRESS_COLORED = "player_high_energy_progress_colored"

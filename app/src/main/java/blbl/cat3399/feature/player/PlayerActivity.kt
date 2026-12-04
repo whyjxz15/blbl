@@ -2983,15 +2983,23 @@ class PlayerActivity : BaseActivity() {
                 b.build().toString()
             }.getOrDefault(url)
 
+        // 家用反代（PCDN/mcdn）默认屏蔽，除非用户显式允许
+        val allowed = if (BiliClient.prefs.cdnAllowHouse) candidates else candidates.filterNot(::isMcdn)
+        val source = if (allowed.isEmpty()) candidates else allowed
+
         // 固定节点替换（自定义 CDN）：完全覆盖时所有候选都用固定节点；否则只替换主源并保留原地址兜底
         val upos = BiliClient.prefs.customCdnUpos.trim().trim('/')
         if (BiliClient.prefs.customCdnEnabled && upos.isNotBlank()) {
             return if (BiliClient.prefs.cdnFullOverride) {
-                candidates.map { replaceHost(it, upos) }.distinct()
+                source.map { replaceHost(it, upos) }.distinct()
             } else {
-                candidates.map { replaceHost(it, upos) }.distinct() + candidates
+                source.map { replaceHost(it, upos) }.distinct() + source
             }.distinct()
         }
+
+        // 自定义节点：把每个候选地址换成自定义节点追加为候选（每行一个节点）
+        val customNodes = BiliClient.prefs.cdnCustomNodes.lines().map { it.trim() }.filter { it.isNotBlank() }
+        val mirrored = if (customNodes.isNotEmpty()) source.flatMap { url -> customNodes.map { host -> replaceHost(url, host) } }.distinct() else emptyList()
 
         fun isBilivideo(url: String): Boolean {
             val host = hostOf(url)
@@ -3000,13 +3008,12 @@ class PlayerActivity : BaseActivity() {
 
         val preferred =
             when (preference) {
-                AppPrefs.PLAYER_CDN_MCDN -> candidates.filter(::isMcdn)
-                AppPrefs.PLAYER_CDN_BILIVIDEO -> candidates.filter(::isBilivideo)
+                AppPrefs.PLAYER_CDN_MCDN -> source.filter(::isMcdn)
+                AppPrefs.PLAYER_CDN_BILIVIDEO -> source.filter(::isBilivideo)
                 else -> emptyList()
             }
-        if (preferred.isEmpty()) return candidates
-        val rest = candidates.filterNot { preferred.contains(it) }
-        return preferred + rest
+        val head = if (preferred.isEmpty()) source else preferred + source.filterNot { preferred.contains(it) }
+        return head + mirrored
     }
 
     private fun dashTrackInfoOf(info: VideoTrackInfo): DashTrackInfo =

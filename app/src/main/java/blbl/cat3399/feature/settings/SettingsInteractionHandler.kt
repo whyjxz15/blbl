@@ -1051,6 +1051,21 @@ class SettingsInteractionHandler(
                     },
                 )
             SettingId.CdnFullOverride -> { prefs.cdnFullOverride = !prefs.cdnFullOverride; evictNetworkConnections(); renderer.refreshSection(entry.id) }
+            SettingId.CdnAllowHouse -> { prefs.cdnAllowHouse = !prefs.cdnAllowHouse; evictNetworkConnections(); renderer.refreshSection(entry.id) }
+            SettingId.CustomCdnNodes ->
+                AppPopup.input(
+                    context = activity,
+                    title = "自定义节点",
+                    initial = prefs.cdnCustomNodes,
+                    hint = "每行一个节点",
+                    minLines = 4,
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                    onPositive = { text ->
+                        prefs.cdnCustomNodes = text
+                        evictNetworkConnections()
+                        renderer.refreshSection(entry.id)
+                    },
+                )
             SettingId.DanmakuSpeedSyncPlayback -> { prefs.danmakuSpeedSyncPlayback = !prefs.danmakuSpeedSyncPlayback; renderer.refreshSection(entry.id) }
             SettingId.PlayerHighEnergyProgressEnabled -> {
                 prefs.playerHighEnergyProgressEnabled = !prefs.playerHighEnergyProgressEnabled
