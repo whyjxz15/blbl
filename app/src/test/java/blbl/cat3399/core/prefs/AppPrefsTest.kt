@@ -68,6 +68,7 @@ class AppPrefsTest {
         assertEquals(0.1f, AppPrefs.normalizeDanmakuArea(0.09f), 0.0001f)
         assertEquals(0.3f, AppPrefs.normalizeDanmakuArea(0.26f), 0.0001f)
         assertEquals(0.6f, AppPrefs.normalizeDanmakuArea(0.55f), 0.0001f)
-        assertEquals(1.0f, AppPrefs.normalizeDanmakuArea(Float.NaN), 0.0001f)
+        // 非法值兜底到默认占屏比；39 号起默认 30%（原 100%）
+        assertEquals(0.3f, AppPrefs.normalizeDanmakuArea(Float.NaN), 0.0001f)
     }
 }
