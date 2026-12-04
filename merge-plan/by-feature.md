@@ -136,7 +136,7 @@
 | # | 功能 | 来源 | 状态 | 备注 |
 |---|---|---|---|---|
 | 56 | 线路不稳时自动换线路、弹幕断线自动重连 | zzz7271 | 确定 | 【已搬：`b087cc9`（和 30 同一个提交）】 |
-| 57 | 直播间评论飘屏 | souno-io | 确定 | |
+| 57 | 直播间评论飘屏 | souno-io | 已搬 | 【已搬：`c6d3dcb`（取自 `98a01c4`；`7ca9341` 只是他们自己的 CHANGELOG/版本号，`e6c3618` 图标重绘不搬）。本体=播放器设置面板新增「直播间评论飘屏」开关（默认开，关=评论只进弹幕列表不上屏）+ 一串让直播弹幕真正能收到的连接修复：①弹幕接口（getDanmuInfo 与 websocket）改现代浏览器 UA——旧 UA 触发 B 站 -352 风控（对齐 blivechat），-352 时重置 WBI 密钥+指纹重试一次；②getDanmuInfo 重试 3 次（间隔递增、失败刷 WBI 密钥），全败退默认节点 broadcastlv.chat.bilibili.com（原逻辑一次失败直接没弹幕）；③websocket 鉴权包补 buvid3（缺它则握手成功但收不到 DANMU_MSG）；④新增 BiliClient.resetWbiKeys；⑤追发弹幕时间戳对齐弹幕引擎平滑时钟（直播下引擎时钟可能领先墙钟，引擎只进不退、超前的弹幕全被静默丢弃）——新增 DanmakuPlayer.currentSmoothPositionMs/DanmakuView.currentPlaybackPositionMs。与来源差异：飘屏开关检查放在 recordLiveDanmaku 之后（我们多一个弹幕列表，关飘屏列表照常记录）。单元测试：无可参照，未补】 |
 
 ## 十一、局域网与维护工具
 
