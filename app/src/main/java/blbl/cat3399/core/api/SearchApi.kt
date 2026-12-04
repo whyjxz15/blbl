@@ -353,6 +353,59 @@ internal object SearchApi {
         return BiliApi.PagedResult(items = cards, page = p, pages = pages, total = total)
     }
 
+    /**
+     * 分区最新视频：B 站已下线 /x/web-interface/dynamic/region（所有 rid 返回 -404），
+     * 改用 wbi 签名的分区搜索接口（search_type=video + cate_id，按 pubdate 排序，支持翻页）。
+     */
+    suspend fun regionVideos(
+        rid: Int,
+        pn: Int = 1,
+        ps: Int = 24,
+    ): BiliApi.PagedResult<VideoCard> {
+        return regionVideosInner(rid = rid, pn = pn, ps = ps, allowRetry = true)
+    }
+
+    private suspend fun regionVideosInner(
+        rid: Int,
+        pn: Int,
+        ps: Int,
+        allowRetry: Boolean,
+    ): BiliApi.PagedResult<VideoCard> {
+        ensureSearchCookies()
+        val keys = BiliClient.ensureWbiKeys()
+        val params =
+            mapOf(
+                "search_type" to "video",
+                "cate_id" to rid.toString(),
+                "order" to "pubdate",
+                "page" to pn.coerceAtLeast(1).toString(),
+                "page_size" to ps.coerceIn(1, 50).toString(),
+            )
+        val url =
+            BiliClient.signedWbiUrl(
+                path = "/x/web-interface/wbi/search/type",
+                params = params,
+                keys = keys,
+            )
+        val json = BiliClient.getJson(url)
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            val msg = json.optString("message", json.optString("msg", ""))
+            if (code == -412 && allowRetry) {
+                ensureSearchCookies(force = true)
+                return regionVideosInner(rid = rid, pn = pn, ps = ps, allowRetry = false)
+            }
+            throw BiliApiException(apiCode = code, apiMessage = msg)
+        }
+        val data = json.optJSONObject("data") ?: JSONObject()
+        val result = data.optJSONArray("result") ?: JSONArray()
+        val p = data.optInt("page", pn)
+        val pages = data.optInt("numPages", 0)
+        val total = data.optInt("numResults", 0)
+        val cards = withContext(Dispatchers.Default) { parseSearchVideoCards(result) }
+        return BiliApi.PagedResult(items = cards, page = p, pages = pages, total = total)
+    }
+
     internal fun parseSearchMediaCards(arr: JSONArray): List<BangumiSeason> {
         val out = ArrayList<BangumiSeason>(arr.length())
         for (i in 0 until arr.length()) {

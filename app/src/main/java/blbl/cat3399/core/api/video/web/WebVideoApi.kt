@@ -3,6 +3,7 @@ package blbl.cat3399.core.api.video.web
 import blbl.cat3399.core.api.BiliApiCapability
 import blbl.cat3399.core.api.BiliApiException
 import blbl.cat3399.core.api.BiliApiSource
+import blbl.cat3399.core.api.SearchApi
 import blbl.cat3399.core.api.video.ArchiveRelatedPage
 import blbl.cat3399.core.api.video.ArchiveRelatedRequest
 import blbl.cat3399.core.api.video.VideoCardPage
@@ -133,6 +134,25 @@ internal class WebVideoApi(
         val safePn = request.pn.coerceAtLeast(1)
         val safePs = request.ps.coerceIn(1, 50)
         val safeRequest = request.copy(rid = safeRid, pn = safePn, ps = safePs)
+
+        // B 站已下线 /x/web-interface/dynamic/region（所有 rid 返回 -404），ranking/v2 又只有单页：
+        // 主路改走 wbi 签名的分区搜索（search_type=video + cate_id，按 pubdate 排序，可翻页）；
+        // 失败时退回分区排行榜（单页，无翻页）。
+        try {
+            val res = SearchApi.regionVideos(rid = safeRid, pn = safePn, ps = safePs)
+            val hasMore = res.items.isNotEmpty() && (res.pages <= 0 || res.page < res.pages)
+            return VideoCardPage(
+                source = source,
+                request = safeRequest,
+                items = res.items,
+                page = res.page,
+                hasMore = hasMore,
+                total = res.total,
+            )
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            AppLog.w(TAG, "regionRank via search failed rid=$safeRid pn=$safePn: $t; fallback to ranking")
+        }
         if (safePn > 1) {
             return VideoCardPage(
                 source = source,
