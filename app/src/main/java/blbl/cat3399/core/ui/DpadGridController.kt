@@ -92,6 +92,12 @@ internal class DpadGridController(
          * focus. Use this for cards with focus-scale animations inside clipped containers.
          */
         val requireFullyVisibleItemForFocus: Boolean = false,
+        /**
+         * 顶部跨列 header 占据的组数：header 后的第一个卡片组也视为顶部行。
+         * 用于「分组标题跨整行」的列表（如新番表按月分组），让 UP 键在第一行卡片
+         * 也能触发 onTopEdge（默认 0 = 无跨列 header）。
+         */
+        val topHeaderGroups: Int = 0,
     )
 
     interface Callbacks {
@@ -1126,7 +1132,8 @@ internal class DpadGridController(
             is GridLayoutManager -> {
                 val spanCount = lm.spanCount.coerceAtLeast(1)
                 val groupIndex = lm.spanSizeLookup.getSpanGroupIndex(position, spanCount)
-                if (groupIndex != 0) return false
+                // 跳过顶部跨列 header 组：header 后的第一个卡片组也视为顶部行
+                if (groupIndex != config.topHeaderGroups) return false
 
                 val firstVisible = lm.findFirstVisibleItemPosition()
                 firstVisible == 0 || !recyclerView.canScrollVertically(-1)
