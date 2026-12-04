@@ -1423,7 +1423,12 @@ class LivePlayerActivity : BaseActivity() {
                         PlayerSettingsAdapter.SettingItem(
                             key = LivePlayerSettingKeys.COMMENT_AS_DANMAKU,
                             title = "直播间评论飘屏",
-                            subtitle = if (BiliClient.prefs.liveCommentAsDanmaku) "开" else "关",
+                            subtitle =
+                                if (BiliClient.prefs.liveCommentAsDanmaku) {
+                                    "开（关=评论只进弹幕列表不上屏）"
+                                } else {
+                                    "关（评论只进弹幕列表不上屏）"
+                                },
                         ),
                     )
 
