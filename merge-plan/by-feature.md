@@ -126,7 +126,7 @@
 |---|---|---|---|---|
 | 52 | 无痕模式（三档）和本地历史 | xiangagou163 | 确定 | 用 xiangagou163（提交 `6c3101a`，带 3 个测试；`bc4e2e7` 里只拿历史相关的部分和 `PlaybackHistoryRecordingTest`，新番表导航那部分不要，新番表用 xmbl4399 的，见 39）。本地历史在「我的」页 tab。lihuom 的三档效果相同，不用 |
 | 53 | 清除观看进度 | bswy311 | 确定 | 【已搬：`d3e4776`（来源提交 `a537a83`、`1fdbe6c` 和 `7490189` 的观看记录部分，带 `HistoryDeleteMarksTest`、`ProgressClearedMarksTest`）】 |
-| 54 | 一键清除 Cookie | jadylc ‡ | 确定 | |
+| 54 | 一键清除 Cookie | jadylc ‡ | 待定 | 【2026-12-06 复核：jadylc 仓库全部 480 个提交（含 init、README、设置页）都没有独立的「一键清除 Cookie」；设置里只有「清除登录」，弹窗文案「将清除 Cookie（SESSDATA 等）」与上游同款。可能误判来源：cat3399 的 `8dde1f3`「优化cookie相关逻辑」提交标题+每日 Cookie 刷新逻辑，或 `42c9040` init 时设置项说明「清除 Cookie（SESSDATA 等）」——都在上游已有功能范围内。待用户定夺】 |
 | 55 | 开机密码 | y3881811 † | 已搬 | 【已搬：`df17e21（设置弹窗可存/清；MainActivity 启动时不可取消弹窗校验，错报「密码错误」，取消退出应用）`】 | |
 
 ## 十、直播
