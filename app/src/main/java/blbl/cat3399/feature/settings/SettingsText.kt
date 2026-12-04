@@ -100,9 +100,9 @@ object SettingsText {
 
     fun danmakuLaneDensityText(prefValue: String): String =
         when (prefValue.trim()) {
-            blbl.cat3399.core.prefs.AppPrefs.DANMAKU_LANE_DENSITY_SPARSE -> "稀疏"
-            blbl.cat3399.core.prefs.AppPrefs.DANMAKU_LANE_DENSITY_DENSE -> "密集"
-            else -> "标准"
+            blbl.cat3399.core.prefs.AppPrefs.DANMAKU_LANE_DENSITY_SPARSE -> "稀疏：行高×1.25"
+            blbl.cat3399.core.prefs.AppPrefs.DANMAKU_LANE_DENSITY_DENSE -> "密集：行高×0.85"
+            else -> "标准：行高×1.0"
         }
 
     fun danmakuFontWeightText(prefValue: String): String =
