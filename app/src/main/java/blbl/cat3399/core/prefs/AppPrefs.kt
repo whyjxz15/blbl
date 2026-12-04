@@ -324,6 +324,26 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_DANMAKU_FOLLOW_BILI_SHIELD, true)
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_FOLLOW_BILI_SHIELD, value).apply()
 
+    var danmakuKeywordShieldEnabled: Boolean
+        get() = prefs.getBoolean(KEY_DANMAKU_KEYWORD_SHIELD_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DANMAKU_KEYWORD_SHIELD_ENABLED, value).apply()
+
+    var danmakuKeywordInclude: String
+        get() = prefs.getString(KEY_DANMAKU_KEYWORD_INCLUDE, null).orEmpty()
+        set(value) = prefs.edit().putString(KEY_DANMAKU_KEYWORD_INCLUDE, value).apply()
+
+    var danmakuKeywordExact: String
+        get() = prefs.getString(KEY_DANMAKU_KEYWORD_EXACT, null).orEmpty()
+        set(value) = prefs.edit().putString(KEY_DANMAKU_KEYWORD_EXACT, value).apply()
+
+    var danmakuKeywordRegex: String
+        get() = prefs.getString(KEY_DANMAKU_KEYWORD_REGEX, null).orEmpty()
+        set(value) = prefs.edit().putString(KEY_DANMAKU_KEYWORD_REGEX, value).apply()
+
+    var danmakuShieldStatsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_DANMAKU_SHIELD_STATS_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SHIELD_STATS_ENABLED, value).apply()
+
     var danmakuShowHighLikeIcon: Boolean
         get() = prefs.getBoolean(KEY_DANMAKU_SHOW_HIGH_LIKE_ICON, true)
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SHOW_HIGH_LIKE_ICON, value).apply()
@@ -1399,6 +1419,11 @@ class AppPrefs(context: Context) {
         private const val KEY_DANMAKU_AI_ENABLED = "danmaku_ai_enabled"
         private const val KEY_DANMAKU_AI_LEVEL = "danmaku_ai_level"
         private const val KEY_DANMAKU_FOLLOW_BILI_SHIELD = "danmaku_follow_bili_shield"
+        private const val KEY_DANMAKU_KEYWORD_SHIELD_ENABLED = "danmaku_keyword_shield_enabled"
+        private const val KEY_DANMAKU_KEYWORD_INCLUDE = "danmaku_keyword_include"
+        private const val KEY_DANMAKU_KEYWORD_EXACT = "danmaku_keyword_exact"
+        private const val KEY_DANMAKU_KEYWORD_REGEX = "danmaku_keyword_regex"
+        private const val KEY_DANMAKU_SHIELD_STATS_ENABLED = "danmaku_shield_stats_enabled"
         private const val KEY_DANMAKU_SHOW_HIGH_LIKE_ICON = "danmaku_show_high_like_icon"
         private const val KEY_DANMAKU_MERGE_DUPLICATE = "danmaku_merge_duplicate"
         private const val KEY_DANMAKU_MERGE_SECONDS = "danmaku_merge_seconds"

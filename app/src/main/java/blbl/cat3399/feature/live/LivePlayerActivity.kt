@@ -70,10 +70,14 @@ import blbl.cat3399.feature.player.PlayerUpQuickCardController
 import blbl.cat3399.feature.player.PlayerUiMode
 import blbl.cat3399.feature.player.opacityText
 import blbl.cat3399.feature.player.areaText
+import blbl.cat3399.feature.player.danmakuFontWeightText
+import blbl.cat3399.feature.player.danmakuLaneDensityText
+import blbl.cat3399.feature.player.PlaybackSettingChoices
 import blbl.cat3399.feature.player.applyVideoFillMode
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.danmaku.DanmakuFontWeight
 import blbl.cat3399.feature.player.danmaku.DanmakuLaneDensity
+import blbl.cat3399.feature.player.danmaku.DanmakuKeywordFilter
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
 import blbl.cat3399.feature.player.engine.ExoPlayerEngine
 import blbl.cat3399.feature.player.engine.IjkPlayerPlugin
@@ -107,7 +111,27 @@ private object LivePlayerSettingKeys {
     const val PLAYER_ENGINE = "player_engine"
     const val VIDEO_FILL_MODE = "video_fill_mode"
     const val DEBUG_INFO = "debug_info"
+    const val DANMAKU_MENU = "danmaku_menu"
+    const val DANMAKU_ENABLED = "danmaku_enabled"
+    const val DANMAKU_SPEED = "danmaku_speed"
+    const val DANMAKU_OPACITY = "danmaku_opacity"
+    const val DANMAKU_TEXT_SIZE = "danmaku_text_size"
+    const val DANMAKU_AREA = "danmaku_area"
+    const val DANMAKU_STROKE_WIDTH = "danmaku_stroke_width"
+    const val DANMAKU_FONT_WEIGHT = "danmaku_font_weight"
+    const val DANMAKU_LANE_DENSITY = "danmaku_lane_density"
+    const val DANMAKU_ALLOW_SCROLL = "danmaku_allow_scroll"
+    const val DANMAKU_ALLOW_TOP = "danmaku_allow_top"
+    const val DANMAKU_ALLOW_BOTTOM = "danmaku_allow_bottom"
+    const val DANMAKU_ALLOW_COLOR = "danmaku_allow_color"
+    const val DANMAKU_KEYWORD_SHIELD = "danmaku_keyword_shield"
+    const val DANMAKU_EMOJI = "danmaku_emoji"
 }
+
+/** 直播设置面板只有一层子菜单：弹幕设置。 */
+private enum class LiveSettingsMenu { ROOT, DANMAKU }
+
+private fun Boolean.liveOnOff(): String = if (this) "开" else "关"
 
 class LivePlayerActivity : BaseActivity() {
     override fun shouldRecreateOnUiScaleChange(): Boolean = true
@@ -243,6 +267,9 @@ class LivePlayerActivity : BaseActivity() {
 
     private var messageClient: LiveMessageClient? = null
     private var liveDanmakuBaseUptimeMs: Long = 0L
+    private var liveSettingsMenu = LiveSettingsMenu.ROOT
+    private var liveKeywordBlockedPending = 0
+    private var liveKeywordStatsLastToastMs = 0L
     private var liveDanmakuLastAppendMs: Int = Int.MIN_VALUE
     private var temporarySuperChatPreviewStarted = false
 
@@ -310,6 +337,10 @@ class LivePlayerActivity : BaseActivity() {
                     speedLevel = prefs.danmakuSpeed,
                     area = prefs.danmakuArea,
                     laneDensity = DanmakuLaneDensity.fromPrefValue(prefs.danmakuLaneDensity),
+                    allowScroll = prefs.danmakuAllowScroll,
+                    allowTop = prefs.danmakuAllowTop,
+                    allowBottom = prefs.danmakuAllowBottom,
+                    allowColor = prefs.danmakuAllowColor,
                 ),
                 debugEnabled = prefs.playerDebugEnabled,
             )
@@ -1215,6 +1246,35 @@ class LivePlayerActivity : BaseActivity() {
                     LivePlayerSettingKeys.AUDIO_BALANCE -> showAudioBalanceDialog()
                     LivePlayerSettingKeys.PLAYER_ENGINE -> showPlayerEngineDialog()
                     LivePlayerSettingKeys.VIDEO_FILL_MODE -> showVideoFillModeDialog()
+                    LivePlayerSettingKeys.DANMAKU_MENU -> {
+                        liveSettingsMenu = LiveSettingsMenu.DANMAKU
+                        refreshSettings()
+                    }
+                    LivePlayerSettingKeys.DANMAKU_ENABLED -> {
+                        session = session.copy(danmaku = session.danmaku.copy(enabled = !session.danmaku.enabled))
+                        BiliClient.prefs.danmakuEnabled = session.danmaku.enabled
+                        refreshSettings()
+                        binding.danmakuView.invalidate()
+                    }
+                    LivePlayerSettingKeys.DANMAKU_SPEED -> showLiveDanmakuSpeedDialog()
+                    LivePlayerSettingKeys.DANMAKU_OPACITY -> showLiveDanmakuOpacityDialog()
+                    LivePlayerSettingKeys.DANMAKU_TEXT_SIZE -> showLiveDanmakuTextSizeDialog()
+                    LivePlayerSettingKeys.DANMAKU_AREA -> showLiveDanmakuAreaDialog()
+                    LivePlayerSettingKeys.DANMAKU_STROKE_WIDTH -> showLiveDanmakuStrokeWidthDialog()
+                    LivePlayerSettingKeys.DANMAKU_FONT_WEIGHT -> showLiveDanmakuFontWeightDialog()
+                    LivePlayerSettingKeys.DANMAKU_LANE_DENSITY -> showLiveDanmakuLaneDensityDialog()
+                    LivePlayerSettingKeys.DANMAKU_ALLOW_SCROLL -> toggleLiveDanmakuAllow { copy(allowScroll = it) }
+                    LivePlayerSettingKeys.DANMAKU_ALLOW_TOP -> toggleLiveDanmakuAllow { copy(allowTop = it) }
+                    LivePlayerSettingKeys.DANMAKU_ALLOW_BOTTOM -> toggleLiveDanmakuAllow { copy(allowBottom = it) }
+                    LivePlayerSettingKeys.DANMAKU_ALLOW_COLOR -> toggleLiveDanmakuAllow { copy(allowColor = it) }
+                    LivePlayerSettingKeys.DANMAKU_KEYWORD_SHIELD -> {
+                        BiliClient.prefs.danmakuKeywordShieldEnabled = !BiliClient.prefs.danmakuKeywordShieldEnabled
+                        refreshSettings()
+                    }
+                    LivePlayerSettingKeys.DANMAKU_EMOJI -> {
+                        BiliClient.prefs.danmakuLiveRoomEmotes = !BiliClient.prefs.danmakuLiveRoomEmotes
+                        refreshSettings()
+                    }
                     LivePlayerSettingKeys.DEBUG_INFO -> {
                         session = session.copy(debugEnabled = !session.debugEnabled)
                         updateDebugOverlay()
@@ -1332,20 +1392,59 @@ class LivePlayerActivity : BaseActivity() {
             }
         val balanceLabel = AudioBalanceLevel.fromPrefValue(prefs.playerAudioBalanceLevel).label
         val list =
-            listOf(
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.QUALITY, title = "画质", subtitle = qLabel),
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.VIDEO_FILL_MODE, title = "画面填充", subtitle = session.videoFillMode.label),
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.LINE, title = "线路选择", subtitle = lineLabel),
-                PlayerSettingsAdapter.SettingItem(
-                    key = LivePlayerSettingKeys.HIGH_BITRATE,
-                    title = "直播流获取方式",
-                    subtitle = liveStreamModeLabel(session.streamMode),
-                ),
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
-                PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),
-            )
+            when (liveSettingsMenu) {
+                LiveSettingsMenu.ROOT ->
+                    listOf(
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.QUALITY, title = "画质", subtitle = qLabel),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.VIDEO_FILL_MODE, title = "画面填充", subtitle = session.videoFillMode.label),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.LINE, title = "线路选择", subtitle = lineLabel),
+                        PlayerSettingsAdapter.SettingItem(
+                            key = LivePlayerSettingKeys.HIGH_BITRATE,
+                            title = "直播流获取方式",
+                            subtitle = liveStreamModeLabel(session.streamMode),
+                        ),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_MENU, title = "弹幕设置", subtitle = ">"),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),
+                    )
+
+                LiveSettingsMenu.DANMAKU -> {
+                    val dan = session.danmaku
+                    listOf(
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ENABLED, title = "弹幕开关", subtitle = dan.enabled.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_SPEED, title = "弹幕速度", subtitle = dan.speedLevel.toString()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_OPACITY, title = "弹幕不透明度", subtitle = opacityText(dan.opacity)),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_TEXT_SIZE, title = "弹幕字体大小", subtitle = dan.textSizeSp.toInt().toString()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_AREA, title = "弹幕占屏比", subtitle = areaText(dan.area)),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_STROKE_WIDTH, title = "弹幕文字描边粗细", subtitle = dan.strokeWidthPx.toString()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_FONT_WEIGHT, title = "字体粗细", subtitle = danmakuFontWeightText(dan.fontWeight)),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_LANE_DENSITY, title = "轨道密度", subtitle = danmakuLaneDensityText(dan.laneDensity)),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_SCROLL, title = "允许滚动弹幕", subtitle = dan.allowScroll.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_TOP, title = "允许顶部悬停弹幕", subtitle = dan.allowTop.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_BOTTOM, title = "允许底部悬停弹幕", subtitle = dan.allowBottom.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_ALLOW_COLOR, title = "允许彩色弹幕", subtitle = dan.allowColor.liveOnOff()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_KEYWORD_SHIELD, title = "弹幕关键词屏蔽", subtitle = liveKeywordShieldSubtitle()),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_EMOJI, title = "直播弹幕表情图", subtitle = BiliClient.prefs.danmakuLiveRoomEmotes.liveOnOff()),
+                    )
+                }
+            }
         (binding.recyclerSettings.adapter as? PlayerSettingsAdapter)?.submit(list)
+    }
+
+    private fun toggleLiveDanmakuAllow(update: DanmakuSessionSettings.() -> DanmakuSessionSettings) {
+        session = session.copy(danmaku = session.danmaku.update())
+        BiliClient.prefs.danmakuAllowScroll = session.danmaku.allowScroll
+        BiliClient.prefs.danmakuAllowTop = session.danmaku.allowTop
+        BiliClient.prefs.danmakuAllowBottom = session.danmaku.allowBottom
+        BiliClient.prefs.danmakuAllowColor = session.danmaku.allowColor
+        refreshSettings()
+    }
+
+    private fun liveKeywordShieldSubtitle(): String {
+        if (!BiliClient.prefs.danmakuKeywordShieldEnabled) return "关"
+        val rules = DanmakuKeywordFilter.rulesFromPrefs(BiliClient.prefs) ?: return "开（无规则）"
+        return "开（${rules.ruleCount} 条规则）"
     }
 
     private fun liveStreamModeLabel(mode: BiliApi.LiveStreamMode): String =
@@ -1372,6 +1471,125 @@ class LivePlayerActivity : BaseActivity() {
             resetPlaybackRecoveryState()
             refreshSettings()
             requestStreamReload(initial = false)
+        }
+    }
+
+    private fun showLiveDanmakuSpeedDialog() {
+        val options = PlaybackSettingChoices.danmakuSpeeds
+        val current = options.indexOf(session.danmaku.speedLevel).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕速度(1~10)",
+            items = options.map { it.toString() },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(speedLevel = picked.coerceIn(1, 10)))
+            BiliClient.prefs.danmakuSpeed = session.danmaku.speedLevel
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuOpacityDialog() {
+        val options = PlaybackSettingChoices.danmakuOpacities
+        val current = options.indexOf(session.danmaku.opacity).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕不透明度",
+            items = options.map { opacityText(it) },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(opacity = picked))
+            BiliClient.prefs.danmakuOpacity = picked
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuTextSizeDialog() {
+        val options = PlaybackSettingChoices.danmakuTextSizes
+        val current = options.indexOf(session.danmaku.textSizeSp.toInt()).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕字体大小",
+            items = options.map { it.toString() },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(textSizeSp = picked.toFloat()))
+            BiliClient.prefs.danmakuTextSizeSp = picked.toFloat()
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuAreaDialog() {
+        val options = PlaybackSettingChoices.danmakuAreas
+        val current = options.indexOfFirst { abs(it.first - session.danmaku.area) < 0.005f }.takeIf { it >= 0 } ?: 0
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕占屏比",
+            items = options.map { it.second },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which)?.first ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(area = picked))
+            BiliClient.prefs.danmakuArea = picked
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuStrokeWidthDialog() {
+        val options = PlaybackSettingChoices.danmakuStrokeWidths
+        val current = options.indexOf(session.danmaku.strokeWidthPx).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "弹幕文字描边粗细",
+            items = options.map { it.toString() },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(strokeWidthPx = picked))
+            BiliClient.prefs.danmakuStrokeWidthPx = picked
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuFontWeightDialog() {
+        val options = PlaybackSettingChoices.danmakuFontWeights
+        val current = options.indexOf(session.danmaku.fontWeight).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "字体粗细",
+            items = options.map { danmakuFontWeightText(it) },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(fontWeight = picked))
+            BiliClient.prefs.danmakuFontWeight = picked.prefValue
+            refreshSettings()
+            binding.danmakuView.invalidate()
+        }
+    }
+
+    private fun showLiveDanmakuLaneDensityDialog() {
+        val options = PlaybackSettingChoices.danmakuLaneDensities
+        val current = options.indexOf(session.danmaku.laneDensity).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "轨道密度",
+            items = options.map { danmakuLaneDensityText(it) },
+            checkedIndex = current,
+        ) { which, _ ->
+            val picked = options.getOrNull(which) ?: return@singleChoice
+            session = session.copy(danmaku = session.danmaku.copy(laneDensity = picked))
+            BiliClient.prefs.danmakuLaneDensity = picked.prefValue
+            refreshSettings()
+            binding.danmakuView.invalidate()
         }
     }
 
@@ -1517,6 +1735,11 @@ class LivePlayerActivity : BaseActivity() {
             return true
         }
         if (isSettingsPanelVisible()) {
+            if (liveSettingsMenu == LiveSettingsMenu.DANMAKU) {
+                liveSettingsMenu = LiveSettingsMenu.ROOT
+                refreshSettings()
+                return true
+            }
             setControlsVisible(true)
             settingsPanelReturnFocus.restoreAndClear(fallback = binding.btnAdvanced, postOnFail = false)
             binding.settingsPanel.visibility = View.GONE
@@ -2534,7 +2757,7 @@ class LivePlayerActivity : BaseActivity() {
         val d =
             Danmaku(
                 timeMs = timeMs,
-                mode = 1,
+                mode = ev.mode,
                 text = ev.text,
                 color = ev.color,
                 fontSize = 25,
@@ -2542,7 +2765,35 @@ class LivePlayerActivity : BaseActivity() {
                 attr = 0,
                 emoteUrls = emoteUrls,
             )
+        val mode = d.mode
+        val typeAllowed =
+            when (mode) {
+                4 -> session.danmaku.allowBottom
+                5 -> session.danmaku.allowTop
+                else -> session.danmaku.allowScroll
+            }
+        if (!session.danmaku.enabled || !typeAllowed) return
+        if (!session.danmaku.allowColor) {
+            val rgb = d.color and 0xFFFFFF
+            if (rgb != 0 && rgb != 0xFFFFFF) return
+        }
+        val keywordRules = DanmakuKeywordFilter.rulesFromPrefs(BiliClient.prefs)
+        if (keywordRules != null && DanmakuKeywordFilter.blocks(d.text, keywordRules)) {
+            recordLiveKeywordBlocked()
+            return
+        }
         binding.danmakuView.appendDanmakus(listOf(d), maxItems = 2000, alreadySorted = true)
+    }
+
+    private fun recordLiveKeywordBlocked() {
+        liveKeywordBlockedPending++
+        if (!BiliClient.prefs.danmakuShieldStatsEnabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - liveKeywordStatsLastToastMs >= 5_000L) {
+            AppToast.show(this, "已屏蔽弹幕 ${liveKeywordBlockedPending} 条")
+            liveKeywordBlockedPending = 0
+            liveKeywordStatsLastToastMs = now
+        }
     }
 
     private fun loadInitialSuperChats(roomId: Long) {
@@ -3208,6 +3459,10 @@ class LivePlayerActivity : BaseActivity() {
                 speedLevel = BiliClient.prefs.danmakuSpeed,
                 area = BiliClient.prefs.danmakuArea,
                 laneDensity = DanmakuLaneDensity.fromPrefValue(BiliClient.prefs.danmakuLaneDensity),
+                allowScroll = BiliClient.prefs.danmakuAllowScroll,
+                allowTop = BiliClient.prefs.danmakuAllowTop,
+                allowBottom = BiliClient.prefs.danmakuAllowBottom,
+                allowColor = BiliClient.prefs.danmakuAllowColor,
             ),
         val debugEnabled: Boolean = BiliClient.prefs.playerDebugEnabled,
     )

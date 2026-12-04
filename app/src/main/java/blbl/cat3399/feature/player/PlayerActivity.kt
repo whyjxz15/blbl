@@ -86,6 +86,7 @@ import blbl.cat3399.core.util.Format as BlblFormat
 import blbl.cat3399.feature.my.BangumiDetailActivity
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.danmaku.DanmakuFontWeight
+import blbl.cat3399.feature.player.danmaku.DanmakuKeywordFilter
 import blbl.cat3399.feature.player.danmaku.DanmakuLaneDensity
 import blbl.cat3399.feature.player.danmaku.DanmakuMerger
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
@@ -3674,6 +3675,17 @@ class PlayerActivity : BaseActivity() {
                         }
                         val before = list.size
                         var filtered = if (shield != null) list.filter(shield::allow) else list
+                        val keywordRules = DanmakuKeywordFilter.rulesFromPrefs(BiliClient.prefs)
+                        if (keywordRules != null) {
+                            val kwBefore = filtered.size
+                            filtered = filtered.filterNot { DanmakuKeywordFilter.blocks(it.text, keywordRules) }
+                            val kwBlocked = kwBefore - filtered.size
+                            if (kwBlocked > 0 && BiliClient.prefs.danmakuShieldStatsEnabled) {
+                                withContext(Dispatchers.Main) {
+                                    AppToast.show(this@PlayerActivity, "已屏蔽弹幕 $kwBlocked 条")
+                                }
+                            }
+                        }
                         val mergeWindowSec = BiliClient.prefs.danmakuMergeWindowSeconds
                         if (mergeWindowSec > 0) {
                             filtered = DanmakuMerger.merge(filtered, mergeWindowSec * 1000L)

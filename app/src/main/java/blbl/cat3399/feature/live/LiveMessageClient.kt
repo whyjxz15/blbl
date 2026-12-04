@@ -39,6 +39,8 @@ class LiveMessageClient(
         val uname: String = "",
         val faceUrl: String = "",
         val emoticons: List<LiveEmoticon> = emptyList(),
+        /** 弹幕类型：1=滚动、4=底部、5=顶部（直播协议 info[0][1]，异常时按滚动处理）。 */
+        val mode: Int = 1,
     )
 
     /** One emoticon available in a single danmaku message, keyed by its [text] token. */
@@ -351,6 +353,10 @@ class LiveMessageClient(
                     .ifBlank { userObj?.optString("face", "").orEmpty() }
                     .trim()
             val emoticons = parseLiveEmoticons(profile?.optString("extra", ""))
+            val mode =
+                runCatching {
+                    info.optJSONArray(0)?.optInt(1, 1)?.takeIf { it in 1..5 } ?: 1
+                }.getOrDefault(1)
             danmakuLogCount += 1
             if (danmakuLogCount == 1 || danmakuLogCount % DANMAKU_LOG_SAMPLE == 0) {
                 AppLog.d(
@@ -369,6 +375,7 @@ class LiveMessageClient(
                     uname = uname,
                     faceUrl = faceUrl,
                     emoticons = emoticons,
+                    mode = mode,
                 ),
             )
             return
