@@ -245,7 +245,8 @@ class MyHistoryFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler 
     }
 
     private fun maybeTriggerInitialLoad() {
-        if (initialLoadTriggered) return
+        // 不再「只试一次」（73 号⑧）：每次回历史页，列表为空且没有进行中的刷新就自动加载，
+        // 首次加载失败后切走再切回会自动重试；手动下拉刷新不受影响
         if (adapter.itemCount != 0) {
             initialLoadTriggered = true
             return
