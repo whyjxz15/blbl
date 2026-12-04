@@ -1182,23 +1182,12 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_UP_QUICK_CARD_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_UP_QUICK_CARD_ENABLED, value).apply()
 
-    /** 默认显示的控制栏按钮；「自动跳过片段（空降助手）」开启时连带默认加入「跳过片段」「提交空降片段」。 */
-    fun defaultPlayerOsdButtons(): List<String> {
-        val base = DEFAULT_PLAYER_OSD_BUTTONS.toMutableList()
-        if (playerAutoSkipSegmentsEnabled) {
-            for (key in listOf(PLAYER_OSD_BTN_SKIP_SEGMENT, PLAYER_OSD_BTN_SPONSOR_SUBMIT)) {
-                if (key !in base) base.add(key)
-            }
-        }
-        return base
-    }
-
     var playerOsdButtons: List<String>
         get() {
             // IMPORTANT:
             // - If the key doesn't exist yet, user never configured OSD -> return our default set.
             // - If the key exists (even if empty), respect it and only normalize (e.g. keep Play/Pause).
-            if (!prefs.contains(KEY_PLAYER_OSD_BUTTONS)) return defaultPlayerOsdButtons()
+            if (!prefs.contains(KEY_PLAYER_OSD_BUTTONS)) return DEFAULT_PLAYER_OSD_BUTTONS
             val stored = loadStringList(KEY_PLAYER_OSD_BUTTONS)
             val normalized = normalizePlayerOsdButtons(stored)
             return migratePlayerOsdDetailButtonIfNeeded(normalized)

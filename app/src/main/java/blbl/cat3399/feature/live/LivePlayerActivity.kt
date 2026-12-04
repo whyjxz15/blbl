@@ -58,6 +58,7 @@ import blbl.cat3399.feature.player.AudioBalanceLevel
 import blbl.cat3399.feature.player.PlayerBufferingOverlayController
 import blbl.cat3399.feature.player.PlayerCustomShortcutBindings
 import blbl.cat3399.feature.player.PlayerCustomShortcutDispatchResult
+import blbl.cat3399.feature.player.PlayerSleepTimer
 import blbl.cat3399.feature.player.PlayerCustomShortcutInputPolicy
 import blbl.cat3399.feature.player.PlayerCustomShortcutPressController
 import blbl.cat3399.feature.player.PlayerDefaultShortPressDispatcher
@@ -112,6 +113,7 @@ private object LivePlayerSettingKeys {
     const val VIDEO_FILL_MODE = "video_fill_mode"
     const val DEBUG_INFO = "debug_info"
     const val COMMENT_AS_DANMAKU = "comment_as_danmaku"
+    const val SLEEP_TIMER = "sleep_timer"
     const val DANMAKU_MENU = "danmaku_menu"
     const val DANMAKU_ENABLED = "danmaku_enabled"
     const val DANMAKU_SPEED = "danmaku_speed"
@@ -269,6 +271,7 @@ class LivePlayerActivity : BaseActivity() {
     private var messageClient: LiveMessageClient? = null
     private var liveDanmakuBaseUptimeMs: Long = 0L
     private var liveSettingsMenu = LiveSettingsMenu.ROOT
+    private var sleepTimer: PlayerSleepTimer? = null
     private var liveKeywordBlockedPending = 0
     private var liveKeywordStatsLastToastMs = 0L
     private var liveDanmakuLastAppendMs: Int = Int.MIN_VALUE
@@ -418,6 +421,7 @@ class LivePlayerActivity : BaseActivity() {
             }
         player = engine
         applyRenderForEngine(engine, prefs)
+        startSleepTimerFromPrefs()
         (engine as? ExoPlayerEngine)?.exoPlayer?.addAnalyticsListener(
             object : AnalyticsListener {
                 override fun onVideoDecoderInitialized(
@@ -734,6 +738,8 @@ class LivePlayerActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        sleepTimer?.cancel()
+        sleepTimer = null
         playbackRecovery?.release(exit = isFinishing)
         streamLoadJob?.cancel()
         val t0 = SystemClock.elapsedRealtime()
@@ -1251,6 +1257,7 @@ class LivePlayerActivity : BaseActivity() {
                         liveSettingsMenu = LiveSettingsMenu.DANMAKU
                         refreshSettings(LivePlayerSettingKeys.DANMAKU_ENABLED)
                     }
+                    LivePlayerSettingKeys.SLEEP_TIMER -> showLiveSleepTimerDialog()
                     LivePlayerSettingKeys.DANMAKU_ENABLED -> {
                         session = session.copy(danmaku = session.danmaku.copy(enabled = !session.danmaku.enabled))
                         BiliClient.prefs.danmakuEnabled = session.danmaku.enabled
@@ -1354,6 +1361,60 @@ class LivePlayerActivity : BaseActivity() {
         refreshSettings()
     }
 
+    private fun sleepTimerSubtitleText(): String {
+        val minutes = BiliClient.prefs.sleepTimerMinutes
+        if (minutes <= 0) return "关"
+        return if (minutes >= 60) "${minutes / 60} 小时 ${minutes % 60} 分".replace(" 0 分", "") else "$minutes 分钟"
+    }
+
+    /** 进直播页按设置自动启动定时关闭（与点播一致：到点停止播放并退出播放器，仅生效一次，最后 10 秒逐秒提示）。 */
+    private fun startSleepTimerFromPrefs() {
+        val minutes = BiliClient.prefs.sleepTimerMinutes
+        if (minutes > 0) applyLiveSleepTimer(minutes)
+    }
+
+    private fun showLiveSleepTimerDialog() {
+        val choices = listOf(0, 15, 30, 45, 60, 90, 120)
+        val labels = choices.map { if (it == 0) "关" else if (it >= 60 && it % 60 == 0) "${it / 60} 小时" else "$it 分钟" }
+        val currentIndex = choices.indexOf(BiliClient.prefs.sleepTimerMinutes).coerceAtLeast(0)
+        AppPopup.singleChoice(
+            context = this,
+            title = "定时关闭",
+            items = labels,
+            checkedIndex = currentIndex,
+            onRestoreFocus = {
+                restoreLiveSettingsFocus(LivePlayerSettingKeys.SLEEP_TIMER)
+                true
+            },
+        ) { which, _ ->
+            val minutes = choices.getOrNull(which) ?: 0
+            BiliClient.prefs.sleepTimerMinutes = minutes
+            applyLiveSleepTimer(minutes)
+            refreshSettings()
+        }
+    }
+
+    /** 播放器内改动定时关闭：按新值重启（或取消）本播放器的计时。 */
+    private fun applyLiveSleepTimer(minutes: Int) {
+        sleepTimer?.cancel()
+        sleepTimer = null
+        if (minutes <= 0) return
+        sleepTimer =
+            PlayerSleepTimer(
+                onTimeout = {
+                    runOnUiThread {
+                        AppToast.show(this, "定时关闭已到，停止播放")
+                        finish()
+                    }
+                },
+                onTick = { remaining ->
+                    if (remaining <= 10L) {
+                        runOnUiThread { AppToast.show(this, "还剩 ${remaining} 秒停止播放") }
+                    }
+                },
+            ).also { it.start(minutes) }
+    }
+
     private fun showAudioBalanceDialog() {
         if (player !is ExoPlayerEngine) {
             AppToast.show(this, "当前播放器内核不支持音量均衡")
@@ -1417,6 +1478,7 @@ class LivePlayerActivity : BaseActivity() {
                             subtitle = liveStreamModeLabel(session.streamMode),
                         ),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_MENU, title = "弹幕设置", subtitle = ">"),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.SLEEP_TIMER, title = "定时关闭", subtitle = sleepTimerSubtitleText()),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),

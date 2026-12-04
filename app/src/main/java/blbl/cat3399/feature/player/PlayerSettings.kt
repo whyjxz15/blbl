@@ -49,6 +49,7 @@ internal object PlayerSettingKeys {
     const val SUBTITLE_BOTTOM_PADDING = "subtitle_bottom_padding"
     const val SUBTITLE_BACKGROUND_OPACITY = "subtitle_background_opacity"
     const val DANMAKU_MENU = "danmaku_menu"
+    const val SLEEP_TIMER = "sleep_timer"
     const val DANMAKU_ENABLED = "danmaku_enabled"
     const val DANMAKU_SPEED = "danmaku_speed"
     const val DANMAKU_OPACITY = "danmaku_opacity"
@@ -370,6 +371,7 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
         PlayerSettingKeys.SUBTITLE_BOTTOM_PADDING -> showSubtitleBottomPaddingDialog()
         PlayerSettingKeys.SUBTITLE_BACKGROUND_OPACITY -> showSubtitleBackgroundOpacityDialog()
         PlayerSettingKeys.DANMAKU_MENU -> showDanmakuSettingsMenu()
+        PlayerSettingKeys.SLEEP_TIMER -> showSleepTimerDialog()
         PlayerSettingKeys.DANMAKU_ENABLED -> setDanmakuEnabled(!session.danmaku.enabled)
 
         PlayerSettingKeys.DANMAKU_SPEED -> showDanmakuSpeedDialog()
@@ -469,6 +471,52 @@ internal fun PlayerActivity.showDanmakuSettingsMenu() {
     }
 }
 
+private fun PlayerActivity.sleepTimerSubtitle(): String {
+    val minutes = BiliClient.prefs.sleepTimerMinutes
+    if (minutes <= 0) return "关"
+    return if (minutes >= 60) "${minutes / 60} 小时 ${minutes % 60} 分".replace(" 0 分", "") else "$minutes 分钟"
+}
+
+internal fun PlayerActivity.showSleepTimerDialog() {
+    val choices = listOf(0, 15, 30, 45, 60, 90, 120)
+    val labels = choices.map { if (it == 0) "关" else if (it >= 60 && it % 60 == 0) "${it / 60} 小时" else "$it 分钟" }
+    val currentIndex = choices.indexOf(BiliClient.prefs.sleepTimerMinutes).coerceAtLeast(0)
+    showSettingsSingleChoiceDialog(
+        title = "定时关闭",
+        items = labels,
+        checkedIndex = currentIndex,
+    ) { which, _ ->
+        val minutes = choices.getOrNull(which) ?: 0
+        BiliClient.prefs.sleepTimerMinutes = minutes
+        applySleepTimerSetting(minutes)
+        refreshSettingsPanel()
+    }
+}
+
+/**
+ * 播放器内改动定时关闭：按新值重启（或取消）本播放器的计时，行为与进播放页时
+ * 按设置自动启动一致（到点停止播放并退出播放器，仅生效一次，最后 10 秒逐秒提示）。
+ */
+internal fun PlayerActivity.applySleepTimerSetting(minutes: Int) {
+    sleepTimer?.cancel()
+    sleepTimer = null
+    if (minutes <= 0) return
+    sleepTimer =
+        PlayerSleepTimer(
+            onTimeout = {
+                runOnUiThread {
+                    AppToast.show(this, "定时关闭已到，停止播放")
+                    finish()
+                }
+            },
+            onTick = { remaining ->
+                if (remaining <= 10L) {
+                    runOnUiThread { AppToast.show(this, "还剩 ${remaining} 秒停止播放") }
+                }
+            },
+        ).also { it.start(minutes) }
+}
+
 internal fun PlayerActivity.backFromSettingsSubmenu(): Boolean {
     return when (settingsPanelMenu) {
         PlayerSettingsMenu.SUBTITLE -> {
@@ -537,6 +585,7 @@ private fun PlayerActivity.buildRootSettingsItems(
         settingItem(PlayerSettingKeys.VIDEO_FILL_MODE, "画面填充", session.videoFillMode.label),
         subtitleSupported.takeIf { it }?.let { settingItem(PlayerSettingKeys.SUBTITLE_MENU, "字幕设置", ">") },
         settingItem(PlayerSettingKeys.DANMAKU_MENU, "弹幕设置", ">"),
+        settingItem(PlayerSettingKeys.SLEEP_TIMER, "定时关闭", sleepTimerSubtitle()),
         settingItem(PlayerSettingKeys.AUDIO_BALANCE, "音量均衡", session.audioBalanceLevel.label),
         settingItem(
             PlayerSettingKeys.PERSISTENT_BOTTOM_PROGRESS,
