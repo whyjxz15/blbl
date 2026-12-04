@@ -944,7 +944,7 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_DANMAKU_SPEED_SYNC_PLAYBACK, value).apply()
 
     var playerHighEnergyProgressEnabled: Boolean
-        get() = prefs.getBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED, false)
+        get() = prefs.getBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_HIGH_ENERGY_PROGRESS_ENABLED, value).apply()
 
     var playerHighEnergyProgressColored: Boolean
