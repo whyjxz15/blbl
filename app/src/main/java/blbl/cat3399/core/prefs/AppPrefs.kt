@@ -1120,6 +1120,11 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PLAYER_SHOW_RECOMMEND_LIST, true)
         set(value) = prefs.edit().putBoolean(KEY_PLAYER_SHOW_RECOMMEND_LIST, value).apply()
 
+    // 遥控上/下键互换：false=原行为（上=列表面板快捷/进度条，下=控制按钮行），true=对调（73 号①）
+    var playerDpadUpDownSwapped: Boolean
+        get() = prefs.getBoolean(KEY_PLAYER_DPAD_UP_DOWN_SWAP, false)
+        set(value) = prefs.edit().putBoolean(KEY_PLAYER_DPAD_UP_DOWN_SWAP, value).apply()
+
     // 播放器评论卡背景：false=纯黑（原样），true=跟随页面主题底色（73 号⑥）
     var playerCommentCardFollowTheme: Boolean
         get() = prefs.getBoolean(KEY_PLAYER_COMMENT_CARD_FOLLOW_THEME, false)
@@ -1662,6 +1667,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_COMMENT_CARD_FOLLOW_THEME = "player_comment_card_follow_theme"
         private const val KEY_TOAST_SHOW_APP_ICON = "toast_show_app_icon"
         private const val KEY_PLAYER_SHOW_RECOMMEND_LIST = "player_show_recommend_list"
+        private const val KEY_PLAYER_DPAD_UP_DOWN_SWAP = "player_dpad_up_down_swap"
         private const val KEY_PLAYER_TOUCH_GESTURES_ENABLED = "player_touch_gestures_enabled"
         private const val KEY_PLAYER_VIDEOSHOT_PREVIEW_SIZE = "player_videoshot_preview_size"
         private const val KEY_PLAYER_AUDIO_BALANCE_LEVEL = "player_audio_balance_level"

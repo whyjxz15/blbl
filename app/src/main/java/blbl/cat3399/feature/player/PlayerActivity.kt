@@ -1849,36 +1849,40 @@ class PlayerActivity : BaseActivity() {
                 return true
             }
 
-            KeyEvent.KEYCODE_DPAD_UP -> {
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            -> {
                 if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
-                val wasHidden = osdMode == OsdMode.Hidden
-                // TV-style shortcut: when OSD is hidden, UP directly opens the playlist (video list)
-                // instead of first bringing up the OSD.
-                if (wasHidden) {
-                    if (showListPanelFromShortcut()) return true
-                }
-                setControlsVisible(true)
-                if (!binding.seekProgress.isFocused) {
+                // 「遥控上下键互换」开时按上键走「下」的行为、按下键走「上」的行为；默认关=原行为（73①）
+                val isEffectiveUp =
+                    (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) != BiliClient.prefs.playerDpadUpDownSwapped
+                if (isEffectiveUp) {
+                    val wasHidden = osdMode == OsdMode.Hidden
+                    // TV-style shortcut: when OSD is hidden, UP directly opens the playlist (video list)
+                    // instead of first bringing up the OSD.
                     if (wasHidden) {
-                        restoreLastOsdFocusOr { focusSeekBar() }
-                    } else {
-                        focusSeekBar()
+                        if (showListPanelFromShortcut()) return true
                     }
-                    return true
-                }
-            }
-
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (isSidePanelVisible()) return super.dispatchKeyEvent(event)
-                if (binding.seekProgress.isFocused) {
                     setControlsVisible(true)
-                    focusFirstControl()
-                    return true
-                }
-                if (osdMode == OsdMode.Hidden) {
-                    setControlsVisible(true)
-                    focusDownKeyOsdTargetControl()
-                    return true
+                    if (!binding.seekProgress.isFocused) {
+                        if (wasHidden) {
+                            restoreLastOsdFocusOr { focusSeekBar() }
+                        } else {
+                            focusSeekBar()
+                        }
+                        return true
+                    }
+                } else {
+                    if (binding.seekProgress.isFocused) {
+                        setControlsVisible(true)
+                        focusFirstControl()
+                        return true
+                    }
+                    if (osdMode == OsdMode.Hidden) {
+                        setControlsVisible(true)
+                        focusDownKeyOsdTargetControl()
+                        return true
+                    }
                 }
             }
 
