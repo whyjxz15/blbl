@@ -1323,11 +1323,11 @@ class SettingsInteractionHandler(
                     hint = "每行一个关键词",
                     minLines = 4,
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-                ),
                     onPositive = { text ->
-                    prefs.danmakuKeywordInclude = text
-                    renderer.refreshSection(entry.id)
-                }
+                        prefs.danmakuKeywordInclude = text
+                        renderer.refreshSection(entry.id)
+                    },
+                )
             }
 
             SettingId.DanmakuKeywordExact -> {
@@ -1338,11 +1338,11 @@ class SettingsInteractionHandler(
                     hint = "每行一个关键词",
                     minLines = 4,
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-                ),
                     onPositive = { text ->
-                    prefs.danmakuKeywordExact = text
-                    renderer.refreshSection(entry.id)
-                }
+                        prefs.danmakuKeywordExact = text
+                        renderer.refreshSection(entry.id)
+                    },
+                )
             }
 
             SettingId.DanmakuKeywordRegex -> {
@@ -1353,11 +1353,11 @@ class SettingsInteractionHandler(
                     hint = "每行一条正则表达式",
                     minLines = 4,
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-                ),
                     onPositive = { text ->
-                    prefs.danmakuKeywordRegex = text
-                    renderer.refreshSection(entry.id)
-                }
+                        prefs.danmakuKeywordRegex = text
+                        renderer.refreshSection(entry.id)
+                    },
+                )
             }
 
             SettingId.DanmakuShieldStatsEnabled -> {
