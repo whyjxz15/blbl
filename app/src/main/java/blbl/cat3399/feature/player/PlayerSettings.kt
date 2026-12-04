@@ -52,6 +52,7 @@ internal object PlayerSettingKeys {
     const val DANMAKU_MENU = "danmaku_menu"
     const val SLEEP_TIMER = "sleep_timer"
     const val COMMENT_CARD_BACKDROP = "comment_card_backdrop"
+    const val SHOW_RECOMMEND_LIST = "show_recommend_list"
     const val DANMAKU_ENABLED = "danmaku_enabled"
     const val DANMAKU_SPEED = "danmaku_speed"
     const val DANMAKU_OPACITY = "danmaku_opacity"
@@ -376,6 +377,11 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
         PlayerSettingKeys.DANMAKU_MENU -> showDanmakuSettingsMenu()
         PlayerSettingKeys.SLEEP_TIMER -> showSleepTimerDialog()
         PlayerSettingKeys.COMMENT_CARD_BACKDROP -> showCommentCardBackdropDialog()
+        PlayerSettingKeys.SHOW_RECOMMEND_LIST -> {
+            BiliClient.prefs.playerShowRecommendList = !BiliClient.prefs.playerShowRecommendList
+            applyRecommendListTabVisibility()
+            refreshSettingsPanel()
+        }
         PlayerSettingKeys.DANMAKU_ENABLED -> setDanmakuEnabled(!session.danmaku.enabled)
 
         PlayerSettingKeys.DANMAKU_SPEED -> showDanmakuSpeedDialog()
@@ -604,6 +610,7 @@ private fun PlayerActivity.buildRootSettingsItems(
         settingItem(PlayerSettingKeys.CODEC, "视频编码", session.preferCodec),
         settingItem(PlayerSettingKeys.PLAYBACK_SPEED, "播放速度", String.format(Locale.US, "%.2fx", session.playbackSpeed)),
         settingItem(PlayerSettingKeys.PLAYBACK_MODE, "播放模式", playbackModeSubtitle()),
+        settingItem(PlayerSettingKeys.SHOW_RECOMMEND_LIST, "显示推荐列表", BiliClient.prefs.playerShowRecommendList.switchText()),
         currentHighlightPositions().size.takeIf { it > 0 }?.let { settingItem(PlayerSettingKeys.HIGHLIGHTS, "精彩时刻", "${it} 处") },
         settingItem(PlayerSettingKeys.VIDEO_FILL_MODE, "画面填充", session.videoFillMode.label),
         subtitleSupported.takeIf { it }?.let { settingItem(PlayerSettingKeys.SUBTITLE_MENU, "字幕设置", ">") },

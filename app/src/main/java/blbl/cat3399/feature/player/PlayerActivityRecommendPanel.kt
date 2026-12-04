@@ -72,6 +72,7 @@ internal fun PlayerActivity.initBottomCardPanel() {
     }
 
     syncBottomPanelTabUi(kind = bottomCardPanelKind)
+    applyRecommendListTabVisibility()
 
     binding.recyclerRecommend.layoutManager =
         LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -300,13 +301,23 @@ private fun PlayerActivity.syncBottomPanelTabUi(kind: PlayerVideoListKind) {
     binding.tabRecommendList.isSelected = kind == PlayerVideoListKind.RECOMMEND
 }
 
+/** 「显示推荐列表」开关（73 号②）：控制底部面板「推荐」标签显隐；隐藏时若正停在推荐页则落回分P。 */
+internal fun PlayerActivity.applyRecommendListTabVisibility() {
+    val enabled = BiliClient.prefs.playerShowRecommendList
+    binding.tabRecommendList.visibility = if (enabled) View.VISIBLE else View.GONE
+    if (!enabled && bottomCardPanelKind == PlayerVideoListKind.RECOMMEND) {
+        selectBottomPanelKind(kind = PlayerVideoListKind.PARTS, requestFocus = false)
+    }
+}
+
 private fun PlayerActivity.preferredListPanelKindForPlaybackMode(): PlayerVideoListKind {
     return when (resolvedPlaybackMode()) {
-        AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND -> PlayerVideoListKind.RECOMMEND
+        AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND ->
+            if (BiliClient.prefs.playerShowRecommendList) PlayerVideoListKind.RECOMMEND else PlayerVideoListKind.PARTS
         AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST_THEN_RECOMMEND ->
             when {
                 partsListItems.isNotEmpty() || partsListFetchJob?.isActive == true -> PlayerVideoListKind.PARTS
-                currentBvid.isNotBlank() -> PlayerVideoListKind.RECOMMEND
+                currentBvid.isNotBlank() && BiliClient.prefs.playerShowRecommendList -> PlayerVideoListKind.RECOMMEND
                 else -> PlayerVideoListKind.PARTS
             }
         AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST,
@@ -322,7 +333,8 @@ private fun PlayerActivity.preferredListPanelKindForShortcutTarget(target: Playe
         PlayerCustomShortcutOpenVideoListTarget.AUTO -> preferredListPanelKindForPlaybackMode()
         PlayerCustomShortcutOpenVideoListTarget.PAGE -> PlayerVideoListKind.PAGE
         PlayerCustomShortcutOpenVideoListTarget.PARTS -> PlayerVideoListKind.PARTS
-        PlayerCustomShortcutOpenVideoListTarget.RECOMMEND -> PlayerVideoListKind.RECOMMEND
+        PlayerCustomShortcutOpenVideoListTarget.RECOMMEND ->
+            if (BiliClient.prefs.playerShowRecommendList) PlayerVideoListKind.RECOMMEND else PlayerVideoListKind.PARTS
     }
 }
 
