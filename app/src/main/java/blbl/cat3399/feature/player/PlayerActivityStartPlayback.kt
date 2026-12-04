@@ -616,13 +616,13 @@ internal fun PlayerActivity.startPlayback(
                         PlayerSleepTimer(
                             onTimeout = {
                                 runOnUiThread {
-                                    AppToast.show(this@PlayerActivity, "定时关闭已到，停止播放")
+                                    AppToast.show(this@startPlayback, "定时关闭已到，停止播放")
                                     finish()
                                 }
                             },
                             onTick = { remaining ->
                                 if (remaining <= 10L) {
-                                    runOnUiThread { AppToast.show(this@PlayerActivity, "还剩 ${remaining} 秒停止播放") }
+                                    runOnUiThread { AppToast.show(this@startPlayback, "还剩 ${remaining} 秒停止播放") }
                                 }
                             },
                         ).also { it.start(sleepMinutes) }
