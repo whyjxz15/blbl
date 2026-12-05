@@ -1228,6 +1228,16 @@ class AppPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_PLAYER_OSD_BUTTONS_DETAIL_MIGRATED, true).apply()
         }
 
+    var cardLongPressActions: List<String>
+        get() {
+            // IMPORTANT: 未配置过=默认组合；配置过（哪怕清空）=尊重用户选择，仅做合法性归一。
+            if (!prefs.contains(KEY_CARD_LONG_PRESS_ACTIONS)) return DEFAULT_CARD_LONG_PRESS_ACTIONS
+            return normalizeCardLongPressActions(loadStringList(KEY_CARD_LONG_PRESS_ACTIONS))
+        }
+        set(value) {
+            saveStringList(KEY_CARD_LONG_PRESS_ACTIONS, normalizeCardLongPressActions(value))
+        }
+
     internal var playerCustomShortcuts: List<PlayerCustomShortcut>
         get() = PlayerCustomShortcutsStore.parse(prefs.getString(KEY_PLAYER_CUSTOM_SHORTCUTS, null))
         set(value) {
@@ -1470,6 +1480,18 @@ class AppPrefs(context: Context) {
         return out
     }
 
+    private fun normalizeCardLongPressActions(value: List<String>): List<String> {
+        val out = ArrayList<String>(value.size)
+        val seen = HashSet<String>(value.size)
+        for (raw in value) {
+            val key = raw.trim()
+            if (key.isBlank()) continue
+            if (!CARD_LONG_PRESS_ACTION_KEYS.contains(key)) continue
+            if (seen.add(key)) out.add(key)
+        }
+        return out
+    }
+
     private fun normalizeUiScaleFactor(value: Float): Float {
         val v = if (value.isFinite()) value else UI_SCALE_FACTOR_DEFAULT
         val clamped = v.coerceIn(UI_SCALE_FACTOR_MIN, UI_SCALE_FACTOR_MAX)
@@ -1683,6 +1705,7 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_UP_QUICK_CARD_ENABLED = "player_up_quick_card_enabled"
         private const val KEY_PLAYER_OSD_BUTTONS = "player_osd_buttons"
         private const val KEY_PLAYER_OSD_BUTTONS_DETAIL_MIGRATED = "player_osd_buttons_detail_migrated"
+        private const val KEY_CARD_LONG_PRESS_ACTIONS = "card_long_press_actions"
         private const val KEY_PLAYER_CUSTOM_SHORTCUTS = "player_custom_shortcuts"
         private const val KEY_GRID_SPAN = "grid_span"
         private const val KEY_DYNAMIC_GRID_SPAN = "dynamic_grid_span"
@@ -1878,6 +1901,47 @@ class AppPrefs(context: Context) {
                 PLAYER_OSD_BTN_CLOSE_PLAYER,
             )
         // 「提交空降片段」「跳过片段」「投票空降片段」「仅音频」「互动」「上一个」不在默认显示里（72 号职责划清前不做联动，按静态默认）。
+
+        // 84 号：视频卡片长按菜单候选（2×4 八格，设置里从 11 个候选勾选显示；菜单本体后续版本接线）。
+        const val CARD_ACTION_WATCH_LATER = "watch_later"
+        const val CARD_ACTION_CONTENT_DISLIKE = "content_dislike"
+        const val CARD_ACTION_UP_DISLIKE = "up_dislike"
+        const val CARD_ACTION_VISIT_UP = "visit_up"
+        const val CARD_ACTION_TOO_MUCH = "too_much_content"
+        const val CARD_ACTION_RECOMMENDED = "recommended_before"
+        const val CARD_ACTION_BLOCK_UP = "block_up"
+        const val CARD_ACTION_INCOGNITO = "incognito"
+        const val CARD_ACTION_AI_SUMMARY = "ai_summary"
+        const val CARD_ACTION_CHANNEL_1 = "channel_1"
+        const val CARD_ACTION_CHANNEL_2 = "channel_2"
+
+        val DEFAULT_CARD_LONG_PRESS_ACTIONS: List<String> =
+            listOf(
+                CARD_ACTION_WATCH_LATER,
+                CARD_ACTION_CONTENT_DISLIKE,
+                CARD_ACTION_UP_DISLIKE,
+                CARD_ACTION_VISIT_UP,
+                CARD_ACTION_TOO_MUCH,
+                CARD_ACTION_RECOMMENDED,
+                CARD_ACTION_BLOCK_UP,
+                CARD_ACTION_INCOGNITO,
+            )
+        // AI总结/频道1/频道2 默认不显示（AI 总结、单视频无痕、标签长按功能均搁置中），需要时在设置里勾选。
+
+        val CARD_LONG_PRESS_ACTION_KEYS: Set<String> =
+            setOf(
+                CARD_ACTION_WATCH_LATER,
+                CARD_ACTION_CONTENT_DISLIKE,
+                CARD_ACTION_UP_DISLIKE,
+                CARD_ACTION_VISIT_UP,
+                CARD_ACTION_TOO_MUCH,
+                CARD_ACTION_RECOMMENDED,
+                CARD_ACTION_BLOCK_UP,
+                CARD_ACTION_INCOGNITO,
+                CARD_ACTION_AI_SUMMARY,
+                CARD_ACTION_CHANNEL_1,
+                CARD_ACTION_CHANNEL_2,
+            )
 
         private val PLAYER_OSD_BUTTON_KEYS: Set<String> =
             setOf(

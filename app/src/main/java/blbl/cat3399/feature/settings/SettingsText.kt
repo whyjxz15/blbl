@@ -329,6 +329,27 @@ object SettingsText {
         return labels.take(3).joinToString(separator = " / ") + " 等${labels.size}项"
     }
 
+    fun cardLongPressActionsText(actions: List<String>): String {
+        val enabled = actions.toSet()
+        val labels =
+            buildList {
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_WATCH_LATER)) add("添加到稍后再看")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CONTENT_DISLIKE)) add("我不想看这个内容")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_UP_DISLIKE)) add("UP主不感兴趣")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_VISIT_UP)) add("访问UP主")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_TOO_MUCH)) add("此类内容过多")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_RECOMMENDED)) add("推荐过")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_BLOCK_UP)) add("拉黑UP主")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_INCOGNITO)) add("无痕模式")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_AI_SUMMARY)) add("AI总结")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1)) add("频道1")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2)) add("频道2")
+            }
+        if (labels.isEmpty()) return "无"
+        if (labels.size <= 4) return labels.joinToString(separator = " / ")
+        return labels.take(3).joinToString(separator = " / ") + " 等${labels.size}项"
+    }
+
     fun screenText(resources: Resources): String {
         val uiDm = resources.displayMetrics
         val width = uiDm.widthPixels

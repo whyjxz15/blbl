@@ -1975,6 +1975,7 @@ class SettingsInteractionHandler(
             }
 
             SettingId.PlayerOsdButtons -> showPlayerOsdButtonsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
+            SettingId.CardLongPressActions -> showCardLongPressActionsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
 
             SettingId.PlayerCustomShortcuts -> showPlayerCustomShortcutsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
 
@@ -2579,6 +2580,44 @@ class SettingsInteractionHandler(
             checked = checked,
             onChanged = { finalChecked ->
                 prefs.playerOsdButtons =
+                    keys.filterIndexed { idx, _ ->
+                        idx in finalChecked.indices && finalChecked[idx]
+                    }
+            },
+            onDismiss = {
+                renderer.showSection(sectionIndex, focusId = focusId)
+            },
+        )
+    }
+
+    private fun showCardLongPressActionsDialog(sectionIndex: Int, focusId: SettingId) {
+        val prefs = BiliClient.prefs
+        val options =
+            listOf(
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_WATCH_LATER to "添加到稍后再看",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CONTENT_DISLIKE to "我不想看这个内容",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_UP_DISLIKE to "UP主不感兴趣",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_VISIT_UP to "访问UP主",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_TOO_MUCH to "此类内容过多",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_RECOMMENDED to "推荐过",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_BLOCK_UP to "拉黑UP主",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_INCOGNITO to "无痕模式",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_AI_SUMMARY to "AI总结",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1 to "频道1",
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2 to "频道2",
+            )
+        val keys = options.map { it.first }
+        val labels = options.map { it.second }.toTypedArray()
+
+        val selected = prefs.cardLongPressActions.toSet()
+        val checked = BooleanArray(keys.size) { idx -> selected.contains(keys[idx]) }
+        AppPopup.multiChoice(
+            context = activity,
+            title = "长按菜单按钮",
+            items = labels.toList(),
+            checked = checked,
+            onChanged = { finalChecked ->
+                prefs.cardLongPressActions =
                     keys.filterIndexed { idx, _ ->
                         idx in finalChecked.indices && finalChecked[idx]
                     }
