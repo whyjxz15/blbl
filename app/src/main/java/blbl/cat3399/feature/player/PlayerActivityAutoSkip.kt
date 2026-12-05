@@ -655,6 +655,7 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
     bvid: String,
     cid: Long,
     playbackToken: Int,
+    startedFromList: PlayerVideoListKind? = null,
 ): InitialResumePosition? {
     val intentCandidate = consumeIntentResumeCandidate(cid)
     if (!BiliClient.prefs.playerAutoResumeEnabled) return null
@@ -687,6 +688,29 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
     ) {
         extractResumeCandidateFromPlayStream(playStream)?.let { candidate ->
             return resolveInitialResumePosition(candidate = candidate, durationMs = durationMs)
+        }
+    } else if (
+        playStreamResume?.lastCid != null &&
+        playStreamResume.lastCid != cid &&
+        (startedFromList == null || startedFromList == PlayerVideoListKind.RECOMMEND)
+    ) {
+        // 76 号③：从收藏/推荐等列表进入（非 PAGE/PARTS 点选）时，playurl 的
+        // resume.lastCid 指向本视频历史观看的另一集——自动切过去续播；
+        // PAGE/PARTS 是用户明确点选的集，不覆盖。切集后新流会按其自带
+        // resume 正常续播，这里对当前集不设定初始进度。
+        val targetCid = playStreamResume.lastCid
+        val targetIdx =
+            partsListItems.indexOfFirst {
+                it.cid == targetCid && (it.bvid.isBlank() || it.bvid == bvid)
+            }
+        if (targetIdx >= 0) {
+            AppLog.i(AUTO_RESUME_LOG_TAG, "auto switch to history part idx=$targetIdx cid=$targetCid bvid=$bvid")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress()) {
+                    playPartsListIndex(targetIdx)
+                }
+            }
+            return null
         }
     }
 

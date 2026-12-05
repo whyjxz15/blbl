@@ -631,6 +631,7 @@ internal fun PlayerActivity.startPlayback(
                             bvid = resolvedBvid,
                             cid = cid,
                             playbackToken = autoResumeToken,
+                            startedFromList = startFromList,
                         )
                     } else {
                         null

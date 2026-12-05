@@ -380,7 +380,7 @@ class PlayerActivity : BaseActivity() {
     internal var currentVideoContentWidth: Int? = null
     internal var currentVideoContentHeight: Int? = null
 
-    private fun isPlayerTeardownInProgress(): Boolean {
+    internal fun isPlayerTeardownInProgress(): Boolean {
         return exitCleanupRequested || isFinishing || isDestroyed || decoderReleaseRequestedOnStop
     }
 
