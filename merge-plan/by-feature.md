@@ -154,7 +154,7 @@
 | 75 | bnbn `fd068ab` 搭车②：收藏夹失效视频过滤 | bnbn ‡ | 搁置 | 【用户定：后续打算加类似油猴插件的缓存和修复功能——对失效收藏条目做缓存元数据+修复，到时用那套方案，不靠解析时硬过滤（bnbn 做法=解析时四样全查，任一空或时长 0 跳过）】 |
 | 76 | bnbn `fd068ab` 搭车③：多P自动续播切集 | bnbn ‡ | 已批 | 【搬，待口令后落码（含 bnbn 111 行测试）。从收藏/推荐列表进入时 playurl 的 resume.lastCid 指向历史另一集，自动切过去（仅 RECOMMEND 入口，PAGE/PARTS 点选不覆盖）】 |
 | 77 | bnbn `fd068ab` 搭车④：详情页长按浮层按键冲突 | bnbn ‡ | 搁置 | 【用户实机验证（2026-12-04）无冲突：详情页长按相关视频卡片+左右键，浮层菜单正常移动。暂搁置不动；以后真遇到冲突再回来搬 bnbn 的拦截行（约 3 行）】 |
-| 78 | bnbn `fd068ab` 搭车⑤：长按菜单去重 | bnbn ‡ | 待议 | 【LocalNotInterested 时第 4 个「不感兴趣」与「视频不感兴趣」完全重复，不显示（overlay 改支持 1..4 按钮）】 |
+| 78 | bnbn `fd068ab` 搭车⑤：长按菜单去重 | bnbn ‡ | 已覆盖 | 【不搬：84 号统一排序把长按菜单改成 prefs 动态出格，重复项不勾就不出现，此条天然解决（2026-12-05 用户定）】 |
 | 79 | bnbn `fd068ab` 搭车⑥：holdSeekUsesProgressPreview 无用参数清理 | bnbn ‡ | 待议 | 【删无用 direction 参数，PlayerActivity 两处调用点同步】 |
 | 80 | bnbn `fd068ab` 搭车⑦：UP不感兴趣图标改小X角标 | bnbn ‡ | 搁置 | 【用户定：34 号改的图标还没随发版见过实物，先不动；以后与长按菜单 2×4 改造一起定】 |
 | 81 | bnbn `fd068ab` 搭车⑧：播放器布局死代码删除 | bnbn ‡ | 待议 | 【删 live_super_chat ViewStub+Barrier（.kt 零引用）+新增无代码引用的 dialog_live_chat.xml（半成品，不接线）】 |
