@@ -10,12 +10,20 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-      - name: Compile and surface Kotlin errors
+      - name: Unit tests with surfaced failures
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:compileKitkatReleaseKotlin > /tmp/build.log 2>&1 || true
-          echo "---- kotlin errors ----"
-          grep -E "^e: " /tmp/build.log | head -30 || echo "(no e: lines)"
-          grep -E "^e: " /tmp/build.log | head -30 | while IFS= read -r line; do
+          ./gradlew :app:testKitkatReleaseUnitTest > /tmp/test.log 2>&1 || true
+          echo "---- failures ----"
+          grep -E "^e: |FAILED|Execution failed" /tmp/test.log | head -40 || echo "(none)"
+          grep -E "^e: |FAILED|Execution failed" /tmp/test.log | head -40 | while IFS= read -r line; do
+            echo "::error::${line:0:300}"
+          done
+      - name: Assemble release with surfaced failures
+        run: |
+          ./gradlew :app:assembleKitkatRelease > /tmp/asm.log 2>&1 || true
+          echo "---- assemble failures ----"
+          grep -E "^e: |FAILED|Execution failed|Caused by" /tmp/asm.log | head -40 || echo "(none)"
+          grep -E "^e: |FAILED|Execution failed|Caused by" /tmp/asm.log | head -40 | while IFS= read -r line; do
             echo "::error::${line:0:300}"
           done
