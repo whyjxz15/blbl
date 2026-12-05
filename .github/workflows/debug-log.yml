@@ -13,29 +13,32 @@ jobs:
       - name: Unit tests with surfaced failures
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testKitkatReleaseUnitTest -PversionName=v0.0.0-debug -PversionCode=99999 > /tmp/test.log 2>&1 || true
-          echo "---- failures ----"
+          ./gradlew testDebugUnitTest --continue > /tmp/test.log 2>&1 || true
+          echo "---- e: lines ----"
+          grep -E "^e: " /tmp/test.log | head -30 || echo "(none)"
+          grep -E "^e: " /tmp/test.log | head -30 | while IFS= read -r line; do
+            echo "::error::K ${line:0:280}"
+          done
+          echo "---- failed tests ----"
+          grep -E "> Task .*FAILED|FAILED$" /tmp/test.log | head -20 || echo "(none)"
+          grep -E "FAILED$" /tmp/test.log | head -20 | while IFS= read -r line; do
+            echo "::error::F ${line:0:280}"
+          done
+          echo "---- what went wrong ----"
           awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/test.log | head -20 || echo "(none)"
           awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/test.log | head -20 | while IFS= read -r line; do
             echo "::error::T $line"
           done
-          grep -E "^e: " /tmp/test.log | head -30 || true
-          grep -E "^e: " /tmp/test.log | head -30 | while IFS= read -r line; do
+      - name: Assemble with surfaced failures
+        run: |
+          ./gradlew assembleRelease > /tmp/asm.log 2>&1 || true
+          echo "---- asm e: lines ----"
+          grep -E "^e: " /tmp/asm.log | head -30 || echo "(none)"
+          grep -E "^e: " /tmp/asm.log | head -30 | while IFS= read -r line; do
             echo "::error::K ${line:0:280}"
           done
-          grep -E "FAILED" /tmp/test.log | head -30 || true
-          grep -E "FAILED" /tmp/test.log | head -30 | while IFS= read -r line; do
-            echo "::error::F ${line:0:280}"
-          done
-      - name: Assemble release with surfaced failures
-        run: |
-          ./gradlew :app:assembleKitkatRelease -PversionName=v0.0.0-debug -PversionCode=99999 > /tmp/asm.log 2>&1 || true
-          echo "---- assemble failures ----"
+          echo "---- asm what went wrong ----"
           awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/asm.log | head -20 || echo "(none)"
           awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/asm.log | head -20 | while IFS= read -r line; do
             echo "::error::A $line"
-          done
-          grep -E "^e: " /tmp/asm.log | head -30 || true
-          grep -E "^e: " /tmp/asm.log | head -30 | while IFS= read -r line; do
-            echo "::error::K ${line:0:280}"
           done
