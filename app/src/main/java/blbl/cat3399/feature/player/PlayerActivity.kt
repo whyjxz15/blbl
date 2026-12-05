@@ -2046,7 +2046,12 @@ class PlayerActivity : BaseActivity() {
                 exitTraceLog("exitCleanup:detachView:onStop", "cost=${detachCostMs}ms")
             }
         }
-        if (releaseDecoderOnStop && !isChangingConfigurations) {
+        if (!isChangingConfigurations && !isFinishing && !exitCleanupRequested &&
+            (releaseDecoderOnStop || player is ExoPlayerEngine)
+        ) {
+            // 74 号：进后台（含普通 Home 键）就释放解码器。此前只有跳详情页等
+            // transient 导航会释放，普通后台留着旧 surface——被系统回收后恢复就
+            // 黑屏、播放键失灵。现在统一 onStop 释放、onResume 走 recovery 重建。
             releaseDecoderNowForBackground()
         } else {
             val flush = !isFinishing && !isChangingConfigurations && !exitCleanupRequested
