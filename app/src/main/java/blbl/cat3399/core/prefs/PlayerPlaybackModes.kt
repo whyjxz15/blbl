@@ -39,7 +39,7 @@ internal object PlayerPlaybackModes {
             AppPrefs.PLAYER_PLAYBACK_MODE_COLLECTION_LIST -> "播放合集视频"
             AppPrefs.PLAYER_PLAYBACK_MODE_MULTI_PAGE_LIST -> "播放分P视频（播完退出）"
             AppPrefs.PLAYER_PLAYBACK_MODE_PARTS_LIST -> "播放合集/分P视频"
-            AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST -> "播放视频列表"
+            AppPrefs.PLAYER_PLAYBACK_MODE_PAGE_LIST -> "播放来源列表"
             AppPrefs.PLAYER_PLAYBACK_MODE_RECOMMEND -> "播放推荐视频"
             AppPrefs.PLAYER_PLAYBACK_MODE_LOOP_ONE -> "循环该视频"
             AppPrefs.PLAYER_PLAYBACK_MODE_EXIT -> "退出播放器"
