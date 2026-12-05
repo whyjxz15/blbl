@@ -32,12 +32,42 @@ enum class VideoCardQuickActionId {
     VIDEO_DISLIKE,
     UP_DISLIKE,
     DISMISS,
+    VISIT_UP,
+    TOO_MUCH,
+    RECOMMENDED,
+    BLOCK_UP,
+    INCOGNITO,
+    AI_SUMMARY,
+    CHANNEL_1,
+    CHANNEL_2,
+    ;
+
+    /** 84 号：由菜单候选 id 反查（旧四格固定键不受影响）。 */
+    companion object {
+        fun fromMenuId(menuId: VideoCardMenuActionId): VideoCardQuickActionId =
+            when (menuId) {
+                VideoCardMenuActionId.WATCH_LATER -> WATCH_LATER
+                VideoCardMenuActionId.CONTENT_DISLIKE -> VIDEO_DISLIKE
+                VideoCardMenuActionId.UP_DISLIKE -> UP_DISLIKE
+                VideoCardMenuActionId.VISIT_UP -> VISIT_UP
+                VideoCardMenuActionId.TOO_MUCH -> TOO_MUCH
+                VideoCardMenuActionId.RECOMMENDED -> RECOMMENDED
+                VideoCardMenuActionId.BLOCK_UP -> BLOCK_UP
+                VideoCardMenuActionId.INCOGNITO -> INCOGNITO
+                VideoCardMenuActionId.AI_SUMMARY -> AI_SUMMARY
+                VideoCardMenuActionId.CHANNEL_1 -> CHANNEL_1
+                VideoCardMenuActionId.CHANNEL_2 -> CHANNEL_2
+            }
+    }
 }
 
 data class VideoCardQuickAction(
     val id: VideoCardQuickActionId,
-    @DrawableRes val iconResId: Int,
+    /** 84 号：可为空 = 文字格（AI总结/频道1/频道2）。 */
+    @DrawableRes val iconResId: Int?,
     val contentDescription: CharSequence,
+    /** 84 号：文字格显示的文案；图标格为空。 */
+    val textLabel: String? = null,
 ) {
     companion object {
         /** 只在稍后再看页出现：本机隐藏该视频的观看进度（不碰服务端观看记录）。 */
@@ -98,3 +128,35 @@ interface VideoCardActionDelegate {
 
 internal fun VideoCard.hasVideoDetailIdentity(): Boolean =
     bvid.isNotBlank() || (aid ?: 0L) > 0L
+
+/**
+ * 84 号：长按菜单 2×4 八格的候选动作（11 个，与 prefs 的 CARD_ACTION_* 一一对应）。
+ * 图标：前 7 个为现有/MDI 资源；AI总结/频道1/频道2 用文字图标（PiliPlus 私有字体搬不动，
+ * 按定案自绘）。
+ */
+enum class VideoCardMenuActionId(val prefKey: String) {
+    WATCH_LATER(AppPrefs.CARD_ACTION_WATCH_LATER),
+    CONTENT_DISLIKE(AppPrefs.CARD_ACTION_CONTENT_DISLIKE),
+    UP_DISLIKE(AppPrefs.CARD_ACTION_UP_DISLIKE),
+    VISIT_UP(AppPrefs.CARD_ACTION_VISIT_UP),
+    TOO_MUCH(AppPrefs.CARD_ACTION_TOO_MUCH),
+    RECOMMENDED(AppPrefs.CARD_ACTION_RECOMMENDED),
+    BLOCK_UP(AppPrefs.CARD_ACTION_BLOCK_UP),
+    INCOGNITO(AppPrefs.CARD_ACTION_INCOGNITO),
+    AI_SUMMARY(AppPrefs.CARD_ACTION_AI_SUMMARY),
+    CHANNEL_1(AppPrefs.CARD_ACTION_CHANNEL_1),
+    CHANNEL_2(AppPrefs.CARD_ACTION_CHANNEL_2),
+    ;
+
+    companion object {
+        fun fromPrefKey(key: String): VideoCardMenuActionId? = entries.firstOrNull { it.prefKey == key }
+    }
+}
+
+/** 84 号：八格里的一格。label 显示在格内；iconResId 为空 = 文字格。 */
+data class VideoCardMenuAction(
+    val id: VideoCardMenuActionId,
+    val label: String,
+    val iconResId: Int?,
+    val contentDescription: CharSequence,
+)

@@ -74,12 +74,19 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="@dimen/video_card_action_group_margin_h"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:orientation="vertical"
                 android:visibility="gone"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
+
+            <LinearLayout
+                android:id="@+id/ll_actions_row1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <FrameLayout
                     android:id="@+id/btn_action_video_dislike"
@@ -161,6 +168,130 @@
                         android:layout_gravity="center"
                         android:contentDescription="@string/video_card_action_not_interested"
                         android:src="@drawable/ic_video_card_delete"
+                        android:tint="@android:color/white" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ll_actions_row2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/video_card_action_gap"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/btn_action_5"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_video_card_action_button"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_action_5"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/iv_action_5"
+                        android:layout_width="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_height="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_gravity="center"
+                        android:visibility="gone"
+                        android:tint="@android:color/white" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btn_action_6"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_marginStart="@dimen/video_card_action_gap"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_video_card_action_button"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_action_6"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/iv_action_6"
+                        android:layout_width="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_height="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_gravity="center"
+                        android:visibility="gone"
+                        android:tint="@android:color/white" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btn_action_7"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_marginStart="@dimen/video_card_action_gap"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_video_card_action_button"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_action_7"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/iv_action_7"
+                        android:layout_width="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_height="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_gravity="center"
+                        android:visibility="gone"
+                        android:tint="@android:color/white" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/btn_action_8"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_marginStart="@dimen/video_card_action_gap"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_video_card_action_button"
+                    android:clickable="true"
+                    android:focusable="false"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_action_8"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/iv_action_8"
+                        android:layout_width="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_height="@dimen/video_card_action_icon_video_dislike_size"
+                        android:layout_gravity="center"
+                        android:visibility="gone"
                         android:tint="@android:color/white" />
                 </FrameLayout>
             </LinearLayout>

@@ -6,6 +6,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.MarginLayoutParams
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -331,7 +333,7 @@ class VideoCardAdapter(
     ): ActionOverlayUi? {
         if (!isOverlayExpanded(item)) return null
         val actions = actionDelegate?.manualActions(item, position).orEmpty().take(ACTION_BUTTON_COUNT)
-        if (actions.size != ACTION_BUTTON_COUNT) return null
+        if (actions.isEmpty()) return null
         return ActionOverlayUi(
             actions = actions,
             selectedIndex = selectedActionIndex.takeIf { it in actions.indices } ?: NO_ACTION_SELECTED,
@@ -340,7 +342,7 @@ class VideoCardAdapter(
 
     companion object {
         private const val NO_ACTION_SELECTED = -1
-        private const val ACTION_BUTTON_COUNT = 4
+        private const val ACTION_BUTTON_COUNT = 8
     }
 
     class Vh(
@@ -584,19 +586,39 @@ class VideoCardAdapter(
                 binding.tvCoverLeftBottom.isVisible = false
             }
 
+            // 84 号：2×4 八格。前 4 格沿用固定 id；第 5-8 格动态显示/赋内容。
             val actionButtons =
                 listOf(
                     binding.btnActionVideoDislike,
                     binding.btnActionUpDislike,
                     binding.btnActionUp,
                     binding.btnActionDismiss,
+                    binding.btnAction5,
+                    binding.btnAction6,
+                    binding.btnAction7,
+                    binding.btnAction8,
                 )
             val actionIcons =
-                listOf(
+                listOf<ImageView>(
                     binding.ivActionVideoDislike,
                     binding.ivActionUpDislike,
                     binding.ivActionUp,
                     binding.ivActionDismiss,
+                    binding.ivAction5,
+                    binding.ivAction6,
+                    binding.ivAction7,
+                    binding.ivAction8,
+                )
+            val actionLabels =
+                listOf<TextView?>(
+                    null,
+                    null,
+                    null,
+                    null,
+                    binding.tvAction5,
+                    binding.tvAction6,
+                    binding.tvAction7,
+                    binding.tvAction8,
                 )
 
             if (overlayUi == null) {
@@ -606,11 +628,31 @@ class VideoCardAdapter(
                 return
             }
 
-            overlayUi.actions.forEachIndexed { index, action ->
-                actionButtons[index].isSelected = overlayUi.selectedIndex == index
-                actionIcons[index].setImageResource(action.iconResId)
-                actionIcons[index].contentDescription = action.contentDescription
-                actionButtons[index].setOnClickListener {
+            actionButtons.forEachIndexed { index, button ->
+                val action = overlayUi.actions.getOrNull(index)
+                button.isVisible = action != null
+                val icon = actionIcons[index]
+                val label = actionLabels[index]
+                if (action == null) {
+                    icon.isVisible = false
+                    label?.isVisible = false
+                    button.setOnClickListener(null)
+                    button.isClickable = false
+                    return@forEachIndexed
+                }
+                if (action.iconResId != null) {
+                    icon.setImageResource(action.iconResId!!)
+                    icon.isVisible = true
+                    label?.isVisible = false
+                } else {
+                    icon.isVisible = false
+                    label?.text = action.textLabel
+                    label?.isVisible = true
+                }
+                icon.contentDescription = action.contentDescription
+                button.isClickable = true
+                button.isSelected = overlayUi.selectedIndex == index
+                button.setOnClickListener {
                     val pos = bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION } ?: return@setOnClickListener
                     onOverlayActionClick(item, pos, index)
                 }
@@ -667,8 +709,23 @@ class VideoCardAdapter(
                             KeyEvent.KEYCODE_DPAD_DOWN,
                             ->
                                 if (event.action == KeyEvent.ACTION_DOWN) {
-                                    onItemFocusLost(item)
-                                    false
+                                    // 84 号：2×4 八格里跨行移动（同列换行）；目标格不存在则交还焦点。
+                                    val cur = overlayUi.selectedIndex
+                                    if (cur < 0) {
+                                        onItemFocusLost(item)
+                                        false
+                                    } else {
+                                        val col = cur % 4
+                                        val nextRow = if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) cur / 4 + 1 else cur / 4 - 1
+                                        val next = nextRow * 4 + col
+                                        if (next in overlayUi.actions.indices) {
+                                            onOverlayActionSelect(next)
+                                            true
+                                        } else {
+                                            onItemFocusLost(item)
+                                            false
+                                        }
+                                    }
                                 } else {
                                     false
                                 }

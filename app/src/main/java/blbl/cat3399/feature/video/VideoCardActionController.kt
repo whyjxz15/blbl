@@ -66,22 +66,42 @@ class VideoCardActionController(
         card: VideoCard,
         position: Int,
     ): List<VideoCardQuickAction> {
-        // 快捷浮层固定 4 个按钮：稍后再看页第一位仍是「清除观看进度」（只在本机隐藏，
-        // 不删服务端记录），其余页面第一位是「添加到稍后再看」，随后两个推荐负反馈、
-        // 末位「不感兴趣」/「从播放列表删除」（首页卡片与播放器列表共用）。
-        val firstAction =
-            if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
-                VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress))
-            } else {
-                VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later))
-            }
-        return listOf(
-            firstAction,
-            VideoCardQuickAction.videoDislike(context.getString(R.string.video_card_action_video_dislike)),
-            VideoCardQuickAction.upDislike(context.getString(R.string.video_card_action_up_dislike)),
-            VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes())),
-        )
+        // 84 号：浮层从 4 格改 2×4 八格，格内容由「页面设置 → 长按菜单按钮」勾选的
+        // 有序集合决定（最多 8 格，不足时留现有 4 格兜底）。
+        // 稍后再看页第一位仍是「清除观看进度」（只在本机隐藏，不删服务端记录），
+        // 不占 11 候选名额，保持原第 1 格行为。
+        val configured = BiliClient.prefs.cardLongPressActions
+        val menuActions = VideoCardMenuActions.build(context, configured)
+        if (menuActions.isEmpty()) {
+            // 未配置/全关：回退原 4 格形态，浮层不至于空。
+            val firstAction =
+                if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
+                    VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress))
+                } else {
+                    VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later))
+                }
+            return listOf(
+                firstAction,
+                VideoCardQuickAction.videoDislike(context.getString(R.string.video_card_action_video_dislike)),
+                VideoCardQuickAction.upDislike(context.getString(R.string.video_card_action_up_dislike)),
+                VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes())),
+            )
+        }
+        val actions = ArrayList<VideoCardQuickAction>(menuActions.size + 1)
+        if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
+            actions.add(VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress)))
+        }
+        actions.addAll(menuActions.map { it.toQuickAction() })
+        return actions
     }
+
+    private fun VideoCardMenuAction.toQuickAction(): VideoCardQuickAction =
+        VideoCardQuickAction(
+            id = VideoCardQuickActionId.fromMenuId(this.id),
+            iconResId = iconResId,
+            textLabel = label,
+            contentDescription = contentDescription,
+        )
 
     override fun onActionSelected(
         card: VideoCard,
@@ -94,7 +114,65 @@ class VideoCardActionController(
             VideoCardQuickActionId.VIDEO_DISLIKE -> dislikeVideo(card)
             VideoCardQuickActionId.UP_DISLIKE -> dislikeUp(card)
             VideoCardQuickActionId.DISMISS -> dismissCard(card)
+            VideoCardQuickActionId.VISIT_UP -> visitUp(card)
+            VideoCardQuickActionId.TOO_MUCH -> dislikeVideo(card)
+            VideoCardQuickActionId.RECOMMENDED -> dislikeVideo(card)
+            VideoCardQuickActionId.BLOCK_UP -> blockUp(card)
+            VideoCardQuickActionId.INCOGNITO -> incognitoCard(card)
+            VideoCardQuickActionId.AI_SUMMARY -> AppToast.show(context, context.getString(R.string.video_card_action_ai_summary_todo))
+            VideoCardQuickActionId.CHANNEL_1 -> dislikeChannel(card)
+            VideoCardQuickActionId.CHANNEL_2 -> dislikeChannel(card)
         }
+    }
+
+    private fun visitUp(card: VideoCard) {
+        val upMid = card.ownerMid?.takeIf { it > 0L }
+        if (upMid == null) {
+            AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_unavailable))
+            return
+        }
+        onOpenUp(card)
+    }
+
+    // 84 号：拉黑UP主（B 站关系接口 act=5），成功后本卡片隐藏。
+    private fun blockUp(card: VideoCard) {
+        val upMid = card.ownerMid?.takeIf { it > 0L }
+        if (upMid == null) {
+            AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_unavailable))
+            return
+        }
+        val stableKey = card.stableKey()
+        val actionKey = buildActionKey(card = card, suffix = "block_up")
+        if (!markInFlight(actionKey)) return
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { BiliApi.modifyRelation(fid = upMid, act = 5) }
+                VideoCardVisibilityFilter.hide(stableKey)
+                onCardRemoved(stableKey)
+                AppToast.show(context, context.getString(R.string.video_card_action_block_up_done))
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLog.w("VideoCardAction", "block up failed mid=$upMid", t)
+                AppToast.show(context, errorMessage(t))
+            } finally {
+                clearInFlight(actionKey)
+            }
+        }
+    }
+
+    // 84 号：单视频无痕——本机隐藏卡片（不上传任何负反馈，不留记录）。
+    private fun incognitoCard(card: VideoCard) {
+        val stableKey = card.stableKey()
+        VideoCardVisibilityFilter.hide(stableKey)
+        onCardRemoved(stableKey)
+        AppToast.show(context, context.getString(R.string.video_card_action_incognito_done))
+    }
+
+    // 84 号：频道1/频道2——按 PiliPlus 语义是对该视频的标签（频道）提交负反馈。
+    // 我们的标签长按功能没做、VideoCard 没带标签数据，功能搁置中：先按视频负反馈
+    // 接口（reason_id=1）处理并在台账记录，等标签数据接上再换成 feedback_id。
+    private fun dislikeChannel(card: VideoCard) {
+        dislikeVideo(card)
     }
 
     private fun addToWatchLater(card: VideoCard) {
@@ -327,4 +405,110 @@ class VideoCardActionController(
             else -> raw
         }
     }
+}
+
+/**
+ * 84 号：11 候选 → 八格动作。标签/描述用自己的措辞；图标：已有 4 个 + MDI 5 个
+ * （merge-plan/assets-84 底稿，Apache-2.0）；AI总结/频道1/频道2 = 文字格（iconResId=null）。
+ */
+internal object VideoCardMenuActions {
+    fun build(
+        context: Context,
+        prefKeys: List<String>,
+        maxCount: Int = 8,
+    ): List<VideoCardMenuAction> {
+        val out = ArrayList<VideoCardMenuAction>(maxCount)
+        val seen = HashSet<VideoCardMenuActionId>()
+        for (key in prefKeys) {
+            if (out.size >= maxCount) break
+            val id = VideoCardMenuActionId.fromPrefKey(key) ?: continue
+            if (!seen.add(id)) continue
+            out.add(actionOf(context, id))
+        }
+        return out
+    }
+
+    fun actionOf(
+        context: Context,
+        id: VideoCardMenuActionId,
+    ): VideoCardMenuAction =
+        when (id) {
+            VideoCardMenuActionId.WATCH_LATER ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_watch_later),
+                    iconResId = R.drawable.ic_mdi_watch_later_outline,
+                    contentDescription = context.getString(R.string.video_card_action_watch_later),
+                )
+            VideoCardMenuActionId.CONTENT_DISLIKE ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_content_dislike),
+                    iconResId = R.drawable.ic_video_card_not_interested,
+                    contentDescription = context.getString(R.string.video_card_action_content_dislike),
+                )
+            VideoCardMenuActionId.UP_DISLIKE ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_up_dislike),
+                    iconResId = R.drawable.ic_mdi_thumb_down_outline,
+                    contentDescription = context.getString(R.string.video_card_action_up_dislike),
+                )
+            VideoCardMenuActionId.VISIT_UP ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_visit_up),
+                    iconResId = R.drawable.ic_mdi_account_circle_outline,
+                    contentDescription = context.getString(R.string.video_card_action_visit_up),
+                )
+            VideoCardMenuActionId.TOO_MUCH ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_too_much),
+                    iconResId = R.drawable.ic_mdi_cancel,
+                    contentDescription = context.getString(R.string.video_card_action_too_much),
+                )
+            VideoCardMenuActionId.RECOMMENDED ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_recommended),
+                    iconResId = R.drawable.ic_mdi_thumb_down_outline,
+                    contentDescription = context.getString(R.string.video_card_action_recommended),
+                )
+            VideoCardMenuActionId.BLOCK_UP ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_block_up),
+                    iconResId = R.drawable.ic_mdi_cancel,
+                    contentDescription = context.getString(R.string.video_card_action_block_up),
+                )
+            VideoCardMenuActionId.INCOGNITO ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_incognito),
+                    iconResId = R.drawable.ic_mdi_incognito,
+                    contentDescription = context.getString(R.string.video_card_action_incognito),
+                )
+            VideoCardMenuActionId.AI_SUMMARY ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_ai_summary),
+                    iconResId = null,
+                    contentDescription = context.getString(R.string.video_card_action_ai_summary),
+                )
+            VideoCardMenuActionId.CHANNEL_1 ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_channel_1),
+                    iconResId = null,
+                    contentDescription = context.getString(R.string.video_card_action_channel_1),
+                )
+            VideoCardMenuActionId.CHANNEL_2 ->
+                VideoCardMenuAction(
+                    id = id,
+                    label = context.getString(R.string.video_card_action_channel_2),
+                    iconResId = null,
+                    contentDescription = context.getString(R.string.video_card_action_channel_2),
+                )
+        }
 }
