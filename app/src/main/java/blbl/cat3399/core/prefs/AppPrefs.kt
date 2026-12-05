@@ -1478,20 +1478,6 @@ class AppPrefs(context: Context) {
         return out
     }
 
-    /**
-     * 85 号统一排序：按 order 里的 key 顺序重排 items。
-     * order 为空返回原列表；order 里没有的 item 排在最后、保持原相对顺序（排序稳定）。
-     */
-    fun <T> applyOrder(
-        items: List<T>,
-        order: List<String>,
-        keyOf: (T) -> String,
-    ): List<T> {
-        if (order.isEmpty()) return items
-        val pos = order.withIndex().associate { it.value to it.index }
-        return items.sortedBy { pos[keyOf(it)] ?: Int.MAX_VALUE }
-    }
-
     private fun migratePlayerOsdDetailButtonIfNeeded(normalized: List<String>): List<String> {
         if (prefs.getBoolean(KEY_PLAYER_OSD_BUTTONS_DETAIL_MIGRATED, false)) return normalized
         // Requirement: auto-enable the new "Detail" button even for users who previously customized OSD.
@@ -1552,6 +1538,20 @@ class AppPrefs(context: Context) {
     }
 
     companion object {
+        /**
+         * 85 号统一排序：按 order 里的 key 顺序重排 items。
+         * order 为空返回原列表；order 里没有的 item 排在最后、保持原相对顺序（排序稳定）。
+         */
+        fun <T> applyOrder(
+            items: List<T>,
+            order: List<String>,
+            keyOf: (T) -> String,
+        ): List<T> {
+            if (order.isEmpty()) return items
+            val pos = order.withIndex().associate { it.value to it.index }
+            return items.sortedBy { pos[keyOf(it)] ?: Int.MAX_VALUE }
+        }
+
         const val STARTUP_PAGE_HOME = "home"
         const val STARTUP_PAGE_CATEGORY = "category"
         const val STARTUP_PAGE_DYNAMIC = "dynamic"
