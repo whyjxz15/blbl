@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.FocusFinder
 import android.view.KeyEvent
+import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -427,6 +428,7 @@ internal class DpadGridController(
                     clearPendingFocusAfterLoadMore()
                 }
             },
+            downNavSound = true,
         )
         return true
     }
@@ -731,6 +733,14 @@ internal class DpadGridController(
         return true
     }
 
+    /**
+     * 7 号：列表焦点成功下移（换行/滚动落定/翻页落定）后补播系统下导航音效；
+     * 焦点未动的分支（如翻页后恢复原行）不发声。
+     */
+    private fun playDownNavSound() {
+        recyclerView.playSoundEffect(SoundEffectConstants.NAVIGATION_DOWN)
+    }
+
     private fun handleDpadDown(itemView: View, position: Int): Boolean {
         val rootItem = recyclerView.findContainingItemView(itemView) ?: itemView
         val next = FocusFinder.getInstance().findNextFocus(recyclerView, rootItem, View.FOCUS_DOWN)
@@ -746,7 +756,7 @@ internal class DpadGridController(
                         // DPAD navigation must settle immediately. Smooth scrolling here leaves
                         // focus on the old card during the animation and makes repeated DOWN
                         // presses appear to stall.
-                        return scrollAndFocusAdapterPosition(nextPosition, smooth = false)
+                        return scrollAndFocusAdapterPosition(nextPosition, smooth = false, downNavSound = true)
                     }
                 }
             }
@@ -754,6 +764,7 @@ internal class DpadGridController(
             // can occasionally pick a "better" candidate outside the RecyclerView (e.g. sidebar),
             // especially during layout/adapter updates while the user is holding DPAD_DOWN.
             next.requestFocus()
+            playDownNavSound()
             return true
         }
 
@@ -777,7 +788,7 @@ internal class DpadGridController(
                 isAlive = { installed && recyclerView.isAttachedToWindow && config.isEnabled() },
             ) {
                 if (tryFocusNextDownFromCurrent()) return@postIfAlive
-                if (candidatePos != null) focusAdapterPosition(candidatePos)
+                if (candidatePos != null) focusAdapterPosition(candidatePos, downNavSound = true)
             }
             return true
         }
@@ -800,6 +811,7 @@ internal class DpadGridController(
         val next = FocusFinder.getInstance().findNextFocus(recyclerView, rootItem, View.FOCUS_DOWN)
         if (next != null && FocusTreeUtils.isDescendantOf(next, recyclerView)) {
             next.requestFocus()
+            playDownNavSound()
             return true
         }
 
@@ -978,20 +990,29 @@ internal class DpadGridController(
                 }
             }
             next.requestFocus()
+            playDownNavSound()
             return true
         }
         return false
     }
 
-    private fun focusAdapterPosition(position: Int): Boolean {
+    private fun focusAdapterPosition(
+        position: Int,
+        downNavSound: Boolean = false,
+    ): Boolean {
         val adapter = recyclerView.adapter ?: return false
         val itemCount = adapter.itemCount
         if (position !in 0 until itemCount) return false
 
-        return scrollAndFocusAdapterPosition(position, smooth = true)
+        return scrollAndFocusAdapterPosition(position, smooth = true, downNavSound = downNavSound)
     }
 
-    private fun scrollAndFocusAdapterPosition(position: Int, smooth: Boolean, onFocused: (() -> Unit)? = null): Boolean {
+    private fun scrollAndFocusAdapterPosition(
+        position: Int,
+        smooth: Boolean,
+        onFocused: (() -> Unit)? = null,
+        downNavSound: Boolean = false,
+    ): Boolean {
         val adapter = recyclerView.adapter
         if (adapter == null) {
             maybeAbortPendingLoadMoreFocusRetry(position)
@@ -1007,18 +1028,33 @@ internal class DpadGridController(
             // A partially visible item is not sufficient for TV navigation: requesting focus here
             // leaves the focused card clipped at the RecyclerView edge after its focus-scale runs.
             if ((!config.requireFullyVisibleItemForFocus || isFullyVisibleInRecycler(itemView)) && itemView.requestFocus()) {
+                if (downNavSound) playDownNavSound()
                 onFocused?.invoke()
                 return true
             }
             if (config.requireFullyVisibleItemForFocus && isPartiallyVisibleInRecycler(itemView)) {
                 scrollItemFullyIntoView(itemView, smooth)
-                retryFocusAdapterPosition(position, attemptsLeft = focusRetryMaxAttempts, onFocused = onFocused)
+                retryFocusAdapterPosition(
+                    position,
+                    attemptsLeft = focusRetryMaxAttempts,
+                    onFocused = {
+                        if (downNavSound) playDownNavSound()
+                        onFocused?.invoke()
+                    },
+                )
                 return true
             }
         }
 
         if (smooth) recyclerView.smoothScrollToPosition(position) else recyclerView.scrollToPosition(position)
-        retryFocusAdapterPosition(position, attemptsLeft = focusRetryMaxAttempts, onFocused = onFocused)
+        retryFocusAdapterPosition(
+            position,
+            attemptsLeft = focusRetryMaxAttempts,
+            onFocused = {
+                if (downNavSound) playDownNavSound()
+                onFocused?.invoke()
+            },
+        )
         return true
     }
 
