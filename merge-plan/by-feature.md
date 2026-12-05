@@ -156,7 +156,7 @@
 | 77 | bnbn `fd068ab` 搭车④：详情页长按浮层按键冲突 | bnbn ‡ | 搁置 | 【用户实机验证（2026-12-04）无冲突：详情页长按相关视频卡片+左右键，浮层菜单正常移动。暂搁置不动；以后真遇到冲突再回来搬 bnbn 的拦截行（约 3 行）】 |
 | 78 | bnbn `fd068ab` 搭车⑤：长按菜单去重 | bnbn ‡ | 待议 | 【LocalNotInterested 时第 4 个「不感兴趣」与「视频不感兴趣」完全重复，不显示（overlay 改支持 1..4 按钮）】 |
 | 79 | bnbn `fd068ab` 搭车⑥：holdSeekUsesProgressPreview 无用参数清理 | bnbn ‡ | 待议 | 【删无用 direction 参数，PlayerActivity 两处调用点同步】 |
-| 80 | bnbn `fd068ab` 搭车⑦：UP不感兴趣图标改小X角标 | bnbn ‡ | 待议 | 【34 号后续美化：人物左上+右上小X角标】 |
+| 80 | bnbn `fd068ab` 搭车⑦：UP不感兴趣图标改小X角标 | bnbn ‡ | 搁置 | 【用户定：34 号改的图标还没随发版见过实物，先不动；以后与长按菜单 2×4 改造一起定】 |
 | 81 | bnbn `fd068ab` 搭车⑧：播放器布局死代码删除 | bnbn ‡ | 待议 | 【删 live_super_chat ViewStub+Barrier（.kt 零引用）+新增无代码引用的 dialog_live_chat.xml（半成品，不接线）】 |
 | 82 | bnbn `92fe788`：列表面板当前播放项高亮 | bnbn ‡ | 待议 | 【底部列表 PAGE/PARTS 当前播放项 isSelected 高亮（21 行）】 |
 | 83 | bnbn `7dba087`：标签页删双数据源重构 | bnbn ‡ | 待议 | 【TagDetail 删 DYNAMIC_TAG/SEARCH 双源（-94 行，只用 tagName 搜索）】 |
