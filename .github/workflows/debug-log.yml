@@ -15,15 +15,15 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:testKitkatReleaseUnitTest > /tmp/test.log 2>&1 || true
           echo "---- failures ----"
-          grep -E "^e: |FAILED|Execution failed" /tmp/test.log | head -40 || echo "(none)"
-          grep -E "^e: |FAILED|Execution failed" /tmp/test.log | head -40 | while IFS= read -r line; do
+          grep -E "^e: |FAILED|Execution failed|What went wrong|Caused by|> Task" /tmp/test.log | head -50 || echo "(none)"
+          grep -E "^e: |FAILED|Execution failed|What went wrong|Caused by" /tmp/test.log | head -50 | while IFS= read -r line; do
             echo "::error::${line:0:300}"
           done
       - name: Assemble release with surfaced failures
         run: |
           ./gradlew :app:assembleKitkatRelease > /tmp/asm.log 2>&1 || true
           echo "---- assemble failures ----"
-          grep -E "^e: |FAILED|Execution failed|Caused by" /tmp/asm.log | head -40 || echo "(none)"
-          grep -E "^e: |FAILED|Execution failed|Caused by" /tmp/asm.log | head -40 | while IFS= read -r line; do
+          grep -E "^e: |FAILED|Execution failed|What went wrong|Caused by|> Task" /tmp/asm.log | head -50 || echo "(none)"
+          grep -E "^e: |FAILED|Execution failed|What went wrong|Caused by" /tmp/asm.log | head -50 | while IFS= read -r line; do
             echo "::error::${line:0:300}"
           done
