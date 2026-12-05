@@ -319,9 +319,15 @@ class LiveFragment : Fragment(), LiveGridTabSwitchFocusHost, BackPressHandler, L
         fun visibleTabs(prefs: AppPrefs, isLoggedIn: Boolean): List<LiveTab> {
             val available = availableTabs(isLoggedIn = isLoggedIn)
             val selectedKeys = prefs.mainLiveVisibleTabs
-            if (selectedKeys.isEmpty()) return available
-            val selected = selectedKeys.toSet()
-            return available.filter { it.key in selected }.ifEmpty { defaultVisibleTabs(isLoggedIn = isLoggedIn) }
+            val visible =
+                if (selectedKeys.isEmpty()) {
+                    available
+                } else {
+                    val selected = selectedKeys.toSet()
+                    available.filter { it.key in selected }.ifEmpty { defaultVisibleTabs(isLoggedIn = isLoggedIn) }
+                }
+            // 85 号：显示顺序 = 存储顺序（mainLiveTabOrder），未排到的按默认顺序追加。
+            return AppPrefs.applyOrder(visible, prefs.mainLiveTabOrder) { it.key }
         }
 
         fun defaultVisibleTabs(isLoggedIn: Boolean): List<LiveTab> = availableTabs(isLoggedIn = isLoggedIn).take(1)

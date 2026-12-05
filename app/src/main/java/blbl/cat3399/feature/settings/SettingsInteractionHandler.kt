@@ -1213,13 +1213,22 @@ class SettingsInteractionHandler(
             }
 
             SettingId.MainHomeVisibleTabs -> {
-                showVisibleTabsDialog(
+                showOrderedTabsDialog(
                     sectionIndex = state.currentSectionIndex,
                     focusId = entry.id,
-                    title = "主页显示页面",
-                    options = HomeTabs.all.map { it.key to activity.getString(it.titleRes) },
-                    selectedKeys = prefs.mainHomeVisibleTabs,
-                ) { prefs.mainHomeVisibleTabs = it }
+                    title = "主页显示页面（长按进入调整模式排序）",
+                    rows = HomeTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, activity.getString(it.titleRes)) },
+                    initialOrder = prefs.mainHomeTabOrder,
+                    initialShown = prefs.mainHomeVisibleTabs,
+                    allShownWhenEmpty = true,
+                    onSaveOrder = { prefs.mainHomeTabOrder = it },
+                    onSaveShown = { prefs.mainHomeVisibleTabs = it },
+                    onReset = {
+                        prefs.mainHomeTabOrder = emptyList()
+                        prefs.mainHomeVisibleTabs = emptyList()
+                        HomeTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, activity.getString(it.titleRes)) }
+                    },
+                )
             }
 
             SettingId.MainCategoryVisibleTabs -> {
@@ -1227,23 +1236,41 @@ class SettingsInteractionHandler(
             }
 
             SettingId.MainLiveVisibleTabs -> {
-                showVisibleTabsDialog(
+                showOrderedTabsDialog(
                     sectionIndex = state.currentSectionIndex,
                     focusId = entry.id,
-                    title = "直播页显示页面",
-                    options = LiveFragment.LiveTabs.all.map { it.key to it.title },
-                    selectedKeys = prefs.mainLiveVisibleTabs,
-                ) { prefs.mainLiveVisibleTabs = it }
+                    title = "直播页显示页面（长按进入调整模式排序）",
+                    rows = LiveFragment.LiveTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, it.title) },
+                    initialOrder = prefs.mainLiveTabOrder,
+                    initialShown = prefs.mainLiveVisibleTabs,
+                    allShownWhenEmpty = true,
+                    onSaveOrder = { prefs.mainLiveTabOrder = it },
+                    onSaveShown = { prefs.mainLiveVisibleTabs = it },
+                    onReset = {
+                        prefs.mainLiveTabOrder = emptyList()
+                        prefs.mainLiveVisibleTabs = emptyList()
+                        LiveFragment.LiveTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, it.title) }
+                    },
+                )
             }
 
             SettingId.MainMyVisibleTabs -> {
-                showVisibleTabsDialog(
+                showOrderedTabsDialog(
                     sectionIndex = state.currentSectionIndex,
                     focusId = entry.id,
-                    title = "我的页显示页面",
-                    options = MyTabs.all.map { it.key to activity.getString(it.titleRes) },
-                    selectedKeys = prefs.mainMyVisibleTabs,
-                ) { prefs.mainMyVisibleTabs = it }
+                    title = "我的页显示页面（长按进入调整模式排序）",
+                    rows = MyTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, activity.getString(it.titleRes)) },
+                    initialOrder = prefs.mainMyTabOrder,
+                    initialShown = prefs.mainMyVisibleTabs,
+                    allShownWhenEmpty = true,
+                    onSaveOrder = { prefs.mainMyTabOrder = it },
+                    onSaveShown = { prefs.mainMyVisibleTabs = it },
+                    onReset = {
+                        prefs.mainMyTabOrder = emptyList()
+                        prefs.mainMyVisibleTabs = emptyList()
+                        MyTabs.all.map { UnifiedOrderedTabsDialog.Row(it.key, activity.getString(it.titleRes)) }
+                    },
+                )
             }
 
             SettingId.HideNoScoreMedia -> {
@@ -2238,42 +2265,52 @@ class SettingsInteractionHandler(
         }
     }
 
-    private fun showVisibleTabsDialog(
+    /**
+     * 85 号：六处统一排序弹窗入口。行顺序 = 存储顺序（空 = 传入顺序），
+     * 之后交给 [UnifiedOrderedTabsDialog]（形态同蓝本「分类页显示与排序」）。
+     */
+    private fun showOrderedTabsDialog(
         sectionIndex: Int,
         focusId: SettingId,
         title: String,
-        options: List<Pair<String, String>>,
-        selectedKeys: List<String>,
-        save: (List<String>) -> Unit,
+        rows: List<UnifiedOrderedTabsDialog.Row>,
+        initialOrder: List<String>,
+        initialShown: List<String>,
+        allShownWhenEmpty: Boolean,
+        onSaveOrder: (List<String>) -> Unit,
+        onSaveShown: (List<String>) -> Unit,
+        onReset: (() -> List<UnifiedOrderedTabsDialog.Row>)? = null,
+        onResetShown: (() -> List<String>)? = null,
+        extraActions: List<PopupAction> = emptyList(),
+        allowToggle: Boolean = true,
+        onRowClick: ((UnifiedOrderedTabsDialog.Row) -> Unit)? = null,
+        minShown: Int = 1,
     ) {
-        val keys = options.map { it.first }
-        val labels = options.map { it.second }
-        val selected =
-            selectedKeys
-                .takeIf { it.isNotEmpty() }
-                ?.toSet()
-                ?: keys.toSet()
-        val checked = BooleanArray(keys.size) { idx -> keys.getOrNull(idx) in selected }
-        if (checked.none { it } && checked.isNotEmpty()) {
-            for (idx in checked.indices) checked[idx] = true
-        }
-
-        AppPopup.multiChoice(
-            context = activity,
-            title = title,
-            items = labels,
-            checked = checked,
-            minCheckedCount = 1,
-            onChanged = { finalChecked ->
-                save(
-                    keys.filterIndexed { idx, _ ->
-                        idx in finalChecked.indices && finalChecked[idx]
+        val orderedRows = blbl.cat3399.core.prefs.AppPrefs.applyOrder(rows, initialOrder) { it.key }
+        val focusRow = initialOrder.firstOrNull()?.let { key -> rows.firstOrNull { it.key == key } }
+        UnifiedOrderedTabsDialog.show(
+            activity = activity,
+            focusIndex = focusRow?.let { orderedRows.indexOf(it) }?.takeIf { it >= 0 } ?: 0,
+            options =
+                UnifiedOrderedTabsDialog.Options(
+                    title = title,
+                    rows = orderedRows,
+                    initialOrder = initialOrder,
+                    initialShown = initialShown,
+                    allShownWhenEmpty = allShownWhenEmpty,
+                    allowToggle = allowToggle,
+                    minShown = minShown,
+                    onSaveOrder = onSaveOrder,
+                    onSaveShown = onSaveShown,
+                    onReset = onReset,
+                    onResetShown = onResetShown,
+                    onRowClick = onRowClick,
+                    extraActions = extraActions,
+                    onToast = { AppToast.show(activity, it) },
+                    onDismiss = {
+                        renderer.showSection(sectionIndex, focusId = focusId)
                     },
-                )
-            },
-            onDismiss = {
-                renderer.showSection(sectionIndex, focusId = focusId)
-            },
+                ),
         )
     }
 
@@ -2470,7 +2507,7 @@ class SettingsInteractionHandler(
 
         AppPopup.custom(
             context = activity,
-            title = "分类页显示与排序",
+            title = "分类页显示与排序（长按进入调整模式排序）",
             cancelable = true,
             actions =
                 listOf(
@@ -2568,25 +2605,23 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_INTERACT to "互动",
                 blbl.cat3399.core.prefs.AppPrefs.PLAYER_OSD_BTN_ADVANCED to "更多设置",
             )
-        val keys = options.map { it.first }
-        val labels = options.map { it.second }.toTypedArray()
-
-        val selected = prefs.playerOsdButtons.toSet()
-        val checked = BooleanArray(keys.size) { idx -> selected.contains(keys[idx]) }
-        AppPopup.multiChoice(
-            context = activity,
-            title = "控制栏按钮",
-            items = labels.toList(),
-            checked = checked,
-            onChanged = { finalChecked ->
-                prefs.playerOsdButtons =
-                    keys.filterIndexed { idx, _ ->
-                        idx in finalChecked.indices && finalChecked[idx]
-                    }
+        // 85 号：升级为统一排序列表（原为勾选弹窗）。playerOsdButtons 语义 = 有序启用集，
+        // 顺序即控制栏按钮顺序；「更多设置」锁底由 normalizePlayerOsdButtons 保证。
+        showOrderedTabsDialog(
+            sectionIndex = sectionIndex,
+            focusId = focusId,
+            title = "控制栏按钮（长按进入调整模式排序）",
+            rows = options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) },
+            initialOrder = prefs.playerOsdButtons,
+            initialShown = prefs.playerOsdButtons,
+            allShownWhenEmpty = false,
+            onSaveOrder = { prefs.playerOsdButtons = it },
+            onSaveShown = { prefs.playerOsdButtons = it },
+            onReset = {
+                BiliClient.prefs.resetPlayerOsdButtons()
+                options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) }
             },
-            onDismiss = {
-                renderer.showSection(sectionIndex, focusId = focusId)
-            },
+            onResetShown = { BiliClient.prefs.playerOsdButtons },
         )
     }
 
@@ -2606,25 +2641,22 @@ class SettingsInteractionHandler(
                 blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1 to "频道1",
                 blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2 to "频道2",
             )
-        val keys = options.map { it.first }
-        val labels = options.map { it.second }.toTypedArray()
-
-        val selected = prefs.cardLongPressActions.toSet()
-        val checked = BooleanArray(keys.size) { idx -> selected.contains(keys[idx]) }
-        AppPopup.multiChoice(
-            context = activity,
-            title = "长按菜单按钮",
-            items = labels.toList(),
-            checked = checked,
-            onChanged = { finalChecked ->
-                prefs.cardLongPressActions =
-                    keys.filterIndexed { idx, _ ->
-                        idx in finalChecked.indices && finalChecked[idx]
-                    }
+        // 85 号：升级为统一排序列表（原为勾选弹窗）。cardLongPressActions 语义 = 有序启用集，顺序即菜单顺序。
+        showOrderedTabsDialog(
+            sectionIndex = sectionIndex,
+            focusId = focusId,
+            title = "长按菜单按钮（长按进入调整模式排序）",
+            rows = options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) },
+            initialOrder = prefs.cardLongPressActions,
+            initialShown = prefs.cardLongPressActions,
+            allShownWhenEmpty = false,
+            onSaveOrder = { prefs.cardLongPressActions = it },
+            onSaveShown = { prefs.cardLongPressActions = it },
+            onReset = {
+                BiliClient.prefs.resetCardLongPressActions()
+                options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) }
             },
-            onDismiss = {
-                renderer.showSection(sectionIndex, focusId = focusId)
-            },
+            onResetShown = { BiliClient.prefs.cardLongPressActions },
         )
     }
 
@@ -3029,49 +3061,87 @@ class SettingsInteractionHandler(
             renderer.refreshSection(focusId)
         }
 
-        fun moveTab(
-            tabs: List<CustomPageTabConfig>,
-            fromIndex: Int,
-            toIndex: Int,
-        ): List<CustomPageTabConfig> {
-            if (fromIndex !in tabs.indices || toIndex !in tabs.indices) return tabs
-            val out = tabs.toMutableList()
-            val item = out.removeAt(fromIndex)
-            out.add(toIndex, item)
-            return out
-        }
-
         class TabItemVh(itemView: View) : RecyclerView.ViewHolder(itemView) {
             private val tvLabel: TextView = itemView.findViewById(blbl.cat3399.R.id.tv_label)
             private val tvCheck: TextView = itemView.findViewById(blbl.cat3399.R.id.tv_check)
+            private val adjustTextColor: Int = ThemeColor.resolve(itemView.context, blbl.cat3399.R.attr.blblAccent, blbl.cat3399.R.color.blbl_purple)
+            private var normalTextColor: Int = -1
 
-            fun bind(label: String, onClick: () -> Unit) {
+            fun bind(
+                label: String,
+                adjustMode: Boolean,
+                onClick: () -> Unit,
+                onLongClick: () -> Unit,
+                onMoveKey: (delta: Int) -> Unit,
+                onNavigateKey: (delta: Int) -> Unit,
+            ) {
+                if (normalTextColor == -1) normalTextColor = tvLabel.currentTextColor
                 tvLabel.text = label
+                tvLabel.setTextColor(if (adjustMode) adjustTextColor else normalTextColor)
                 tvCheck.visibility = View.GONE
                 itemView.setOnClickListener { onClick() }
+                itemView.setOnLongClickListener {
+                    onLongClick()
+                    true
+                }
                 itemView.setOnKeyListener { _, keyCode, event ->
-                    when (keyCode) {
-                        KeyEvent.KEYCODE_DPAD_CENTER,
-                        KeyEvent.KEYCODE_ENTER,
-                        KeyEvent.KEYCODE_NUMPAD_ENTER,
-                        ->
-                            if (event.action == KeyEvent.ACTION_UP) {
-                                onClick()
+                    if (event.action == KeyEvent.ACTION_UP &&
+                        (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
+                    ) {
+                        onClick()
+                        return@setOnKeyListener true
+                    }
+                    if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    if (!adjustMode) {
+                        keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    } else {
+                        when (keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> {
+                                onMoveKey(-1)
                                 true
-                            } else {
-                                false
                             }
-
-                        else -> false
+                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                onMoveKey(1)
+                                true
+                            }
+                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                onNavigateKey(-1)
+                                true
+                            }
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                onNavigateKey(1)
+                                true
+                            }
+                            else -> false
+                        }
                     }
                 }
             }
         }
 
         class TabListAdapter(
-            private val list: List<CustomPageTabConfig>,
+            private val list: MutableList<CustomPageTabConfig>,
+            private val recyclerProvider: () -> RecyclerView?,
             private val onItemClick: (CustomPageTabConfig) -> Unit,
+            private val onMove: (fromIndex: Int, toIndex: Int) -> Unit,
+            private val onToast: (String) -> Unit,
+            private val hint: String,
         ) : RecyclerView.Adapter<TabItemVh>() {
+            var adjustMode: Boolean = false
+                private set
+
+            fun toggleAdjustMode(): Boolean {
+                adjustMode = !adjustMode
+                notifyItemRangeChanged(0, itemCount)
+                return adjustMode
+            }
+
+            fun exitAdjustMode() {
+                if (!adjustMode) return
+                adjustMode = false
+                notifyItemRangeChanged(0, itemCount)
+            }
+
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TabItemVh {
                 val view = LayoutInflater.from(parent.context).inflate(blbl.cat3399.R.layout.item_popup_choice, parent, false)
                 return TabItemVh(view)
@@ -3081,7 +3151,48 @@ class SettingsInteractionHandler(
                 val item = list.getOrNull(position) ?: return
                 holder.bind(
                     label = CustomPageTabRegistry.settingsLabelForConfig(item),
-                    onClick = { onItemClick(item) },
+                    adjustMode = adjustMode,
+                    onClick = {
+                        if (adjustMode) {
+                            onToast(hint)
+                        } else {
+                            onItemClick(item)
+                        }
+                    },
+                    onLongClick = {
+                        if (toggleAdjustMode()) onToast(hint)
+                    },
+                    onMoveKey = { delta ->
+                        val from = holder.bindingAdapterPosition
+                        val to = from + delta
+                        if (from !in list.indices || to !in list.indices) {
+                            onToastStatic?.invoke(if (delta < 0) "已经在最前" else "已经在最后")
+                        } else {
+                            onMove(from, to)
+                            notifyItemMoved(from, to)
+                            // 焦点跟着被移动的行走
+                            recyclerProvider()?.let { recycler ->
+                                recycler.requestFocusAdapterPositionReliable(
+                                    position = to,
+                                    smoothScroll = false,
+                                    isAlive = { recycler.isAttachedToWindow },
+                                    onFocused = {},
+                                )
+                            }
+                        }
+                    },
+                    onNavigateKey = { delta ->
+                        val target = holder.bindingAdapterPosition + delta
+                        if (target !in list.indices) return@bind
+                        recyclerProvider()?.let { recycler ->
+                            recycler.requestFocusAdapterPositionReliable(
+                                position = target,
+                                smoothScroll = false,
+                                isAlive = { recycler.isAttachedToWindow },
+                                onFocused = {},
+                            )
+                        }
+                    },
                 )
             }
 
@@ -3105,7 +3216,7 @@ class SettingsInteractionHandler(
 
                 AppPopup.custom(
                     context = activity,
-                    title = "自定义页内容",
+                    title = "自定义页内容（长按进入调整模式排序）",
                     cancelable = true,
                     actions =
                         listOf(
@@ -3146,6 +3257,15 @@ class SettingsInteractionHandler(
                     onDismiss = {
                         if (!replacing) renderer.showSection(sectionIndex, focusId = focusId)
                     },
+                    onBackPressed = {
+                        val adapter = customPageAdjustAdapter
+                        if (adapter != null && adapter.adjustMode) {
+                            adapter.exitAdjustMode()
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 ) { dialogContext ->
                     if (tabs.isEmpty()) {
                         return@custom (LayoutInflater.from(dialogContext)
@@ -3160,11 +3280,26 @@ class SettingsInteractionHandler(
                             itemAnimator = null
                         }
                     recyclerForLayout = recycler
-                    recycler.adapter =
-                        TabListAdapter(tabs) { picked ->
-                            replacing = true
-                            showItemActions(picked.stableKey())
-                        }
+                    val mutableTabs = tabs.toMutableList()
+                    val toast: (String) -> Unit = { AppToast.show(activity, it) }
+                    val listAdapter =
+                        TabListAdapter(
+                            list = mutableTabs,
+                            recyclerProvider = { recyclerForLayout },
+                            onItemClick = { picked ->
+                                replacing = true
+                                showDeleteConfirm(picked)
+                            },
+                            onMove = { fromIndex, toIndex ->
+                                val item = mutableTabs.removeAt(fromIndex)
+                                mutableTabs.add(toIndex, item)
+                                saveConfig(loadConfig().copy(tabs = mutableTabs.toList()))
+                            },
+                            onToast = toast,
+                            hint = "调整模式：上/下键移动，左/右键换一项，返回键退出",
+                        )
+                    recycler.adapter = listAdapter
+                    customPageAdjustAdapter = listAdapter
 
                     recycler.scrollToPosition(focusIndex)
                     recycler.post {
@@ -3173,6 +3308,35 @@ class SettingsInteractionHandler(
                     }
                     recycler
                 }
+            }
+
+            private var customPageAdjustAdapter: TabListAdapter? = null
+
+            /** 85 号：排序挪到长按调整模式后，点行只做删除（原「上移/下移/删除」菜单取消）。 */
+            private fun showDeleteConfirm(tab: CustomPageTabConfig) {
+                var forward = false
+                AppPopup.confirm(
+                    context = activity,
+                    title = "删除自定义页",
+                    message = "确定删除「${CustomPageTabRegistry.settingsLabelForConfig(tab)}」？",
+                    positiveText = "删除",
+                    negativeText = "取消",
+                    cancelable = true,
+                    onPositive = {
+                        forward = true
+                        val current = loadConfig()
+                        val nextTabs = current.tabs.filterNot { it.stableKey() == tab.stableKey() }
+                        saveConfig(current.copy(tabs = nextTabs))
+                        showManager(focusStableKey = nextTabs.firstOrNull()?.stableKey())
+                    },
+                    onNegative = {
+                        forward = true
+                        showManager(focusStableKey = tab.stableKey())
+                    },
+                    onDismiss = {
+                        if (!forward) showManager(focusStableKey = tab.stableKey())
+                    },
+                )
             }
 
             private fun showAddPicker() {
@@ -3285,70 +3449,6 @@ class SettingsInteractionHandler(
                     val current = loadConfig()
                     saveConfig(current.copy(tabs = current.tabs + picked.config))
                     showManager(focusStableKey = picked.config.stableKey())
-                }
-            }
-
-            private fun showItemActions(focusStableKey: String) {
-                var forward = false
-                val config = loadConfig()
-                val index = config.tabs.indexOfFirst { it.stableKey() == focusStableKey }
-                if (index < 0) {
-                    showManager()
-                    return
-                }
-                val tab = config.tabs[index]
-
-                data class Action(
-                    val label: String,
-                    val nextConfig: CustomPageConfig,
-                    val nextFocusStableKey: String?,
-                )
-
-                val actions =
-                    buildList {
-                        if (index > 0) {
-                            val nextTabs = moveTab(config.tabs, fromIndex = index, toIndex = index - 1)
-                            add(
-                                Action(
-                                    label = "上移",
-                                    nextConfig = config.copy(tabs = nextTabs),
-                                    nextFocusStableKey = nextTabs.getOrNull(index - 1)?.stableKey(),
-                                ),
-                            )
-                        }
-                        if (index < config.tabs.lastIndex) {
-                            val nextTabs = moveTab(config.tabs, fromIndex = index, toIndex = index + 1)
-                            add(
-                                Action(
-                                    label = "下移",
-                                    nextConfig = config.copy(tabs = nextTabs),
-                                    nextFocusStableKey = nextTabs.getOrNull(index + 1)?.stableKey(),
-                                ),
-                            )
-                        }
-                        val nextTabs = config.tabs.filterIndexed { pos, _ -> pos != index }
-                        add(
-                            Action(
-                                label = "删除",
-                                nextConfig = config.copy(tabs = nextTabs),
-                                nextFocusStableKey = nextTabs.getOrNull(index)?.stableKey() ?: nextTabs.lastOrNull()?.stableKey(),
-                            ),
-                        )
-                    }
-
-                AppPopup.singleChoice(
-                    context = activity,
-                    title = CustomPageTabRegistry.settingsLabelForConfig(tab),
-                    items = actions.map { it.label },
-                    checkedIndex = 0,
-                    onDismiss = {
-                        if (!forward) showManager(focusStableKey = focusStableKey)
-                    },
-                ) { which, _ ->
-                    val picked = actions.getOrNull(which) ?: return@singleChoice
-                    forward = true
-                    saveConfig(picked.nextConfig)
-                    showManager(focusStableKey = picked.nextFocusStableKey)
                 }
             }
 

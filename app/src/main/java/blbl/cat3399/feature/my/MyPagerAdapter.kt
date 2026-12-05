@@ -32,7 +32,8 @@ object MyTabs {
             MyTabSpec(KEY_LIKE, R.string.my_tab_like) { MyLikeFragment() },
         )
 
-    fun visibleTabs(prefs: AppPrefs): List<MyTabSpec> = filterVisible(all, prefs.mainMyVisibleTabs)
+    fun visibleTabs(prefs: AppPrefs): List<MyTabSpec> =
+        AppPrefs.applyOrder(filterVisible(all, prefs.mainMyVisibleTabs), prefs.mainMyTabOrder) { it.key }
 
     private fun filterVisible(allTabs: List<MyTabSpec>, selectedKeys: List<String>): List<MyTabSpec> {
         if (selectedKeys.isEmpty()) return allTabs

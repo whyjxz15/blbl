@@ -42,6 +42,7 @@ internal fun PlayerActivity.applyOsdButtonsVisibility() {
     binding.btnAudioOnly.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_AUDIO_ONLY)) View.VISIBLE else View.GONE
     binding.btnInteract.visibility = if (enabled.contains(AppPrefs.PLAYER_OSD_BTN_INTERACT)) View.VISIBLE else View.GONE
     updateOsdSegmentButtonsVisibility()
+    reorderOsdButtons()
     if (binding.btnLike.visibility != View.VISIBLE) cancelLikeButtonHoldGesture(resetTriggered = true)
 
     updateActionButtonsUi()
@@ -60,6 +61,62 @@ internal fun PlayerActivity.updateActionButtonsUi() {
     updateCoinButtonUi()
     updateFavButtonUi()
     updatePlayerInfoActionUi()
+}
+
+/**
+ * 85 号：控制栏按钮顺序 = playerOsdButtons 存储顺序（「更多设置」锁底）。
+ * controls_row 里正好是 20 个 OSD 按钮的平铺 LinearLayout，按存储顺序重新插入即可。
+ */
+private val osdButtonViews: Map<String, (PlayerActivity) -> View> =
+    mapOf(
+        AppPrefs.PLAYER_OSD_BTN_PREV to { it.binding.btnPrev },
+        AppPrefs.PLAYER_OSD_BTN_PLAY_PAUSE to { it.binding.btnPlayPause },
+        AppPrefs.PLAYER_OSD_BTN_NEXT to { it.binding.btnNext },
+        AppPrefs.PLAYER_OSD_BTN_SUBTITLE to { it.binding.btnSubtitle },
+        AppPrefs.PLAYER_OSD_BTN_DANMAKU to { it.binding.btnDanmaku },
+        AppPrefs.PLAYER_OSD_BTN_COMMENTS to { it.binding.btnComments },
+        AppPrefs.PLAYER_OSD_BTN_DETAIL to { it.binding.btnDetail },
+        AppPrefs.PLAYER_OSD_BTN_UP to { it.binding.btnUp },
+        AppPrefs.PLAYER_OSD_BTN_LIKE to { it.binding.btnLike },
+        AppPrefs.PLAYER_OSD_BTN_COIN to { it.binding.btnCoin },
+        AppPrefs.PLAYER_OSD_BTN_FAV to { it.binding.btnFav },
+        AppPrefs.PLAYER_OSD_BTN_TO_VIEW to { it.binding.btnToView },
+        AppPrefs.PLAYER_OSD_BTN_LIST_PANEL to { it.binding.btnListPanel },
+        AppPrefs.PLAYER_OSD_BTN_SPONSOR_SUBMIT to { it.binding.btnSponsorSubmit },
+        AppPrefs.PLAYER_OSD_BTN_SKIP_SEGMENT to { it.binding.btnSkipSegment },
+        AppPrefs.PLAYER_OSD_BTN_VOTE_SEGMENT to { it.binding.btnVoteSegment },
+        AppPrefs.PLAYER_OSD_BTN_CLOSE_PLAYER to { it.binding.btnClosePlayer },
+        AppPrefs.PLAYER_OSD_BTN_AUDIO_ONLY to { it.binding.btnAudioOnly },
+        AppPrefs.PLAYER_OSD_BTN_INTERACT to { it.binding.btnInteract },
+        AppPrefs.PLAYER_OSD_BTN_ADVANCED to { it.binding.btnAdvanced },
+    )
+
+internal fun PlayerActivity.reorderOsdButtons() {
+    val row = binding.controlsRow as? ViewGroup ?: return
+    val order = BiliClient.prefs.playerOsdButtons
+    if (order.isEmpty()) return
+    val viewsByKey = osdButtonViews.mapValues { it.value(this) }
+    val targetOrder = AppPrefs.applyOrder(osdButtonViews.keys.toList(), order) { it }
+    var needsReorder = false
+    val currentChildren = (0 until row.childCount).map { row.getChildAt(it) }
+    val targetChildren = targetOrder.mapNotNull { viewsByKey[it] }
+    if (currentChildren.size == targetChildren.size) {
+        for (i in currentChildren.indices) {
+            if (currentChildren[i] != targetChildren[i]) {
+                needsReorder = true
+                break
+            }
+        }
+    } else {
+        needsReorder = true
+    }
+    if (!needsReorder) return
+    for (view in targetChildren) {
+        row.removeView(view)
+    }
+    for (view in targetChildren) {
+        row.addView(view)
+    }
 }
 
 internal fun PlayerActivity.updateLikeButtonUi() {

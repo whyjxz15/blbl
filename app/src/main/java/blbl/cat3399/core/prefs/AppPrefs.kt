@@ -106,6 +106,11 @@ class AppPrefs(context: Context) {
         get() = loadStringList(KEY_MAIN_HOME_VISIBLE_TABS).ifEmpty { DEFAULT_MAIN_HOME_VISIBLE_TABS }
         set(value) = saveStringList(KEY_MAIN_HOME_VISIBLE_TABS, normalizeStringList(value))
 
+    /** 主页 tab 显示顺序；空 = 默认顺序（85 号统一排序）。 */
+    var mainHomeTabOrder: List<String>
+        get() = loadStringList(KEY_MAIN_HOME_TAB_ORDER)
+        set(value) = saveStringList(KEY_MAIN_HOME_TAB_ORDER, normalizeStringList(value))
+
     /**
      * 默认主页 tab:推荐/热门/每周必看/TV动画/其他动画;
      * 基础代码的「番剧 / 影视」默认隐藏(可在设置手动勾回)。取自 xmbl4399 的默认值改动(39 号)。
@@ -137,9 +142,19 @@ class AppPrefs(context: Context) {
         get() = loadStringList(KEY_MAIN_LIVE_VISIBLE_TABS)
         set(value) = saveStringList(KEY_MAIN_LIVE_VISIBLE_TABS, normalizeStringList(value))
 
+    /** 直播页 tab 显示顺序；空 = 默认顺序（85 号统一排序）。 */
+    var mainLiveTabOrder: List<String>
+        get() = loadStringList(KEY_MAIN_LIVE_TAB_ORDER)
+        set(value) = saveStringList(KEY_MAIN_LIVE_TAB_ORDER, normalizeStringList(value))
+
     var mainMyVisibleTabs: List<String>
         get() = loadStringList(KEY_MAIN_MY_VISIBLE_TABS)
         set(value) = saveStringList(KEY_MAIN_MY_VISIBLE_TABS, normalizeStringList(value))
+
+    /** 我的页 tab 显示顺序；空 = 默认顺序（85 号统一排序）。 */
+    var mainMyTabOrder: List<String>
+        get() = loadStringList(KEY_MAIN_MY_TAB_ORDER)
+        set(value) = saveStringList(KEY_MAIN_MY_TAB_ORDER, normalizeStringList(value))
 
     var toViewPlayAllOrder: String
         get() = PlayAllOrder.normalize(prefs.getString(KEY_TO_VIEW_PLAY_ALL_ORDER, null))
@@ -1238,6 +1253,16 @@ class AppPrefs(context: Context) {
             saveStringList(KEY_CARD_LONG_PRESS_ACTIONS, normalizeCardLongPressActions(value))
         }
 
+    /** 85 号：控制栏按钮恢复未配置状态（回到默认组合与顺序）。 */
+    fun resetPlayerOsdButtons() {
+        prefs.edit().remove(KEY_PLAYER_OSD_BUTTONS).apply()
+    }
+
+    /** 85 号：长按菜单按钮恢复未配置状态（回到默认组合与顺序）。 */
+    fun resetCardLongPressActions() {
+        prefs.edit().remove(KEY_CARD_LONG_PRESS_ACTIONS).apply()
+    }
+
     internal var playerCustomShortcuts: List<PlayerCustomShortcut>
         get() = PlayerCustomShortcutsStore.parse(prefs.getString(KEY_PLAYER_CUSTOM_SHORTCUTS, null))
         set(value) {
@@ -1453,6 +1478,20 @@ class AppPrefs(context: Context) {
         return out
     }
 
+    /**
+     * 85 号统一排序：按 order 里的 key 顺序重排 items。
+     * order 为空返回原列表；order 里没有的 item 排在最后、保持原相对顺序（排序稳定）。
+     */
+    fun <T> applyOrder(
+        items: List<T>,
+        order: List<String>,
+        keyOf: (T) -> String,
+    ): List<T> {
+        if (order.isEmpty()) return items
+        val pos = order.withIndex().associate { it.value to it.index }
+        return items.sortedBy { pos[keyOf(it)] ?: Int.MAX_VALUE }
+    }
+
     private fun migratePlayerOsdDetailButtonIfNeeded(normalized: List<String>): List<String> {
         if (prefs.getBoolean(KEY_PLAYER_OSD_BUTTONS_DETAIL_MIGRATED, false)) return normalized
         // Requirement: auto-enable the new "Detail" button even for users who previously customized OSD.
@@ -1477,6 +1516,9 @@ class AppPrefs(context: Context) {
         if (!seen.contains(PLAYER_OSD_BTN_PLAY_PAUSE)) {
             out.add(0, PLAYER_OSD_BTN_PLAY_PAUSE)
         }
+        // 85 号：「更多设置」永远排最后（锁底），用户排序时也挪不上去。
+        out.remove(PLAYER_OSD_BTN_ADVANCED)
+        out.add(PLAYER_OSD_BTN_ADVANCED)
         return out
     }
 
@@ -1563,11 +1605,14 @@ class AppPrefs(context: Context) {
         private const val KEY_STARTUP_PAGE = "startup_page"
         private const val KEY_CUSTOM_PAGE_CONFIG = "custom_page_config"
         private const val KEY_MAIN_HOME_VISIBLE_TABS = "main_home_visible_tabs"
+        private const val KEY_MAIN_HOME_TAB_ORDER = "main_home_tab_order"
         private const val KEY_HIDE_NO_SCORE_MEDIA = "hide_no_score_media"
         private const val KEY_MAIN_CATEGORY_VISIBLE_TABS = "main_category_visible_tabs"
         private const val KEY_MAIN_CATEGORY_TAB_ORDER = "main_category_tab_order"
         private const val KEY_MAIN_LIVE_VISIBLE_TABS = "main_live_visible_tabs"
+        private const val KEY_MAIN_LIVE_TAB_ORDER = "main_live_tab_order"
         private const val KEY_MAIN_MY_VISIBLE_TABS = "main_my_visible_tabs"
+        private const val KEY_MAIN_MY_TAB_ORDER = "main_my_tab_order"
         private const val KEY_TO_VIEW_PLAY_ALL_ORDER = "to_view_play_all_order"
         private const val KEY_FAV_FOLDER_PLAY_ALL_ORDER_PREFIX = "fav_folder_play_all_order_"
         private const val KEY_HISTORY_DELETED_AT = "history_deleted_at"

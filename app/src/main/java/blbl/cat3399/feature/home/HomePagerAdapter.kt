@@ -33,13 +33,18 @@ object HomeTabs {
             HomeTabSpec(KEY_CINEMA, R.string.tab_cinema) { PgcRecommendGridFragment.newCinema() },
         )
 
-    fun visibleTabs(prefs: AppPrefs): List<HomeTabSpec> = filterVisible(all, prefs.mainHomeVisibleTabs)
+    fun visibleTabs(prefs: AppPrefs): List<HomeTabSpec> =
+        orderedByPrefs(filterVisible(all, prefs.mainHomeVisibleTabs), prefs.mainHomeTabOrder)
 
     private fun filterVisible(allTabs: List<HomeTabSpec>, selectedKeys: List<String>): List<HomeTabSpec> {
         if (selectedKeys.isEmpty()) return allTabs
         val selected = selectedKeys.toSet()
         return allTabs.filter { it.key in selected }.ifEmpty { allTabs }
     }
+
+    /** 85 号：显示顺序 = 存储顺序（mainHomeTabOrder），未排到的按默认顺序追加。 */
+    private fun orderedByPrefs(tabs: List<HomeTabSpec>, order: List<String>): List<HomeTabSpec> =
+        AppPrefs.applyOrder(tabs, order) { it.key }
 }
 
 class HomePagerAdapter(
