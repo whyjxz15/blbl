@@ -3166,7 +3166,7 @@ class SettingsInteractionHandler(
                         val from = holder.bindingAdapterPosition
                         val to = from + delta
                         if (from !in list.indices || to !in list.indices) {
-                            onToastStatic?.invoke(if (delta < 0) "已经在最前" else "已经在最后")
+                            onToast(if (delta < 0) "已经在最前" else "已经在最后")
                         } else {
                             onMove(from, to)
                             notifyItemMoved(from, to)
