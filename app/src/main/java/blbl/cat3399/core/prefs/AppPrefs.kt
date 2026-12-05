@@ -1502,9 +1502,11 @@ class AppPrefs(context: Context) {
         if (!seen.contains(PLAYER_OSD_BTN_PLAY_PAUSE)) {
             out.add(0, PLAYER_OSD_BTN_PLAY_PAUSE)
         }
-        // 85 号：「更多设置」永远排最后（锁底），用户排序时也挪不上去。
-        out.remove(PLAYER_OSD_BTN_ADVANCED)
-        out.add(PLAYER_OSD_BTN_ADVANCED)
+        // 85 号：「更多设置」永远排最后（锁底）；用户取消勾选的仍保持取消，不强制启用。
+        if (seen.contains(PLAYER_OSD_BTN_ADVANCED)) {
+            out.remove(PLAYER_OSD_BTN_ADVANCED)
+            out.add(PLAYER_OSD_BTN_ADVANCED)
+        }
         return out
     }
 
