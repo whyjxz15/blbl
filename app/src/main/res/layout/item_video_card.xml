@@ -295,6 +295,7 @@
                         android:tint="@android:color/white" />
                 </FrameLayout>
             </LinearLayout>
+            </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/progress_watch"
