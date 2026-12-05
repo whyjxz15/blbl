@@ -13,17 +13,29 @@ jobs:
       - name: Unit tests with surfaced failures
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testKitkatReleaseUnitTest > /tmp/test.log 2>&1 || true
+          ./gradlew :app:testKitkatReleaseUnitTest -PversionName=v0.0.0-debug -PversionCode=99999 > /tmp/test.log 2>&1 || true
           echo "---- failures ----"
-          awk '/What went wrong:/{f=1} f{print; c++} c>=14{exit}' /tmp/test.log || echo "(none)"
-          awk '/What went wrong:/{f=1} f{print; c++} c>=14{exit}' /tmp/test.log | while IFS= read -r line; do
-            echo "::error::${line:0:300}"
+          awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/test.log | head -20 || echo "(none)"
+          awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/test.log | head -20 | while IFS= read -r line; do
+            echo "::error::T $line"
+          done
+          grep -E "^e: " /tmp/test.log | head -30 || true
+          grep -E "^e: " /tmp/test.log | head -30 | while IFS= read -r line; do
+            echo "::error::K ${line:0:280}"
+          done
+          grep -E "FAILED" /tmp/test.log | head -30 || true
+          grep -E "FAILED" /tmp/test.log | head -30 | while IFS= read -r line; do
+            echo "::error::F ${line:0:280}"
           done
       - name: Assemble release with surfaced failures
         run: |
-          ./gradlew :app:assembleKitkatRelease > /tmp/asm.log 2>&1 || true
+          ./gradlew :app:assembleKitkatRelease -PversionName=v0.0.0-debug -PversionCode=99999 > /tmp/asm.log 2>&1 || true
           echo "---- assemble failures ----"
-          awk '/What went wrong:/{f=1} f{print; c++} c>=14{exit}' /tmp/asm.log || echo "(none)"
-          awk '/What went wrong:/{f=1} f{print; c++} c>=14{exit}' /tmp/asm.log | while IFS= read -r line; do
-            echo "::error::${line:0:300}"
+          awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/asm.log | head -20 || echo "(none)"
+          awk '/What went wrong:/{f=1} f{print; c++} c>=16{exit}' /tmp/asm.log | head -20 | while IFS= read -r line; do
+            echo "::error::A $line"
+          done
+          grep -E "^e: " /tmp/asm.log | head -30 || true
+          grep -E "^e: " /tmp/asm.log | head -30 | while IFS= read -r line; do
+            echo "::error::K ${line:0:280}"
           done
