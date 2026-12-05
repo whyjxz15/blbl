@@ -288,7 +288,7 @@ class SettingsRenderer(
                         SettingsText.cardLongPressActionsText(prefs.cardLongPressActions),
                         "长按视频卡片弹出的按钮，从 11 个候选里勾选；本版仅保存选择，菜单本体改造在后续版本",
                     ),
-                    SettingEntry(SettingId.CustomPageEnabled, "自定义页", if (prefs.customPageConfig.enabled) "开" else "关", null),
+                    SettingEntry(SettingId.CustomPageEnabled, "自定义页", if (prefs.customPageConfig.enabled) "开" else "关", "打开后侧边栏多出一页，标签页自己拼，增删在「自定义页内容」"),
                     SettingEntry(
                         SettingId.CustomPageContent,
                         "自定义页内容",
