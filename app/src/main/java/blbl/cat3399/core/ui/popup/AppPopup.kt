@@ -171,6 +171,7 @@ object AppPopup {
         cancelable: Boolean = true,
         onDismiss: (() -> Unit)? = null,
         onRestoreFocus: (() -> Boolean)? = null,
+        allowNoSelection: Boolean = false,
         onPicked: (index: Int, label: String) -> Unit,
     ): PopupHandle? {
         return runOnMainOrPost {
@@ -194,8 +195,9 @@ object AppPopup {
             val recycler = view.findViewById<RecyclerView>(R.id.recycler)
             recycler.layoutManager = LinearLayoutManager(dialogContext)
 
-            val safeChecked = checkedIndex.takeIf { it in items.indices } ?: 0
-            recycler.scrollToPosition(safeChecked)
+            val safeChecked = checkedIndex.takeIf { it in items.indices } ?: if (allowNoSelection) -1 else 0
+            val focusIndex = safeChecked.coerceAtLeast(0)
+            recycler.scrollToPosition(focusIndex)
 
             var handle: PopupHandle? = null
             val adapter =
@@ -223,7 +225,7 @@ object AppPopup {
                             modalRoot = modalRoot,
                             recycler = recycler,
                             itemCount = items.size,
-                            focusIndex = safeChecked,
+                            focusIndex = focusIndex,
                         )
                     },
                     onDismiss = onDismiss,

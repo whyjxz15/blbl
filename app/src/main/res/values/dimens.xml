@@ -41,9 +41,10 @@
     <dimen name="video_card_progress_bar_height">2.5dp</dimen>
     <dimen name="video_card_progress_bar_radius">1.2dp</dimen>
     <dimen name="video_card_action_button_height">56dp</dimen>
-    <dimen name="video_card_action_group_margin_h">8dp</dimen>
-    <dimen name="video_card_action_gap">7dp</dimen>
-    <dimen name="video_card_action_row_gap">12dp</dimen>
+    <dimen name="video_card_action_group_margin_h">2dp</dimen>
+    <dimen name="video_card_action_gap">2dp</dimen>
+    <dimen name="video_card_action_row_gap">2dp</dimen>
+    <dimen name="video_card_action_small_icon_size">18dp</dimen>
     <dimen name="video_card_action_icon_video_dislike_size">42dp</dimen>
     <dimen name="video_card_action_icon_up_dislike_size">31dp</dimen>
     <dimen name="video_card_action_icon_up_size">29dp</dimen>

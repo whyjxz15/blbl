@@ -69,6 +69,61 @@ class VideoCardActionTextTest {
     }
 
     @Test
+    fun iconsResizeAndRestoreWhenSlotsChangeSize() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(context))
+        VideoCardAdapter.Vh(
+            binding = binding,
+            fixedItemWidthDimenRes = null,
+            fixedItemMarginDimenRes = null,
+            onItemClick = { _, _, _ -> },
+            onItemLongClick = { _, _, _ -> false },
+            onOverlayActionClick = { _, _, _ -> },
+            onItemFocusLost = {},
+            onOverlayActionSelect = {},
+            isOverlayExpanded = { false },
+            subtitleTagEnabled = false,
+            showProgressLabels = false,
+        )
+        binding.llActions.visibility = View.VISIBLE
+        binding.llActionsRow2.visibility = View.VISIBLE
+        for (index in 0 until binding.llActionsRow2.childCount) {
+            binding.llActionsRow2.getChildAt(index).visibility = View.VISIBLE
+        }
+        val density = context.resources.displayMetrics.density
+        fun layout(widthDp: Int, heightDp: Int) {
+            val width = (widthDp * density).toInt()
+            val height = (heightDp * density).toInt()
+            binding.llActions.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            binding.llActions.layout(0, 0, width, height)
+        }
+        val normal = context.resources.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size)
+        val small = context.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
+        layout(240, 100)
+        assertEquals(normal, binding.ivActionVideoDislike.layoutParams.width)
+        assertEquals(normal, binding.ivAction8.layoutParams.width)
+        layout(100, 50)
+        assertEquals(small, binding.ivActionVideoDislike.layoutParams.width)
+        assertEquals(small, binding.ivAction8.layoutParams.width)
+        layout(240, 100)
+        assertEquals(normal, binding.ivActionVideoDislike.layoutParams.width)
+        assertEquals(normal, binding.ivAction8.layoutParams.width)
+    }
+
+    // 任一方向不足以放原尺寸就切 18dp；两方向都够时还原该格原尺寸。
+    @Test
+    fun iconUsesSmallSizeWhenEitherSlotDimensionIsTooSmall() {
+        assertEquals(42, videoCardActionIconSize(42, 42, 42, 18))
+        assertEquals(18, videoCardActionIconSize(41, 42, 42, 18))
+        assertEquals(18, videoCardActionIconSize(42, 41, 42, 18))
+        assertEquals(29, videoCardActionIconSize(30, 29, 29, 18))
+        assertEquals(18, videoCardActionIconSize(18, 18, 29, 18))
+    }
+
+    @Test
     fun channelTextUsesActualLabelAndSmallSuperscriptCross() {
         for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {
             for (label in listOf("频道1", "动画")) {
@@ -90,7 +145,7 @@ class VideoCardActionTextTest {
     @Test
     fun channelPlaceholdersDoNotRemoveCardsOrScheduleFeedback() {
         VideoCardVisibilityFilter.clearSessionState()
-        val context = RuntimeEnvironment.getApplication<Application>()
+        val context = RuntimeEnvironment.getApplication()
         val card = VideoCard(
             bvid = "BV1xx411c7mD", cid = null, title = "test", coverUrl = "", durationSec = 0,
             ownerName = "", ownerFace = null, view = null, danmaku = null, pubDate = null, pubDateText = null,

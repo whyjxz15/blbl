@@ -10,7 +10,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.MarginLayoutParams
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
@@ -48,6 +47,10 @@ internal fun videoCardActionLabels(binding: ItemVideoCardBinding): List<TextView
         binding.tvAction7,
         binding.tvAction8,
     )
+
+/** Smaller icons are selected from the actual slot dimensions, not the card position. */
+internal fun videoCardActionIconSize(slotWidth: Int, slotHeight: Int, normalSize: Int, smallSize: Int): Int =
+    if (slotWidth < normalSize || slotHeight < normalSize) smallSize else normalSize
 
 class VideoCardAdapter(
     private val onClick: (VideoCard, Int) -> Unit,
@@ -386,8 +389,51 @@ class VideoCardAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
         private var pointerDownForLongClick: Boolean = false
 
+        private val overlayButtons by lazy {
+            listOf(
+                binding.btnActionVideoDislike, binding.btnActionUpDislike, binding.btnActionUp,
+                binding.btnActionDismiss, binding.btnAction5, binding.btnAction6, binding.btnAction7, binding.btnAction8,
+            )
+        }
+        private val overlayIcons by lazy {
+            listOf(
+                binding.ivActionVideoDislike, binding.ivActionUpDislike, binding.ivActionUp,
+                binding.ivActionDismiss, binding.ivAction5, binding.ivAction6, binding.ivAction7, binding.ivAction8,
+            )
+        }
+        private val normalIconSizes by lazy {
+            val res = binding.root.resources
+            listOf(
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_up_dislike_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_up_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_dismiss_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
+                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
+            )
+        }
+
+        private fun updateOverlayIconSize(index: Int) {
+            val button = overlayButtons[index]
+            if (button.width <= 0 || button.height <= 0) return
+            val icon = overlayIcons[index]
+            val small = binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
+            val size = videoCardActionIconSize(button.width, button.height, normalIconSizes[index], small)
+            val lp = icon.layoutParams
+            if (lp.width != size || lp.height != size) {
+                lp.width = size
+                lp.height = size
+                icon.layoutParams = lp
+            }
+        }
+
         init {
             applyFixedSizing()
+            overlayButtons.forEachIndexed { index, button ->
+                button.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateOverlayIconSize(index) }
+            }
         }
 
         fun bind(
@@ -613,28 +659,8 @@ class VideoCardAdapter(
             }
 
             // 84 号：2×4 八格，所有位置均支持图标或文字。
-            val actionButtons =
-                listOf(
-                    binding.btnActionVideoDislike,
-                    binding.btnActionUpDislike,
-                    binding.btnActionUp,
-                    binding.btnActionDismiss,
-                    binding.btnAction5,
-                    binding.btnAction6,
-                    binding.btnAction7,
-                    binding.btnAction8,
-                )
-            val actionIcons =
-                listOf<ImageView>(
-                    binding.ivActionVideoDislike,
-                    binding.ivActionUpDislike,
-                    binding.ivActionUp,
-                    binding.ivActionDismiss,
-                    binding.ivAction5,
-                    binding.ivAction6,
-                    binding.ivAction7,
-                    binding.ivAction8,
-                )
+            val actionButtons = overlayButtons
+            val actionIcons = overlayIcons
             val actionLabels = videoCardActionLabels(binding)
 
             if (overlayUi == null) {
@@ -667,6 +693,7 @@ class VideoCardAdapter(
                     label.text = videoCardActionText(action.id, action.textLabel)
                     label.isVisible = true
                 }
+                updateOverlayIconSize(index)
                 icon.contentDescription = action.contentDescription
                 button.isClickable = true
                 button.isSelected = overlayUi.selectedIndex == index

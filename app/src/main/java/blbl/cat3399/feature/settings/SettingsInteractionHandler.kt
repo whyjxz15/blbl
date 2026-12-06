@@ -51,6 +51,8 @@ import blbl.cat3399.core.ui.AppToast
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.core.ui.QrCodeUtil
 import blbl.cat3399.core.ui.ThemeColor
+import blbl.cat3399.core.ui.UiScale
+import blbl.cat3399.core.ui.VideoCardGridLimits
 import blbl.cat3399.core.ui.requestFocusAdapterPositionReliable
 import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.ui.popup.PopupAction
@@ -1297,13 +1299,19 @@ class SettingsInteractionHandler(
             }
 
             SettingId.GridSpanCount -> {
-                val options = listOf("1", "2", "3", "4", "5", "6")
-                showChoiceDialog(
+                // 以首页侧栏展开时为保守基准；已有配置不因屏幕变化而静默覆盖。
+                val metrics = activity.resources.displayMetrics
+                val widthPx = activity.window.decorView.width.takeIf { it > 0 } ?: metrics.widthPixels
+                val maxColumns = VideoCardGridLimits.maxColumns(widthPx / metrics.density, UiScale.factor(activity))
+                val options = (1..maxColumns).map { it.toString() }
+                AppPopup.singleChoice(
+                    context = activity,
                     title = "每行卡片数量",
                     items = options,
-                    current = SettingsText.gridSpanText(prefs.gridSpanCount),
-                ) { selected ->
-                    prefs.gridSpanCount = (selected.toIntOrNull() ?: 4).coerceIn(1, 6)
+                    checkedIndex = options.indexOf(SettingsText.gridSpanText(prefs.gridSpanCount)),
+                    allowNoSelection = true,
+                ) { _, selected ->
+                    prefs.gridSpanCount = selected.toInt()
                     renderer.refreshSection(entry.id)
                 }
             }
