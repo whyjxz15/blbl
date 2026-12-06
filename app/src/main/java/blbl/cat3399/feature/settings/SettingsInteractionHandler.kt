@@ -2676,7 +2676,7 @@ class SettingsInteractionHandler(
         showOrderedTabsDialog(
             sectionIndex = sectionIndex,
             focusId = focusId,
-            title = "长按菜单按钮（长按进入调整模式排序）",
+            title = "普通视频卡片长按菜单按钮（长按进入调整模式排序）",
             rows = options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) },
             initialOrder = prefs.cardLongPressActions,
             initialShown = prefs.cardLongPressActions,

@@ -33,7 +33,8 @@ internal fun VideoCardConfiguredLongPressAction.directActionId(): VideoCardQuick
         VideoCardConfiguredLongPressAction.WATCH_LATER -> VideoCardQuickActionId.WATCH_LATER
         VideoCardConfiguredLongPressAction.VIDEO_DISLIKE -> VideoCardQuickActionId.VIDEO_DISLIKE
         VideoCardConfiguredLongPressAction.UP_DISLIKE -> VideoCardQuickActionId.UP_DISLIKE
-        VideoCardConfiguredLongPressAction.DISMISS -> VideoCardQuickActionId.DISMISS
+        // 直接长按的「不感兴趣」不能复用各列表的删除动作。
+        VideoCardConfiguredLongPressAction.DISMISS -> VideoCardQuickActionId.VIDEO_DISLIKE
     }
 
 enum class VideoCardQuickActionId {

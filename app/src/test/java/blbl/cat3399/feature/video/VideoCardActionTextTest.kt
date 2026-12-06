@@ -208,7 +208,7 @@ class VideoCardActionTextTest {
         assertEquals(VideoCardQuickActionId.WATCH_LATER, VideoCardConfiguredLongPressAction.WATCH_LATER.directActionId())
         assertEquals(VideoCardQuickActionId.VIDEO_DISLIKE, VideoCardConfiguredLongPressAction.VIDEO_DISLIKE.directActionId())
         assertEquals(VideoCardQuickActionId.UP_DISLIKE, VideoCardConfiguredLongPressAction.UP_DISLIKE.directActionId())
-        assertEquals(VideoCardQuickActionId.DISMISS, VideoCardConfiguredLongPressAction.DISMISS.directActionId())
+        assertEquals(VideoCardQuickActionId.VIDEO_DISLIKE, VideoCardConfiguredLongPressAction.DISMISS.directActionId())
     }
 
     @Test
@@ -232,7 +232,7 @@ class VideoCardActionTextTest {
             VideoCardConfiguredLongPressAction.WATCH_LATER to VideoCardQuickActionId.WATCH_LATER,
             VideoCardConfiguredLongPressAction.VIDEO_DISLIKE to VideoCardQuickActionId.VIDEO_DISLIKE,
             VideoCardConfiguredLongPressAction.UP_DISLIKE to VideoCardQuickActionId.UP_DISLIKE,
-            VideoCardConfiguredLongPressAction.DISMISS to VideoCardQuickActionId.DISMISS,
+            VideoCardConfiguredLongPressAction.DISMISS to VideoCardQuickActionId.VIDEO_DISLIKE,
         )) {
             configured = setting
             selected = null

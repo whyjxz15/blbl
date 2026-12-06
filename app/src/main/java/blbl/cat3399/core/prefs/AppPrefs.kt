@@ -1258,7 +1258,7 @@ class AppPrefs(context: Context) {
         prefs.edit().remove(KEY_PLAYER_OSD_BUTTONS).apply()
     }
 
-    /** 85 号：长按菜单按钮恢复未配置状态（回到默认组合与顺序）。 */
+    /** 85 号：普通视频卡片长按菜单按钮恢复未配置状态（回到默认组合与顺序）。 */
     fun resetCardLongPressActions() {
         prefs.edit().remove(KEY_CARD_LONG_PRESS_ACTIONS).apply()
     }
