@@ -120,8 +120,9 @@ class VideoCardActionController(
             VideoCardQuickActionId.BLOCK_UP -> blockUp(card)
             VideoCardQuickActionId.INCOGNITO -> incognitoCard(card)
             VideoCardQuickActionId.AI_SUMMARY -> AppToast.show(context, context.getString(R.string.video_card_action_ai_summary_todo))
-            VideoCardQuickActionId.CHANNEL_1 -> dislikeChannel(card)
-            VideoCardQuickActionId.CHANNEL_2 -> dislikeChannel(card)
+            // 频道功能尚未实现；占位按钮不隐藏视频，也不提交反馈。
+            VideoCardQuickActionId.CHANNEL_1,
+            VideoCardQuickActionId.CHANNEL_2 -> Unit
         }
     }
 
@@ -166,13 +167,6 @@ class VideoCardActionController(
         VideoCardVisibilityFilter.hide(stableKey)
         onCardRemoved(stableKey)
         AppToast.show(context, context.getString(R.string.video_card_action_incognito_done))
-    }
-
-    // 84 号：频道1/频道2——按 PiliPlus 语义是对该视频的标签（频道）提交负反馈。
-    // 我们的标签长按功能没做、VideoCard 没带标签数据，功能搁置中：先按视频负反馈
-    // 接口（reason_id=1）处理并在台账记录，等标签数据接上再换成 feedback_id。
-    private fun dislikeChannel(card: VideoCard) {
-        dislikeVideo(card)
     }
 
     private fun addToWatchLater(card: VideoCard) {
