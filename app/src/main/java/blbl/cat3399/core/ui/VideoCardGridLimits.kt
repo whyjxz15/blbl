@@ -10,9 +10,9 @@ object VideoCardGridLimits {
     fun cardHorizontalMarginDp(columns: Int): Int = 9 - columns.coerceIn(1, 6)
 
     /** 84 号菜单：列数越多，菜单内外边距越小。 */
-    fun actionHorizontalGapDp(columns: Int): Int = 7 - columns.coerceIn(1, 6)
+    fun actionHorizontalGapDp(columns: Int): Int = 8 - columns.coerceIn(1, 6)
 
-    fun actionVerticalGapDp(columns: Int): Int = 2 * actionHorizontalGapDp(columns)
+    fun actionVerticalGapDp(columns: Int): Int = 14 - 2 * columns.coerceIn(1, 6)
 
     /** 预留 18dp 图标以及每侧约 1dp 空隙，封面按 16:9 计算。 */
     fun minCoverWidthDp(columns: Int): Float {

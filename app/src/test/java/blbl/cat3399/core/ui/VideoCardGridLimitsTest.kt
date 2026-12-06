@@ -21,10 +21,10 @@ class VideoCardGridLimitsTest {
         assertEquals(listOf(8, 7, 6, 5, 4, 3), (1..6).map(VideoCardGridLimits::cardHorizontalMarginDp))
     }
 
-    // 每行 x 张时，横向间距为 7−x，纵向为两倍；计算门槛时预留 18dp 图标和周围空隙。
+    // 每行 x 张时，横向间距为 8−x，纵向为 14−2x；计算门槛时预留 18dp 图标和周围空隙。
     @Test
     fun menuGapsAndMinimumCoverFitIcons() {
-        assertEquals(listOf(6, 5, 4, 3, 2, 1), (1..6).map(VideoCardGridLimits::actionHorizontalGapDp))
+        assertEquals(listOf(7, 6, 5, 4, 3, 2), (1..6).map(VideoCardGridLimits::actionHorizontalGapDp))
         assertEquals(listOf(12, 10, 8, 6, 4, 2), (1..6).map(VideoCardGridLimits::actionVerticalGapDp))
         for (columns in 1..6) {
             val width = VideoCardGridLimits.minCoverWidthDp(columns)
