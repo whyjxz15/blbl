@@ -77,6 +77,18 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
             }
         }
 
+        data class Following(override val isDrama: Boolean) : PgcGridSource {
+            override val logName: String = if (isDrama) "cinema_following" else "bangumi_following"
+
+            override suspend fun fetch(key: PgcPagingKey): FetchedPage {
+                val nav = BiliApi.nav()
+                val userId = nav.optJSONObject("data")?.optLong("mid") ?: 0L
+                if (userId <= 0L) error("需要登录")
+                val res = BiliApi.bangumiFollowList(vmid = userId, type = if (isDrama) 2 else 1, pn = key.page, ps = 20)
+                return FetchedPage(items = res.items, nextKey = key.copy(page = key.page + 1), hasNext = res.page < res.pages)
+            }
+        }
+
         data class BangumiSearch(private val keyword: String) : PgcGridSource {
             override val isDrama: Boolean = false
             override val logName: String = "bangumi_search"
@@ -188,7 +200,12 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
     override fun onResume() {
         super.onResume()
         (binding.recycler.layoutManager as? GridLayoutManager)?.spanCount = spanCountForPgc()
-        maybeTriggerInitialLoad()
+        if (pendingRestorePosition != null && source is PgcGridSource.Following) {
+            // Detail may have changed follow state: reload on return, preserving the focus target.
+            resetAndLoad()
+        } else {
+            maybeTriggerInitialLoad()
+        }
         restoreFocusIfNeeded()
         maybeConsumePendingFocusFirstCard()
     }
@@ -348,6 +365,7 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
         val token = requestToken
         isLoadingMore = true
         viewLifecycleOwner.lifecycleScope.launch {
+            var loaded = false
             try {
                 val fetched = source.fetch(nextKey)
                 if (token != requestToken) return@launch
@@ -357,6 +375,7 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
 
                 val filtered = fetched.items.filter { loadedSeasonIds.add(it.seasonId) }
                 if (isRefresh) adapter.submit(filtered) else adapter.append(filtered)
+                loaded = true
 
                 _binding?.let { b ->
                     b.recycler.postIfAlive(isAlive = { _binding === b && isResumed }) {
@@ -383,14 +402,32 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
                         dpadGridController?.consumePendingFocusAfterLoadMore()
                     }
                 }
-                restoreFocusIfNeeded()
+                if (source !is PgcGridSource.Following || pendingRestorePosition == null) restoreFocusIfNeeded()
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
-                AppLog.e("PgcRecommend", "load failed source=${source.logName} key=$nextKey", t)
-                context?.let { AppToast.show(it, getString(R.string.error_load_retry)) }
+                if (token == requestToken) {
+                    AppLog.e("PgcRecommend", "load failed source=${source.logName} key=$nextKey", t)
+                    context?.let { AppToast.show(it, if (t.message == "需要登录") "需要登录" else getString(R.string.error_load_retry)) }
+                }
             } finally {
-                if (token == requestToken) _binding?.swipeRefresh?.isRefreshing = false
-                isLoadingMore = false
+                if (token == requestToken) {
+                    _binding?.swipeRefresh?.isRefreshing = false
+                    isLoadingMore = false
+                    // On return from detail, reload enough pages to recover the original position.
+                    // A failed request must not immediately retry forever.
+                    if (loaded && source is PgcGridSource.Following && pendingRestorePosition != null) {
+                        val target = pendingRestorePosition ?: 0
+                        if (target >= adapter.itemCount && hasNext) {
+                            loadNextPage()
+                        } else if (adapter.itemCount == 0) {
+                            pendingRestorePosition = null
+                            maybeConsumePendingFocusFirstCard()
+                        } else {
+                            pendingRestorePosition = target.coerceIn(0, adapter.itemCount - 1)
+                            restoreFocusIfNeeded()
+                        }
+                    }
+                }
             }
         }
     }
@@ -484,10 +521,10 @@ class PgcRecommendGridFragment : Fragment(), RefreshKeyHandler, TabSwitchFocusTa
         private fun sourceFromArguments(args: Bundle): PgcGridSource {
             val keyword = args.getString(ARG_SEARCH_KEYWORD).orEmpty().trim()
             return when (args.getInt(ARG_KIND)) {
-                KIND_BANGUMI -> PgcGridSource.BangumiRecommend
+                KIND_BANGUMI -> PgcGridSource.Following(isDrama = false)
                 KIND_SEARCH_BANGUMI -> PgcGridSource.BangumiSearch(keyword)
                 KIND_SEARCH_CINEMA -> PgcGridSource.CinemaSearch(keyword)
-                else -> PgcGridSource.CinemaRecommend
+                else -> PgcGridSource.Following(isDrama = true)
             }
         }
 

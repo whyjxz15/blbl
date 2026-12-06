@@ -1,13 +1,13 @@
 name: 编译和单元测试
 
-# 每次推送自动运行：编译 debug 包和普通（release）包，再跑全部单元测试。平时不留安装包。
+# 每次推送自动运行：编译 debug 包和普通（release）包，再跑全部单元测试。每 5 次运行出试装包，
+# 出包未成功时接下来的运行继续尝试，直到四个 APK 都上传成功。
 #
 # 出包（推送的最后一个提交说明里带标记）：
 # - [出包]：试装包。除了普通版，再编 clone 版（applicationId blbl.cat3399.clone），
 #   一共 4 个包，上传到本次运行页面的 Artifacts。不发 Releases。在网页上手动运行也一样。
 # - [发布]：正式版。和 [出包] 一样出 4 个包，测试全部通过后，在本仓库 Releases 发正式版（不标测试版），
 #   附带 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 releases.json。说明文字取这次提交说明第一行以下的内容。
-#   注意：只改 .md 的推送不会触发本工作流（CHANGELOG.md 除外），带 [发布] 的提交要改到 CHANGELOG.md 或别的文件。
 #
 # 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
 # 文件名：blbl-<版本号>-[clone-]<release|debug>.apk，和 App 内检查更新认的一致（ApkUpdater.apkAssetNameFor）。
@@ -15,19 +15,13 @@ name: 编译和单元测试
 on:
   push:
     branches: ["**"]
-    # 只改说明文档的推送不运行；CHANGELOG.md 例外，发正式版时总要改它（后面的规则优先）
-    paths:
-      - "**"
-      - "!**.md"
-      - "!merge-plan/**"
-      - "!example-pic/**"
-      - "CHANGELOG.md"
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
   checks: write
+  actions: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -40,7 +34,7 @@ jobs:
       VERSION_NAME: 0.1.29-merge.${{ github.run_number }}
       VERSION_CODE: ${{ github.run_number }}
       PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[发布]') }}
-      PACKAGE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[出包]') || contains(github.event.head_commit.message, '[发布]'))) }}
+      PACKAGE_REQUESTED: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[出包]') || contains(github.event.head_commit.message, '[发布]')) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -49,6 +43,15 @@ jobs:
           distribution: "temurin"
           java-version: "17"
           cache: "gradle"
+
+      - name: Test package schedule
+        run: python3 -m unittest discover -s .github/scripts/tests -v
+
+      - name: Determine package schedule
+        id: schedule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/package_schedule.py
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
@@ -109,6 +112,12 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --continue 2>&1 | tee test.log
 
+      - name: Require signing key for formal release
+        if: ${{ !cancelled() && env.PUBLISH == 'true' && steps.signing.outputs.has_key != 'true' }}
+        run: |
+          echo "::error::正式版未发布：缺少签名密钥。"
+          exit 1
+
       - name: Upload test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -121,7 +130,7 @@ jobs:
       # 四个安装包用 archive: false 原样上传，Artifacts 里下载到的直接是 .apk，不套 zip
       - name: Build clone APK and collect all APKs
         id: package
-        if: ${{ steps.build.outcome == 'success' && env.PACKAGE == 'true' }}
+        if: ${{ steps.build.outcome == 'success' && steps.signing.outputs.has_key == 'true' && steps.schedule.outputs.package == 'true' }}
         run: |
           set -euo pipefail
           if [ "${{ steps.signing.outputs.has_key }}" != "true" ]; then
@@ -215,12 +224,21 @@ jobs:
           git log -1 --format=%b "$GITHUB_SHA" | sed '/^Co-authored-by:/d' > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "（这个版本没有写说明）" > notes.md; fi
           printf '\n完整记录见 [CHANGELOG](https://github.com/%s/blob/%s/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
-          gh release create "v${VERSION_NAME}" out/blbl-*.apk out/libijkplayer-*.zip out/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "$VERSION_NAME" --notes-file notes.md 2>&1 | tee release.log
-          # 版本清单：和 GitHub 接口同格式，App 在接口连不上时经国内镜像读它检查更新（ApkUpdater.RELEASES_JSON_URL）
+          tag="v${VERSION_NAME}"
+          if gh release view "$tag" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-is-draft" 2>/dev/null; then
+            if [ "$(cat "$RUNNER_TEMP/release-is-draft")" != true ]; then
+              echo "::error::版本 $tag 已存在且不是草稿，不能覆盖"
+              exit 1
+            fi
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$VERSION_NAME" --notes-file notes.md
+          fi
+          gh release upload "$tag" out/blbl-*.apk out/libijkplayer-*.zip out/SHA256SUMS --clobber 2>&1 | tee release.log
+          # 草稿发布前生成清单，确保失败时不会暴露一个缺文件的正式版。
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.draft | not) | {tag_name, body, draft, prerelease, assets: [.assets[] | {name}]}]' > releases.json
-          gh release upload "v${VERSION_NAME}" releases.json 2>&1 | tee -a release.log
+            --jq "[.[] | select((.draft | not) or .tag_name == \"$tag\") | {tag_name, body, draft: (if .tag_name == \"$tag\" then false else .draft end), prerelease, assets: [.assets[] | {name}]}]" > releases.json
+          gh release upload "$tag" releases.json --clobber 2>&1 | tee -a release.log
+          gh release edit "$tag" --draft=false 2>&1 | tee -a release.log
 
       # 汇总错误写成「CI 详情」check run，不用下载日志也能通过 API 看到哪里错了
       - name: Report

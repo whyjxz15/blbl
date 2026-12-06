@@ -617,6 +617,21 @@ internal fun resumeHistoryMatchesCurrentCid(
         else -> true
     }
 
+// playurl 指向另一集且不是用户明确选择分 P 时，查找同一视频中第一个匹配的 CID；
+// 空 BVID 也允许匹配，找不到或条件不满足则不切集。取消状态在外层和派发前另行检查。
+internal fun findAutoResumePartSwitchIndex(
+    parts: List<PlayerPlaylistItem>,
+    bvid: String,
+    currentCid: Long,
+    lastCid: Long?,
+    startedFromList: PlayerVideoListKind?,
+): Int? {
+    if (lastCid == null || lastCid == currentCid) return null
+    if (startedFromList != null && startedFromList != PlayerVideoListKind.RECOMMEND) return null
+    return parts.indexOfFirst { it.cid == lastCid && (it.bvid.isBlank() || it.bvid == bvid) }
+        .takeIf { it >= 0 }
+}
+
 private fun PlayerActivity.consumeIntentResumeCandidate(cid: Long): ResumeCandidate? {
     val candidate = pendingIntentResumeCandidate
     val expectedCid = pendingIntentResumeCid
@@ -689,21 +704,11 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
         extractResumeCandidateFromPlayStream(playStream)?.let { candidate ->
             return resolveInitialResumePosition(candidate = candidate, durationMs = durationMs)
         }
-    } else if (
-        playStreamResume?.lastCid != null &&
-        playStreamResume.lastCid != cid &&
-        (startedFromList == null || startedFromList == PlayerVideoListKind.RECOMMEND)
-    ) {
-        // 76 号③：从收藏/推荐等列表进入（非 PAGE/PARTS 点选）时，playurl 的
-        // resume.lastCid 指向本视频历史观看的另一集——自动切过去续播；
-        // PAGE/PARTS 是用户明确点选的集，不覆盖。切集后新流会按其自带
-        // resume 正常续播，这里对当前集不设定初始进度。
-        val targetCid = playStreamResume.lastCid
-        val targetIdx =
-            partsListItems.indexOfFirst {
-                it.cid == targetCid && (it.bvid.isBlank() || it.bvid == bvid)
-            }
-        if (targetIdx >= 0) {
+    } else {
+        val targetCid = playStreamResume?.lastCid
+        val targetIdx = findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList)
+        if (targetIdx != null) {
+            // PAGE/PARTS 是用户明确点选的集，不覆盖；切集后新流正常续播。
             AppLog.i(AUTO_RESUME_LOG_TAG, "auto switch to history part idx=$targetIdx cid=$targetCid bvid=$bvid")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress()) {

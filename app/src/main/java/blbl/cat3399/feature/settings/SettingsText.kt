@@ -329,10 +329,12 @@ object SettingsText {
         return labels.take(3).joinToString(separator = " / ") + " 等${labels.size}项"
     }
 
-    fun cardLongPressActionsText(actions: List<String>): String {
+    fun cardLongPressActionsText(actions: List<String>, isToView: Boolean = false): String {
         val enabled = actions.toSet()
         val labels =
             buildList {
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CLEAR_PROGRESS)) add("清除观看进度")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE)) add(if (isToView) "从稍后列表再看删除" else "删除")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_WATCH_LATER)) add("添加到稍后再看")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CONTENT_DISLIKE)) add("我不想看这个内容")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_UP_DISLIKE)) add("UP主不感兴趣")
@@ -345,9 +347,27 @@ object SettingsText {
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1)) add("频道1")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2)) add("频道2")
             }
+        return compactSelectedLabels(labels)
+    }
+
+    /** 摘要独立取短名，不能更改菜单里实际的选择顺序。宽度按汉字一字、ASCII 半字估算。 */
+    internal fun compactSelectedLabels(labels: List<String>): String {
         if (labels.isEmpty()) return "无"
-        if (labels.size <= 4) return labels.joinToString(separator = " / ")
-        return labels.take(3).joinToString(separator = " / ") + " 等${labels.size}项"
+        fun halfWidthUnits(label: String): Int {
+            var units = 0
+            var index = 0
+            while (index < label.length) {
+                val codePoint = Character.codePointAt(label, index)
+                units += if (codePoint < 128) 1 else 2
+                index += Character.charCount(codePoint)
+            }
+            return units
+        }
+
+        val eligible = labels.sortedBy(::halfWidthUnits).filter { halfWidthUnits(it) <= 14 }.take(2)
+        if (eligible.isEmpty()) return "${labels.size}项"
+        val names = eligible.joinToString(separator = " / ")
+        return if (eligible.size == labels.size) names else "$names 等${labels.size}项"
     }
 
     fun screenText(resources: Resources): String {

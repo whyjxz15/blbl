@@ -107,6 +107,8 @@ enum class SettingId(
     PlayerAudioBalance("player_audio_balance"),
     PlayerOsdButtons("player_osd_buttons"),
     CardLongPressActions("card_long_press_actions"),
+    ToViewCardLongPressActions("to_view_card_long_press_actions"),
+    ListCardLongPressActions("list_card_long_press_actions"),
     PlayerCustomShortcuts("player_custom_shortcuts"),
     PlayerDebugEnabled("player_debug_enabled"),
     DynamicFollowingRecentUpdateDotEnabled("dynamic_following_recent_update_dot_enabled"),

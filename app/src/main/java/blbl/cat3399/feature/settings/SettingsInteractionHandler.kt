@@ -2030,6 +2030,8 @@ class SettingsInteractionHandler(
 
             SettingId.PlayerOsdButtons -> showPlayerOsdButtonsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
             SettingId.CardLongPressActions -> showCardLongPressActionsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
+            SettingId.ToViewCardLongPressActions -> showContextCardLongPressActionsDialog(state.currentSectionIndex, entry.id, true)
+            SettingId.ListCardLongPressActions -> showContextCardLongPressActionsDialog(state.currentSectionIndex, entry.id, false)
 
             SettingId.PlayerCustomShortcuts -> showPlayerCustomShortcutsDialog(sectionIndex = state.currentSectionIndex, focusId = entry.id)
 
@@ -2312,6 +2314,7 @@ class SettingsInteractionHandler(
         allowToggle: Boolean = true,
         onRowClick: ((UnifiedOrderedTabsDialog.Row) -> Unit)? = null,
         minShown: Int = 1,
+        maxShown: Int = Int.MAX_VALUE,
     ) {
         val orderedRows = blbl.cat3399.core.prefs.AppPrefs.applyOrder(rows, initialOrder) { it.key }
         val focusRow = initialOrder.firstOrNull()?.let { key -> rows.firstOrNull { it.key == key } }
@@ -2327,6 +2330,7 @@ class SettingsInteractionHandler(
                     allShownWhenEmpty = allShownWhenEmpty,
                     allowToggle = allowToggle,
                     minShown = minShown,
+                    maxShown = maxShown,
                     onSaveOrder = onSaveOrder,
                     onSaveShown = onSaveShown,
                     onReset = onReset,
@@ -2678,16 +2682,62 @@ class SettingsInteractionHandler(
             focusId = focusId,
             title = "普通视频卡片长按菜单按钮（长按进入调整模式排序）",
             rows = options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) },
-            initialOrder = prefs.cardLongPressActions,
+            initialOrder = prefs.cardLongPressOrder,
             initialShown = prefs.cardLongPressActions,
             allShownWhenEmpty = false,
-            onSaveOrder = { prefs.cardLongPressActions = it },
+            onSaveOrder = { order ->
+                prefs.cardLongPressOrder = order
+                prefs.cardLongPressActions = orderedShownKeys(order, prefs.cardLongPressActions)
+            },
             onSaveShown = { prefs.cardLongPressActions = it },
+            maxShown = 8,
             onReset = {
                 BiliClient.prefs.resetCardLongPressActions()
                 options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) }
             },
             onResetShown = { BiliClient.prefs.cardLongPressActions },
+        )
+    }
+
+    private fun showContextCardLongPressActionsDialog(sectionIndex: Int, focusId: SettingId, isToView: Boolean) {
+        val prefs = BiliClient.prefs
+        val options = buildList {
+            if (isToView) add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CLEAR_PROGRESS to "清除观看进度")
+            else add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_WATCH_LATER to "添加到稍后再看")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CONTENT_DISLIKE to "我不想看这个内容")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_UP_DISLIKE to "UP主不感兴趣")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_VISIT_UP to "访问UP主")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_TOO_MUCH to "此类内容过多")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_RECOMMENDED to "推荐过")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_BLOCK_UP to "拉黑UP主")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_INCOGNITO to "无痕模式")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_AI_SUMMARY to "AI总结")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1 to "频道1")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2 to "频道2")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE to if (isToView) "从稍后列表再看删除" else "删除")
+        }
+        fun current() = if (isToView) prefs.toViewCardLongPressActions else prefs.listCardLongPressActions
+        fun save(keys: List<String>) {
+            if (isToView) prefs.toViewCardLongPressActions = keys else prefs.listCardLongPressActions = keys
+        }
+        showOrderedTabsDialog(
+            sectionIndex = sectionIndex, focusId = focusId,
+            title = if (isToView) "稍后再看页长按菜单按钮（长按进入调整模式排序）"
+                    else "历史收藏播放器长按菜单按钮（长按进入调整模式排序）",
+            rows = options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) },
+            initialOrder = if (isToView) prefs.toViewCardLongPressOrder else prefs.listCardLongPressOrder,
+            initialShown = current(), allShownWhenEmpty = false,
+            maxShown = 8,
+            onSaveOrder = { order ->
+                if (isToView) prefs.toViewCardLongPressOrder = order else prefs.listCardLongPressOrder = order
+                save(orderedShownKeys(order, current()))
+            },
+            onSaveShown = ::save,
+            onReset = {
+                if (isToView) prefs.resetToViewCardLongPressActions() else prefs.resetListCardLongPressActions()
+                options.map { UnifiedOrderedTabsDialog.Row(it.first, it.second) }
+            },
+            onResetShown = ::current,
         )
     }
 

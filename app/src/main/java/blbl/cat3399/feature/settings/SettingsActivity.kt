@@ -75,6 +75,7 @@ class SettingsActivity : BaseActivity() {
         binding.recyclerLeft.itemAnimator = null
         binding.recyclerLeft.adapter = leftAdapter
         leftAdapter.submit(sections, selected = 0)
+        installResponsiveSidebar()
 
         binding.recyclerRight.layoutManager = LinearLayoutManager(this)
         binding.recyclerRight.itemAnimator = null
@@ -95,6 +96,31 @@ class SettingsActivity : BaseActivity() {
 
         renderer.installFocusListener()
         renderer.showSection(0)
+    }
+
+    private fun installResponsiveSidebar() {
+        // Measure the actual section labels using the same themed/scaled TextView as the rows.
+        // Include row padding, card stroke and margins; allow for the focus animation's 1.04 scale.
+        val sample = blbl.cat3399.databinding.ItemSettingsLeftBinding.inflate(
+            layoutInflater.cloneInUserScale(this), binding.recyclerLeft, false,
+        )
+        val title = sample.tvTitle
+        val longest = sections.maxOfOrNull { title.paint.measureText(it) } ?: 0f
+        val card = sample.root
+        val margins = card.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        val contentWidth = longest + title.paddingLeft + title.paddingRight + 2 * card.strokeWidth
+        val minWidth = kotlin.math.ceil(contentWidth * 1.04f + margins.leftMargin + margins.rightMargin).toInt()
+        val preferredMax = (252f * title.resources.displayMetrics.density + 0.5f).toInt()
+        binding.root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val available = right - left
+            if (available <= 0) return@addOnLayoutChangeListener
+            val desired = maxOf(minWidth, minOf(preferredMax, available / 4))
+            val params = binding.recyclerLeft.layoutParams
+            if (params.width != desired) {
+                params.width = desired
+                binding.recyclerLeft.layoutParams = params
+            }
+        }
     }
 
     override fun onResume() {

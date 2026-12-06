@@ -28,6 +28,10 @@ import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemVideoCardBinding
 import kotlin.math.roundToInt
 
+/** The compact icon caption drops only the first character of this one action. */
+internal fun videoCardIconCaption(description: CharSequence): String =
+    description.toString().let { if (it == "我不想看这个内容") it.removePrefix("我") else it }
+
 /** Channel labels are text with a small superscript cross, not a fixed image. */
 internal fun videoCardActionText(id: VideoCardQuickActionId, text: String?): CharSequence {
     val label = text.orEmpty()
@@ -413,9 +417,33 @@ class VideoCardAdapter(
             val button = overlayButtons[index]
             if (button.width <= 0 || button.height <= 0) return
             val icon = overlayIcons[index]
+            val label = videoCardActionLabels(binding)[index]
+            if (icon.visibility != View.VISIBLE && label.visibility == View.VISIBLE && label.text.isNotEmpty()) {
+                val scaledDensity = binding.root.resources.displayMetrics.scaledDensity
+                val availableWidth = (button.width - button.paddingLeft - button.paddingRight).coerceAtLeast(1)
+                val availableHeight = (button.height - button.paddingTop - button.paddingBottom).coerceAtLeast(1)
+                val paint = android.text.TextPaint(label.paint)
+                var low = 12f * scaledDensity
+                var high = maxOf(low, availableHeight.toFloat())
+                repeat(10) {
+                    val size = (low + high) / 2f
+                    paint.textSize = size
+                    @Suppress("DEPRECATION")
+                    val layout = android.text.StaticLayout(label.text, paint, availableWidth,
+                        android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, false)
+                    if (layout.lineCount <= 3 && layout.height <= availableHeight) low = size else high = size
+                }
+                if (kotlin.math.abs(label.textSize - low) > 0.5f) {
+                    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, low)
+                }
+            }
             val small = binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
             val medium = binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_medium_icon_size)
-            val size = videoCardActionIconSize(button.width, button.height, normalIconSizes[index], medium, small)
+            val labelHeight = if (icon.visibility == View.VISIBLE && label.visibility == View.VISIBLE) {
+                label.paint.fontMetrics.let { kotlin.math.ceil((it.bottom - it.top).toDouble()).toInt() } +
+                    (binding.root.resources.displayMetrics.density + 0.5f).toInt()
+            } else 0
+            val size = videoCardActionIconSize(button.width, (button.height - labelHeight).coerceAtLeast(0), normalIconSizes[index], medium, small)
             val lp = icon.layoutParams
             if (lp.width != size || lp.height != size) {
                 lp.width = size
@@ -725,12 +753,27 @@ class VideoCardAdapter(
                     return@forEachIndexed
                 }
                 if (action.iconResId != null) {
-                    icon.setImageResource(action.iconResId!!)
+                    icon.setImageResource(action.iconResId)
                     icon.isVisible = true
-                    label.isVisible = false
+                    label.text = videoCardIconCaption(action.contentDescription)
+                    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 4f)
+                    label.maxLines = 1
+                    label.setSingleLine(true)
+                    (label.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { params ->
+                        params.topMargin = (binding.root.resources.displayMetrics.density + 0.5f).toInt()
+                        label.layoutParams = params
+                    }
+                    label.isVisible = true
                 } else {
                     icon.isVisible = false
                     label.text = videoCardActionText(action.id, action.textLabel)
+                    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                    label.setSingleLine(false)
+                    label.maxLines = 3
+                    (label.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { params ->
+                        params.topMargin = 0
+                        label.layoutParams = params
+                    }
                     label.isVisible = true
                 }
                 val unavailable = isUnavailableVideoCardAction(action.id, item)

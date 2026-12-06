@@ -286,7 +286,19 @@ class SettingsRenderer(
                         SettingId.CardLongPressActions,
                         "普通视频卡片长按菜单按钮",
                         SettingsText.cardLongPressActionsText(prefs.cardLongPressActions),
-                        "长按视频卡片弹出的按钮，从 11 个候选里勾选；本版仅保存选择，菜单本体改造在后续版本",
+                        "选择和排序长按视频卡片时显示的按钮，最多 8 项。",
+                    ),
+                    SettingEntry(
+                        SettingId.ToViewCardLongPressActions,
+                        "稍后再看页长按菜单按钮",
+                        SettingsText.cardLongPressActionsText(prefs.toViewCardLongPressActions, isToView = true),
+                        "选择和排序稍后再看页的长按菜单按钮，最多 8 项。",
+                    ),
+                    SettingEntry(
+                        SettingId.ListCardLongPressActions,
+                        "历史收藏播放器长按菜单按钮",
+                        SettingsText.cardLongPressActionsText(prefs.listCardLongPressActions),
+                        "选择和排序历史、收藏和播放器列表的长按菜单按钮，最多 8 项。",
                     ),
                     SettingEntry(SettingId.CustomPageEnabled, "自定义页", if (prefs.customPageConfig.enabled) "开" else "关", "打开后侧边栏多出一页，放什么标签页你自己挑；增删在「自定义页内容」"),
                     SettingEntry(

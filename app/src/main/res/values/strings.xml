@@ -4,8 +4,8 @@
     <string name="action_lan_share_qr_desc">局域网下载二维码</string>
     <string name="badge_charging">充电</string>
     <string name="tab_recommend">首页</string>
-    <string name="tab_bangumi">番剧</string>
-    <string name="tab_cinema">影视</string>
+    <string name="tab_bangumi">追番</string>
+    <string name="tab_cinema">追剧</string>
     <string name="tab_bangumi_calendar">TV动画</string>
     <string name="tab_anime_movie">其他动画</string>
     <string name="tab_popular">热门</string>
@@ -85,7 +85,7 @@
     <string name="video_card_action_recommended">推荐过</string>
     <string name="video_card_action_block_up">拉黑UP主</string>
     <string name="video_card_action_block_up_done">已拉黑该UP主，不再推荐</string>
-    <string name="video_card_action_incognito">无痕</string>
+    <string name="video_card_action_incognito">无痕模式</string>
     <string name="video_card_action_incognito_done">本卡片已隐藏（单视频无痕）</string>
     <string name="video_card_action_ai_summary">AI总结</string>
     <string name="video_card_action_ai_summary_todo">AI总结功能还没做</string>
@@ -96,6 +96,7 @@
     <string name="video_card_action_open_up">进入UP主页</string>
     <string name="video_card_action_not_interested">不感兴趣</string>
     <string name="video_card_action_delete">删除</string>
+    <string name="video_card_action_remove_from_to_view">从稍后列表再看删除</string>
     <string name="video_card_action_remove_from_playlist">从播放列表删除</string>
     <string name="video_card_action_video_dislike_done">将减少此类视频展示</string>
     <string name="video_card_action_up_dislike_done">已反馈，将减少此UP主的推荐</string>

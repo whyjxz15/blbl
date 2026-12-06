@@ -16,6 +16,16 @@ class SettingsStateTest {
         assertTrue(canHideShownRow(3, 2))
     }
 
+    // 隐藏项不计入启用集合；移动任意行后按新顺序只保存原本启用的行。
+    // 未启用项在达到上限时不可启用，低于上限时可启用。
+    @Test
+    fun menuMaximumAndOrderDoNotEnableHiddenRows() {
+        assertTrue(canShowHiddenRow(7, 8))
+        assertFalse(canShowHiddenRow(8, 8))
+        assertFalse(canShowHiddenRow(9, 8))
+        assertEquals(listOf("c", "a"), orderedShownKeys(listOf("c", "hidden", "a"), listOf("a", "c")))
+    }
+
     @Test
     fun contentFocusIsRememberedPerSection() {
         val state = SettingsState()

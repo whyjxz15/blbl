@@ -1253,6 +1253,37 @@ class AppPrefs(context: Context) {
             saveStringList(KEY_CARD_LONG_PRESS_ACTIONS, normalizeCardLongPressActions(value))
         }
 
+    var toViewCardLongPressActions: List<String>
+        get() = if (!prefs.contains(KEY_TO_VIEW_CARD_LONG_PRESS_ACTIONS)) DEFAULT_TO_VIEW_CARD_LONG_PRESS_ACTIONS
+            else normalizeContextCardActions(loadStringList(KEY_TO_VIEW_CARD_LONG_PRESS_ACTIONS), isToView = true)
+        set(value) { saveStringList(KEY_TO_VIEW_CARD_LONG_PRESS_ACTIONS, normalizeContextCardActions(value, isToView = true)) }
+
+    var listCardLongPressActions: List<String>
+        get() = if (!prefs.contains(KEY_LIST_CARD_LONG_PRESS_ACTIONS)) DEFAULT_LIST_CARD_LONG_PRESS_ACTIONS
+            else normalizeContextCardActions(loadStringList(KEY_LIST_CARD_LONG_PRESS_ACTIONS), isToView = false)
+        set(value) { saveStringList(KEY_LIST_CARD_LONG_PRESS_ACTIONS, normalizeContextCardActions(value, isToView = false)) }
+
+    // Keep hidden rows in the ordering as well as the visible subset. Legacy installs initially
+    // use the existing enabled order, with remaining options appended by the dialog.
+    var cardLongPressOrder: List<String>
+        get() = if (prefs.contains(KEY_CARD_LONG_PRESS_ORDER)) normalizeCardLongPressActions(loadStringList(KEY_CARD_LONG_PRESS_ORDER)) else cardLongPressActions
+        set(value) { saveStringList(KEY_CARD_LONG_PRESS_ORDER, normalizeCardLongPressActions(value)) }
+    var toViewCardLongPressOrder: List<String>
+        get() = if (prefs.contains(KEY_TO_VIEW_CARD_LONG_PRESS_ORDER)) normalizeContextCardActions(loadStringList(KEY_TO_VIEW_CARD_LONG_PRESS_ORDER), true) else toViewCardLongPressActions
+        set(value) { saveStringList(KEY_TO_VIEW_CARD_LONG_PRESS_ORDER, normalizeContextCardActions(value, true)) }
+    var listCardLongPressOrder: List<String>
+        get() = if (prefs.contains(KEY_LIST_CARD_LONG_PRESS_ORDER)) normalizeContextCardActions(loadStringList(KEY_LIST_CARD_LONG_PRESS_ORDER), false) else listCardLongPressActions
+        set(value) { saveStringList(KEY_LIST_CARD_LONG_PRESS_ORDER, normalizeContextCardActions(value, false)) }
+
+    fun resetToViewCardLongPressActions() { prefs.edit().remove(KEY_TO_VIEW_CARD_LONG_PRESS_ACTIONS).remove(KEY_TO_VIEW_CARD_LONG_PRESS_ORDER).apply() }
+    fun resetListCardLongPressActions() { prefs.edit().remove(KEY_LIST_CARD_LONG_PRESS_ACTIONS).remove(KEY_LIST_CARD_LONG_PRESS_ORDER).apply() }
+
+    private fun normalizeContextCardActions(value: List<String>, isToView: Boolean): List<String> {
+        val allowed = if (isToView) (CARD_LONG_PRESS_ACTION_KEYS - CARD_ACTION_WATCH_LATER) + CARD_ACTION_CLEAR_PROGRESS + CARD_ACTION_REMOVE
+                      else CARD_LONG_PRESS_ACTION_KEYS + CARD_ACTION_REMOVE
+        return value.map { it.trim() }.filter { it in allowed }.distinct()
+    }
+
     /** 85 号：控制栏按钮恢复未配置状态（回到默认组合与顺序）。 */
     fun resetPlayerOsdButtons() {
         prefs.edit().remove(KEY_PLAYER_OSD_BUTTONS).apply()
@@ -1260,7 +1291,7 @@ class AppPrefs(context: Context) {
 
     /** 85 号：普通视频卡片长按菜单按钮恢复未配置状态（回到默认组合与顺序）。 */
     fun resetCardLongPressActions() {
-        prefs.edit().remove(KEY_CARD_LONG_PRESS_ACTIONS).apply()
+        prefs.edit().remove(KEY_CARD_LONG_PRESS_ACTIONS).remove(KEY_CARD_LONG_PRESS_ORDER).apply()
     }
 
     internal var playerCustomShortcuts: List<PlayerCustomShortcut>
@@ -1753,6 +1784,11 @@ class AppPrefs(context: Context) {
         private const val KEY_PLAYER_OSD_BUTTONS = "player_osd_buttons"
         private const val KEY_PLAYER_OSD_BUTTONS_DETAIL_MIGRATED = "player_osd_buttons_detail_migrated"
         private const val KEY_CARD_LONG_PRESS_ACTIONS = "card_long_press_actions"
+        private const val KEY_CARD_LONG_PRESS_ORDER = "card_long_press_order"
+        private const val KEY_TO_VIEW_CARD_LONG_PRESS_ORDER = "to_view_card_long_press_order"
+        private const val KEY_LIST_CARD_LONG_PRESS_ORDER = "list_card_long_press_order"
+        private const val KEY_TO_VIEW_CARD_LONG_PRESS_ACTIONS = "to_view_card_long_press_actions"
+        private const val KEY_LIST_CARD_LONG_PRESS_ACTIONS = "list_card_long_press_actions"
         private const val KEY_PLAYER_CUSTOM_SHORTCUTS = "player_custom_shortcuts"
         private const val KEY_GRID_SPAN = "grid_span"
         private const val KEY_DYNAMIC_GRID_SPAN = "dynamic_grid_span"
@@ -1950,6 +1986,8 @@ class AppPrefs(context: Context) {
         // 「提交空降片段」「跳过片段」「投票空降片段」「仅音频」「互动」「上一个」不在默认显示里（72 号职责划清前不做联动，按静态默认）。
 
         // 84 号：视频卡片长按菜单候选（2×4 八格，设置里从 11 个候选勾选显示；菜单本体后续版本接线）。
+        const val CARD_ACTION_CLEAR_PROGRESS = "clear_progress"
+        const val CARD_ACTION_REMOVE = "remove_from_list"
         const val CARD_ACTION_WATCH_LATER = "watch_later"
         const val CARD_ACTION_CONTENT_DISLIKE = "content_dislike"
         const val CARD_ACTION_UP_DISLIKE = "up_dislike"
@@ -1973,6 +2011,16 @@ class AppPrefs(context: Context) {
                 CARD_ACTION_BLOCK_UP,
                 CARD_ACTION_INCOGNITO,
             )
+        val DEFAULT_TO_VIEW_CARD_LONG_PRESS_ACTIONS: List<String> = listOf(
+            CARD_ACTION_CLEAR_PROGRESS, CARD_ACTION_CONTENT_DISLIKE, CARD_ACTION_UP_DISLIKE,
+            CARD_ACTION_TOO_MUCH, CARD_ACTION_RECOMMENDED, CARD_ACTION_BLOCK_UP,
+            CARD_ACTION_INCOGNITO, CARD_ACTION_REMOVE,
+        )
+        val DEFAULT_LIST_CARD_LONG_PRESS_ACTIONS: List<String> = listOf(
+            CARD_ACTION_CONTENT_DISLIKE, CARD_ACTION_UP_DISLIKE, CARD_ACTION_VISIT_UP,
+            CARD_ACTION_TOO_MUCH, CARD_ACTION_RECOMMENDED, CARD_ACTION_BLOCK_UP,
+            CARD_ACTION_INCOGNITO, CARD_ACTION_REMOVE,
+        )
         // AI总结/频道1/频道2 默认不显示（AI 总结、单视频无痕、标签长按功能均搁置中），需要时在设置里勾选。
 
         val CARD_LONG_PRESS_ACTION_KEYS: Set<String> =

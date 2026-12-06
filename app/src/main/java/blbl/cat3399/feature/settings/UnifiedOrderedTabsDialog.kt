@@ -15,6 +15,9 @@ import blbl.cat3399.core.ui.popup.PopupActionRole
 import blbl.cat3399.core.ui.requestFocusAdapterPositionReliable
 
 internal fun canHideShownRow(shownCount: Int, minShown: Int): Boolean = shownCount > minShown
+internal fun canShowHiddenRow(shownCount: Int, maxShown: Int): Boolean = shownCount < maxShown
+internal fun orderedShownKeys(order: List<String>, shown: Collection<String>): List<String> =
+    order.filter { it in shown }
 
 /**
  * 85 号：六处「显示与排序」统一的弹窗列表，形态完全沿用蓝本「分类页显示与排序」
@@ -48,6 +51,8 @@ internal object UnifiedOrderedTabsDialog {
         val allowToggle: Boolean = true,
         /** 至少保留的显示行数（allowToggle=false 时忽略）。 */
         val minShown: Int = 1,
+        /** 启用行数上限；达到上限时未启用行仍可点击并提示。 */
+        val maxShown: Int = Int.MAX_VALUE,
         /** 顺序持久化；列表 = 完整行顺序（含隐藏行）。 */
         val onSaveOrder: (List<String>) -> Unit,
         /** 显隐持久化；列表 = 显示中的 key（按行顺序）。allowToggle=false 时不回调。 */
@@ -96,7 +101,9 @@ internal object UnifiedOrderedTabsDialog {
                 val row = rows.getOrNull(position) ?: return
                 if (normalTextColor == -1) normalTextColor = holder.tvLabel.currentTextColor
                 val shown = !options.allowToggle || row.key in shownKeys
-                val restricted = options.allowToggle && shown && shownKeys.size <= options.minShown && !adjustMode
+                val restricted = options.allowToggle && !adjustMode &&
+                    ((shown && !canHideShownRow(shownKeys.size, options.minShown)) ||
+                        (!shown && !canShowHiddenRow(shownKeys.size, options.maxShown)))
                 holder.tvLabel.alpha = if (restricted) 0.4f else 1f
                 holder.tvCheck.alpha = if (restricted) 0.4f else 1f
                 holder.tvLabel.text = if (shown) row.label else "${row.label}（已隐藏）"
@@ -181,10 +188,14 @@ internal object UnifiedOrderedTabsDialog {
                     }
                     shownKeys.remove(key)
                 } else {
+                    if (!canShowHiddenRow(shownKeys.size, options.maxShown)) {
+                        options.onToast("最多选择${options.maxShown}项")
+                        return
+                    }
                     shownKeys.add(key)
                 }
                 notifyItemRangeChanged(0, itemCount)
-                options.onSaveShown(rows.map { it.key }.filter { it in shownKeys })
+                options.onSaveShown(orderedShownKeys(rows.map { it.key }, shownKeys))
             }
 
             private fun moveRowAt(

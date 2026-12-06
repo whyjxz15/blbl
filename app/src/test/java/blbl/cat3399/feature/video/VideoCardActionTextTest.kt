@@ -182,6 +182,21 @@ class VideoCardActionTextTest {
         assertEquals(18, videoCardActionIconSize(18, 18, 29, 30, 18))
     }
 
+    // Only the content-dislike caption loses its initial "我"; other labels are unchanged.
+    // Every icon action is assigned a different drawable; channel actions remain text labels.
+    @Test
+    fun iconCaptionsAndDrawablesAreDistinct() {
+        assertEquals("不想看这个内容", videoCardIconCaption("我不想看这个内容"))
+        assertEquals("UP主不感兴趣", videoCardIconCaption("UP主不感兴趣"))
+        assertEquals("无痕模式", videoCardIconCaption("无痕模式"))
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val icons = VideoCardMenuActionId.entries
+            .filterNot { it == VideoCardMenuActionId.CHANNEL_1 || it == VideoCardMenuActionId.CHANNEL_2 }
+            .map { VideoCardMenuActions.actionOf(context, it).iconResId }
+        assertTrue(icons.none { it == null })
+        assertEquals(icons.size, icons.distinct().size)
+    }
+
     @Test
     fun channelTextUsesActualLabelAndSmallSuperscriptCross() {
         for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {

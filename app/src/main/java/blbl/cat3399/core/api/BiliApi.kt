@@ -51,6 +51,7 @@ import blbl.cat3399.core.util.parseBangumiRedirectUrl
 import blbl.cat3399.proto.dm.DmSegMobileReply
 import blbl.cat3399.proto.dmview.DmWebViewReply
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -1191,6 +1192,29 @@ object BiliApi {
         )
     }
 
+    private suspend fun pgcFollowState(seasonId: Long): Boolean? {
+        val url = BiliClient.withQuery(
+            "https://api.bilibili.com/pgc/view/web/season/user/status",
+            mapOf("season_id" to seasonId.toString()),
+        )
+        val json = BiliClient.getJson(
+            url,
+            headers = piliWebHeaders(targetUrl = url, includeCookie = true),
+            noCookies = true,
+        )
+        val code = json.optInt("code", 0)
+        if (code != 0) {
+            throw BiliApiException(apiCode = code, apiMessage = json.optString("message", json.optString("msg", "")))
+        }
+        return parsePgcFollowState(json.optJSONObject("result"))
+    }
+
+    private fun parsePgcFollowState(status: JSONObject?): Boolean? =
+        pgcFollowStateOf(
+            follow = status?.optString("follow", ""),
+            followStatus = status?.optInt("follow_status", -1),
+        )
+
     private suspend fun pgcFollowAction(
         url: String,
         seasonId: Long,
@@ -1343,15 +1367,22 @@ object BiliApi {
                 "parsed=$progressLastEpId episodes=${parsed.first.size} extra=${parsed.second.sumOf { it.episodes.size }}",
         )
         val resolvedSeasonId = result.optLong("season_id").takeIf { it > 0 } ?: seasonId ?: 0L
-        val userStatus = result.optJSONObject("user_status") ?: JSONObject()
-        val follow = userStatus.optInt("follow", -1).takeIf { it >= 0 }
-        val followStatus = userStatus.optInt("follow_status", -1).takeIf { it >= 0 }
+        val metadataFollow = parsePgcFollowState(result.optJSONObject("user_status"))
+        // The season response usually already contains user_status.follow/follow_status.
+        // Only pay for the extra user/status request when the detail response omitted it.
         val isFollowed =
             when {
-                follow == 1 -> true
-                follow == 0 -> false
-                followStatus != null -> followStatus > 0
-                else -> null
+                metadataFollow != null -> metadataFollow
+                !BiliClient.cookies.hasSessData() -> false
+                else -> {
+                    try {
+                        pgcFollowState(resolvedSeasonId)
+                    } catch (t: Exception) {
+                        if (t is CancellationException) throw t
+                        AppLog.e(TAG, "PGC follow state failed seasonId=$resolvedSeasonId", t)
+                        null
+                    }
+                }
             }
         return BangumiSeasonDetail(
             seasonId = resolvedSeasonId,

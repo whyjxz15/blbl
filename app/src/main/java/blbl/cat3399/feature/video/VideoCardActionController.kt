@@ -66,33 +66,27 @@ class VideoCardActionController(
         card: VideoCard,
         position: Int,
     ): List<VideoCardQuickAction> {
-        // 84 号：浮层从 4 格改 2×4 八格，格内容由「页面设置 → 普通视频卡片长按菜单按钮」勾选的
-        // 有序集合决定（最多 8 格，不足时留现有 4 格兜底）。
-        // 稍后再看页第一位仍是「清除观看进度」（只在本机隐藏，不删服务端记录），
-        // 不占 11 候选名额，保持原第 1 格行为。
-        val configured = BiliClient.prefs.cardLongPressActions
-        val menuActions = VideoCardMenuActions.build(context, configured)
-        if (menuActions.isEmpty()) {
-            // 未配置/全关：回退原 4 格形态，浮层不至于空。
-            val firstAction =
-                if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
+        val prefs = BiliClient.prefs
+        val configured = when (dismissBehavior) {
+            VideoCardDismissBehavior.DeleteToView -> prefs.toViewCardLongPressActions
+            VideoCardDismissBehavior.DeleteHistory,
+            is VideoCardDismissBehavior.DeleteFavFolderItem,
+            is VideoCardDismissBehavior.RemoveFromPlayQueue -> prefs.listCardLongPressActions
+            else -> prefs.cardLongPressActions
+        }
+        if (configured.size > 8) {
+            AppToast.show(context, "长按菜单已选超过8项，请在页面设置中调整")
+            return emptyList()
+        }
+        return configured.mapNotNull { key ->
+            when (key) {
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CLEAR_PROGRESS ->
                     VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress))
-                } else {
-                    VideoCardQuickAction.watchLater(context.getString(R.string.video_card_action_watch_later))
-                }
-            return listOf(
-                firstAction,
-                VideoCardQuickAction.videoDislike(context.getString(R.string.video_card_action_video_dislike)),
-                VideoCardQuickAction.upDislike(context.getString(R.string.video_card_action_up_dislike)),
-                VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes())),
-            )
+                blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE ->
+                    VideoCardQuickAction.dismiss(context.getString(dismissActionLabelRes()))
+                else -> VideoCardMenuActionId.fromPrefKey(key)?.let { VideoCardMenuActions.actionOf(context, it).toQuickAction() }
+            }
         }
-        val actions = ArrayList<VideoCardQuickAction>(menuActions.size + 1)
-        if (dismissBehavior is VideoCardDismissBehavior.DeleteToView) {
-            actions.add(VideoCardQuickAction.clearProgress(context.getString(R.string.video_card_action_clear_progress)))
-        }
-        actions.addAll(menuActions.map { it.toQuickAction() })
-        return actions
     }
 
     private fun VideoCardMenuAction.toQuickAction(): VideoCardQuickAction =
@@ -190,20 +184,21 @@ class VideoCardActionController(
         }
     }
 
-    // 对视频不感兴趣：本卡片先隐藏，再走推荐反馈接口（reason_id=1 内容不感兴趣）减少同类推荐
+    // 反馈成功后再隐藏卡片；失败时卡片保留并提示错误。
     private fun dislikeVideo(card: VideoCard) {
         val stableKey = card.stableKey()
         val actionKey = buildActionKey(card = card, suffix = "dislike_video")
         if (!markInFlight(actionKey)) return
-        VideoCardVisibilityFilter.hide(stableKey)
-        onCardRemoved(stableKey)
-        AppToast.show(context, context.getString(R.string.video_card_action_video_dislike_done))
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { BiliApi.videoFeedbackDislike(card) }
+                VideoCardVisibilityFilter.hide(stableKey)
+                onCardRemoved(stableKey)
+                AppToast.show(context, context.getString(R.string.video_card_action_video_dislike_done))
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.w("VideoCardAction", "video dislike failed stableKey=$stableKey", t)
+                AppToast.show(context, errorMessage(t))
             } finally {
                 clearInFlight(actionKey)
             }
@@ -221,15 +216,16 @@ class VideoCardActionController(
         val stableKey = card.stableKey()
         val actionKey = buildActionKey(card = card, suffix = "dislike_up")
         if (!markInFlight(actionKey)) return
-        VideoCardVisibilityFilter.hide(stableKey)
-        onCardRemoved(stableKey)
-        AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_done))
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { BiliApi.videoFeedbackUpDislike(card) }
+                VideoCardVisibilityFilter.hide(stableKey)
+                onCardRemoved(stableKey)
+                AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_done))
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.w("VideoCardAction", "up dislike failed mid=$upMid stableKey=$stableKey", t)
+                AppToast.show(context, errorMessage(t))
             } finally {
                 clearInFlight(actionKey)
             }
@@ -253,28 +249,7 @@ class VideoCardActionController(
 
     private fun dismissCard(card: VideoCard) {
         when (dismissBehavior) {
-            VideoCardDismissBehavior.LocalNotInterested -> {
-                val actionKey = buildActionKey(card = card, suffix = "not_interested")
-                if (!markInFlight(actionKey)) return
-
-                val stableKey = card.stableKey()
-                VideoCardVisibilityFilter.hide(stableKey)
-                onCardRemoved(stableKey)
-                AppToast.show(context, context.getString(R.string.video_card_action_not_interested_done))
-
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            BiliApi.videoFeedbackDislike(card)
-                        }
-                    } catch (t: Throwable) {
-                        if (t is CancellationException) throw t
-                        AppLog.w("VideoCardAction", "report not interested failed stableKey=$stableKey", t)
-                    } finally {
-                        clearInFlight(actionKey)
-                    }
-                }
-            }
+            VideoCardDismissBehavior.LocalNotInterested -> dislikeVideo(card)
 
             else -> {
                 val actionKey = buildActionKey(card = card, suffix = "dismiss")
@@ -361,6 +336,7 @@ class VideoCardActionController(
         return when (dismissBehavior) {
             VideoCardDismissBehavior.LocalNotInterested -> R.string.video_card_action_not_interested
             is VideoCardDismissBehavior.RemoveFromPlayQueue -> R.string.video_card_action_remove_from_playlist
+            VideoCardDismissBehavior.DeleteToView -> R.string.video_card_action_remove_from_to_view
             else -> R.string.video_card_action_delete
         }
     }
@@ -437,7 +413,7 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_up_dislike),
-                    iconResId = R.drawable.ic_mdi_thumb_down_outline,
+                    iconResId = R.drawable.ic_video_card_up_dislike,
                     contentDescription = context.getString(R.string.video_card_action_up_dislike),
                 )
             VideoCardMenuActionId.VISIT_UP ->
@@ -458,14 +434,14 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_recommended),
-                    iconResId = R.drawable.ic_mdi_thumb_down_outline,
+                    iconResId = R.drawable.ic_video_card_recommended,
                     contentDescription = context.getString(R.string.video_card_action_recommended),
                 )
             VideoCardMenuActionId.BLOCK_UP ->
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_block_up),
-                    iconResId = R.drawable.ic_mdi_cancel,
+                    iconResId = R.drawable.ic_video_card_block_up,
                     contentDescription = context.getString(R.string.video_card_action_block_up),
                 )
             VideoCardMenuActionId.INCOGNITO ->
@@ -479,7 +455,7 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_ai_summary),
-                    iconResId = null,
+                    iconResId = R.drawable.ic_video_card_ai_summary,
                     contentDescription = context.getString(R.string.video_card_action_ai_summary),
                 )
             VideoCardMenuActionId.CHANNEL_1 ->
