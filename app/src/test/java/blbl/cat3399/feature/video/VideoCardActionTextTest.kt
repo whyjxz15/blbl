@@ -201,8 +201,48 @@ class VideoCardActionTextTest {
         assertEquals("", videoCardActionText(VideoCardQuickActionId.CHANNEL_1, null))
     }
 
+    // 直接长按按独立设置派发动作，不能依赖菜单按钮是否勾选。
     @Test
-    fun channelPlaceholdersDoNotRemoveCardsOrScheduleFeedback() {
+    fun directLongPressMapsAllConfiguredActionsWithoutMenuItems() {
+        assertEquals(null, VideoCardConfiguredLongPressAction.MANUAL.directActionId())
+        assertEquals(VideoCardQuickActionId.WATCH_LATER, VideoCardConfiguredLongPressAction.WATCH_LATER.directActionId())
+        assertEquals(VideoCardQuickActionId.VIDEO_DISLIKE, VideoCardConfiguredLongPressAction.VIDEO_DISLIKE.directActionId())
+        assertEquals(VideoCardQuickActionId.UP_DISLIKE, VideoCardConfiguredLongPressAction.UP_DISLIKE.directActionId())
+        assertEquals(VideoCardQuickActionId.DISMISS, VideoCardConfiguredLongPressAction.DISMISS.directActionId())
+    }
+
+    @Test
+    fun directLongPressDispatchesWithoutConsultingVisibleMenu() {
+        val card = VideoCard(
+            bvid = "BV1xx411c7mD", cid = null, title = "test", coverUrl = "", durationSec = 0,
+            ownerName = "", ownerFace = null, view = null, danmaku = null, pubDate = null, pubDateText = null,
+        )
+        var configured = VideoCardConfiguredLongPressAction.WATCH_LATER
+        var selected: VideoCardQuickActionId? = null
+        val delegate = object : VideoCardActionDelegate {
+            override fun resolveLongPressAction(card: VideoCard, position: Int) = configured
+            override fun manualActions(card: VideoCard, position: Int): List<VideoCardQuickAction> =
+                error("Direct action must not depend on the visible menu")
+            override fun onActionSelected(card: VideoCard, position: Int, action: VideoCardQuickAction) {
+                selected = action.id
+            }
+        }
+        val adapter = VideoCardAdapter(onClick = { _, _ -> }, actionDelegate = delegate)
+        for ((setting, expected) in listOf(
+            VideoCardConfiguredLongPressAction.WATCH_LATER to VideoCardQuickActionId.WATCH_LATER,
+            VideoCardConfiguredLongPressAction.VIDEO_DISLIKE to VideoCardQuickActionId.VIDEO_DISLIKE,
+            VideoCardConfiguredLongPressAction.UP_DISLIKE to VideoCardQuickActionId.UP_DISLIKE,
+            VideoCardConfiguredLongPressAction.DISMISS to VideoCardQuickActionId.DISMISS,
+        )) {
+            configured = setting
+            selected = null
+            assertTrue(adapter.handleItemLongClick(card, 0, false))
+            assertEquals(expected, selected)
+        }
+    }
+
+    @Test
+    fun unfinishedPlaceholdersDoNotRemoveCardsOrScheduleFeedback() {
         VideoCardVisibilityFilter.clearSessionState()
         val context = RuntimeEnvironment.getApplication()
         val card = VideoCard(
@@ -212,7 +252,7 @@ class VideoCardActionTextTest {
         var removed = false
         val noDispatch = object : CoroutineDispatcher() {
             override fun dispatch(context: CoroutineContext, block: Runnable) {
-                throw AssertionError("Channel placeholder must not schedule feedback")
+                throw AssertionError("Unfinished placeholder must not schedule feedback")
             }
         }
         val controller = VideoCardActionController(
@@ -223,8 +263,12 @@ class VideoCardActionTextTest {
             onOpenUp = { error("Unexpected open") },
             onCardRemoved = { removed = true },
         )
-        for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {
-            controller.onActionSelected(card, 0, VideoCardQuickAction(id, null, "channel", "频道"))
+        for (id in listOf(
+            VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2,
+            VideoCardQuickActionId.TOO_MUCH, VideoCardQuickActionId.RECOMMENDED,
+            VideoCardQuickActionId.INCOGNITO,
+        )) {
+            controller.onActionSelected(card, 0, VideoCardQuickAction(id, null, "placeholder", "占位"))
         }
         assertTrue(!removed)
         assertEquals(listOf(card), VideoCardVisibilityFilter.filterVisible(listOf(card)))

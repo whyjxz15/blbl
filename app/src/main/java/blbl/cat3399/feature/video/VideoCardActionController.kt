@@ -115,12 +115,12 @@ class VideoCardActionController(
             VideoCardQuickActionId.UP_DISLIKE -> dislikeUp(card)
             VideoCardQuickActionId.DISMISS -> dismissCard(card)
             VideoCardQuickActionId.VISIT_UP -> visitUp(card)
-            VideoCardQuickActionId.TOO_MUCH -> dislikeVideo(card)
-            VideoCardQuickActionId.RECOMMENDED -> dislikeVideo(card)
             VideoCardQuickActionId.BLOCK_UP -> blockUp(card)
-            VideoCardQuickActionId.INCOGNITO -> incognitoCard(card)
             VideoCardQuickActionId.AI_SUMMARY -> AppToast.show(context, context.getString(R.string.video_card_action_ai_summary_todo))
-            // 频道功能尚未实现；占位按钮不隐藏视频，也不提交反馈。
+            // 尚未实现的选项不能冒充其他反馈，也不能伪装成无痕播放。
+            VideoCardQuickActionId.TOO_MUCH,
+            VideoCardQuickActionId.RECOMMENDED,
+            VideoCardQuickActionId.INCOGNITO,
             VideoCardQuickActionId.CHANNEL_1,
             VideoCardQuickActionId.CHANNEL_2 -> Unit
         }
@@ -159,14 +159,6 @@ class VideoCardActionController(
                 clearInFlight(actionKey)
             }
         }
-    }
-
-    // 84 号：单视频无痕——本机隐藏卡片（不上传任何负反馈，不留记录）。
-    private fun incognitoCard(card: VideoCard) {
-        val stableKey = card.stableKey()
-        VideoCardVisibilityFilter.hide(stableKey)
-        onCardRemoved(stableKey)
-        AppToast.show(context, context.getString(R.string.video_card_action_incognito_done))
     }
 
     private fun addToWatchLater(card: VideoCard) {

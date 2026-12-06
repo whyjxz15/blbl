@@ -268,13 +268,14 @@ class VideoCardAdapter(
         }
     }
 
-    private fun handleItemLongClick(
+    internal fun handleItemLongClick(
         item: VideoCard,
         position: Int,
         isPointerLongClick: Boolean,
     ): Boolean {
         val delegate = actionDelegate ?: return onLongClick?.invoke(item, position) ?: false
-        return when (delegate.resolveLongPressAction(item, position)) {
+        val configuredAction = delegate.resolveLongPressAction(item, position)
+        return when (configuredAction) {
             VideoCardConfiguredLongPressAction.MANUAL -> {
                 openOverlay(
                     item = item,
@@ -282,31 +283,9 @@ class VideoCardAdapter(
                 )
             }
 
-            VideoCardConfiguredLongPressAction.VIDEO_DISLIKE -> {
-                delegate.manualActions(item, position)
-                    .firstOrNull { it.id == VideoCardQuickActionId.VIDEO_DISLIKE }
-                    ?.let { delegate.onActionSelected(item, position, it) }
-                true
-            }
-
-            VideoCardConfiguredLongPressAction.UP_DISLIKE -> {
-                delegate.manualActions(item, position)
-                    .firstOrNull { it.id == VideoCardQuickActionId.UP_DISLIKE }
-                    ?.let { delegate.onActionSelected(item, position, it) }
-                true
-            }
-
-            VideoCardConfiguredLongPressAction.WATCH_LATER -> {
-                delegate.manualActions(item, position)
-                    .firstOrNull { it.id == VideoCardQuickActionId.WATCH_LATER }
-                    ?.let { delegate.onActionSelected(item, position, it) }
-                true
-            }
-
-            VideoCardConfiguredLongPressAction.DISMISS -> {
-                delegate.manualActions(item, position)
-                    .firstOrNull { it.id == VideoCardQuickActionId.DISMISS }
-                    ?.let { delegate.onActionSelected(item, position, it) }
+            else -> {
+                val id = configuredAction.directActionId() ?: return false
+                delegate.onActionSelected(item, position, VideoCardQuickAction(id, null, ""))
                 true
             }
         }

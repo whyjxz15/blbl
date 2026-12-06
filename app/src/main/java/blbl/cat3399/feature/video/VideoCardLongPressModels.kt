@@ -26,6 +26,16 @@ enum class VideoCardConfiguredLongPressAction {
     }
 }
 
+/** 直接长按的目标与菜单里是否显示该按钮无关。 */
+internal fun VideoCardConfiguredLongPressAction.directActionId(): VideoCardQuickActionId? =
+    when (this) {
+        VideoCardConfiguredLongPressAction.MANUAL -> null
+        VideoCardConfiguredLongPressAction.WATCH_LATER -> VideoCardQuickActionId.WATCH_LATER
+        VideoCardConfiguredLongPressAction.VIDEO_DISLIKE -> VideoCardQuickActionId.VIDEO_DISLIKE
+        VideoCardConfiguredLongPressAction.UP_DISLIKE -> VideoCardQuickActionId.UP_DISLIKE
+        VideoCardConfiguredLongPressAction.DISMISS -> VideoCardQuickActionId.DISMISS
+    }
+
 enum class VideoCardQuickActionId {
     CLEAR_PROGRESS,
     WATCH_LATER,
