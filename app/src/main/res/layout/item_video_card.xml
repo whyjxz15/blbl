@@ -106,6 +106,14 @@
                         android:contentDescription="@string/video_card_action_video_dislike"
                         android:src="@drawable/ic_video_card_not_interested"
                         android:tint="@android:color/white" />
+
+                    <TextView
+                        android:id="@+id/tv_action_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <FrameLayout
@@ -127,6 +135,14 @@
                         android:contentDescription="@string/video_card_action_up_dislike"
                         android:src="@drawable/ic_video_card_up_dislike"
                         android:tint="@android:color/white" />
+
+                    <TextView
+                        android:id="@+id/tv_action_2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <FrameLayout
@@ -148,6 +164,14 @@
                         android:contentDescription="@string/video_card_action_open_up"
                         android:src="@drawable/ic_player_up"
                         android:tint="@android:color/white" />
+
+                    <TextView
+                        android:id="@+id/tv_action_3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
                 </FrameLayout>
 
                 <FrameLayout
@@ -169,6 +193,14 @@
                         android:contentDescription="@string/video_card_action_not_interested"
                         android:src="@drawable/ic_video_card_delete"
                         android:tint="@android:color/white" />
+
+                    <TextView
+                        android:id="@+id/tv_action_4"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textColor="@android:color/white"
+                        android:visibility="gone" />
                 </FrameLayout>
             </LinearLayout>
 

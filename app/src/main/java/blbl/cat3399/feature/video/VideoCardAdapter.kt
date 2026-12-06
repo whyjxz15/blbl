@@ -1,5 +1,9 @@
 package blbl.cat3399.feature.video
 
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.SuperscriptSpan
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -22,6 +26,28 @@ import blbl.cat3399.core.ui.setDpadItemKeyHandler
 import blbl.cat3399.core.util.Format
 import blbl.cat3399.databinding.ItemVideoCardBinding
 import kotlin.math.roundToInt
+
+/** Channel labels are text with a small superscript cross, not a fixed image. */
+internal fun videoCardActionText(id: VideoCardQuickActionId, text: String?): CharSequence {
+    val label = text.orEmpty()
+    if (label.isEmpty() || (id != VideoCardQuickActionId.CHANNEL_1 && id != VideoCardQuickActionId.CHANNEL_2)) return label
+    return SpannableString("$label×").apply {
+        setSpan(SuperscriptSpan(), label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(RelativeSizeSpan(0.65f), label.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
+
+internal fun videoCardActionLabels(binding: ItemVideoCardBinding): List<TextView> =
+    listOf(
+        binding.tvAction1,
+        binding.tvAction2,
+        binding.tvAction3,
+        binding.tvAction4,
+        binding.tvAction5,
+        binding.tvAction6,
+        binding.tvAction7,
+        binding.tvAction8,
+    )
 
 class VideoCardAdapter(
     private val onClick: (VideoCard, Int) -> Unit,
@@ -586,7 +612,7 @@ class VideoCardAdapter(
                 binding.tvCoverLeftBottom.isVisible = false
             }
 
-            // 84 号：2×4 八格。前 4 格沿用固定 id；第 5-8 格动态显示/赋内容。
+            // 84 号：2×4 八格，所有位置均支持图标或文字。
             val actionButtons =
                 listOf(
                     binding.btnActionVideoDislike,
@@ -609,17 +635,7 @@ class VideoCardAdapter(
                     binding.ivAction7,
                     binding.ivAction8,
                 )
-            val actionLabels =
-                listOf<TextView?>(
-                    null,
-                    null,
-                    null,
-                    null,
-                    binding.tvAction5,
-                    binding.tvAction6,
-                    binding.tvAction7,
-                    binding.tvAction8,
-                )
+            val actionLabels = videoCardActionLabels(binding)
 
             if (overlayUi == null) {
                 actionButtons.forEach { it.isSelected = false }
@@ -635,7 +651,7 @@ class VideoCardAdapter(
                 val label = actionLabels[index]
                 if (action == null) {
                     icon.isVisible = false
-                    label?.isVisible = false
+                    label.isVisible = false
                     button.setOnClickListener(null)
                     button.isClickable = false
                     return@forEachIndexed
@@ -643,11 +659,11 @@ class VideoCardAdapter(
                 if (action.iconResId != null) {
                     icon.setImageResource(action.iconResId!!)
                     icon.isVisible = true
-                    label?.isVisible = false
+                    label.isVisible = false
                 } else {
                     icon.isVisible = false
-                    label?.text = action.textLabel
-                    label?.isVisible = true
+                    label.text = videoCardActionText(action.id, action.textLabel)
+                    label.isVisible = true
                 }
                 icon.contentDescription = action.contentDescription
                 button.isClickable = true

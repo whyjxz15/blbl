@@ -1,0 +1,88 @@
+package blbl.cat3399.feature.video
+
+import android.app.Application
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.SuperscriptSpan
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import blbl.cat3399.R
+import blbl.cat3399.core.model.VideoCard
+import blbl.cat3399.databinding.ItemVideoCardBinding
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import kotlin.coroutines.CoroutineContext
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [21], application = Application::class)
+class VideoCardActionTextTest {
+    @After
+    fun clearHiddenCards() = VideoCardVisibilityFilter.clearSessionState()
+
+    @Test
+    fun allEightActionSlotsHaveTheirOwnTextView() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(context))
+        val expectedIds = listOf(
+            R.id.tv_action_1, R.id.tv_action_2, R.id.tv_action_3, R.id.tv_action_4,
+            R.id.tv_action_5, R.id.tv_action_6, R.id.tv_action_7, R.id.tv_action_8,
+        )
+        assertEquals(expectedIds, videoCardActionLabels(binding).map { it.id })
+    }
+
+    @Test
+    fun channelTextUsesActualLabelAndSmallSuperscriptCross() {
+        for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {
+            for (label in listOf("频道1", "动画")) {
+                val result = videoCardActionText(id, label) as Spanned
+                assertEquals("${label}×", result.toString())
+                val crossIndex = label.length
+                assertEquals(1, result.getSpans(crossIndex, crossIndex + 1, SuperscriptSpan::class.java).size)
+                assertEquals(1, result.getSpans(crossIndex, crossIndex + 1, RelativeSizeSpan::class.java).size)
+            }
+        }
+    }
+
+    @Test
+    fun otherLabelsAndEmptyChannelTextDoNotGetACross() {
+        assertEquals("AI总结", videoCardActionText(VideoCardQuickActionId.AI_SUMMARY, "AI总结"))
+        assertEquals("", videoCardActionText(VideoCardQuickActionId.CHANNEL_1, null))
+    }
+
+    @Test
+    fun channelPlaceholdersDoNotRemoveCardsOrScheduleFeedback() {
+        VideoCardVisibilityFilter.clearSessionState()
+        val context = RuntimeEnvironment.getApplication<Application>()
+        val card = VideoCard(
+            bvid = "BV1xx411c7mD", cid = null, title = "test", coverUrl = "", durationSec = 0,
+            ownerName = "", ownerFace = null, view = null, danmaku = null, pubDate = null, pubDateText = null,
+        )
+        var removed = false
+        val noDispatch = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                throw AssertionError("Channel placeholder must not schedule feedback")
+            }
+        }
+        val controller = VideoCardActionController(
+            context = context,
+            scope = CoroutineScope(noDispatch),
+            dismissBehavior = VideoCardDismissBehavior.LocalNotInterested,
+            onOpenDetail = { _, _ -> error("Unexpected open") },
+            onOpenUp = { error("Unexpected open") },
+            onCardRemoved = { removed = true },
+        )
+        for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {
+            controller.onActionSelected(card, 0, VideoCardQuickAction(id, null, "channel", "频道"))
+        }
+        assertTrue(!removed)
+        assertEquals(listOf(card), VideoCardVisibilityFilter.filterVisible(listOf(card)))
+    }
+}
