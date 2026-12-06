@@ -56,6 +56,12 @@ object ThemePresets {
                 Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_Amber)
             AppPrefs.THEME_PRESET_XMBL_BLUE ->
                 Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_XmblBlue)
+            AppPrefs.THEME_PRESET_NEON_PUNCH ->
+                Spec(R.style.Theme_Blbl_Base_NeonPunch)
+            AppPrefs.THEME_PRESET_DEEP_CYAN ->
+                Spec(R.style.Theme_Blbl_Base_DeepCyan)
+            AppPrefs.THEME_PRESET_BLACK_GOLD ->
+                Spec(R.style.Theme_Blbl_Base_BlackGold)
 
             else ->
                 Spec(
