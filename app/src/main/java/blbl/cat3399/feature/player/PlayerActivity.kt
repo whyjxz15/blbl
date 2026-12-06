@@ -919,6 +919,7 @@ class PlayerActivity : BaseActivity() {
             subtitleOffsetMs = prefs.subtitleOffsetMs,
             audioBalanceLevel = AudioBalanceLevel.fromPrefValue(prefs.playerAudioBalanceLevel),
             persistentBottomProgressEnabled = prefs.playerPersistentBottomProgressEnabled,
+            persistentBottomProgressHeightDp = prefs.playerPersistentBottomProgressHeightDp,
             danmaku = DanmakuSessionSettings(
                 enabled = prefs.danmakuEnabled,
                 opacity = prefs.danmakuOpacity,
@@ -1572,7 +1573,7 @@ class PlayerActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         PlayerOsdSizing.applyTheme(this)
-        PlayerUiMode.applyVideo(this, binding)
+        PlayerUiMode.applyVideo(this, binding, session.persistentBottomProgressHeightDp)
         applyOsdButtonsVisibility()
         // Defensive: ensure back stays non-focusable after any theme/UI refresh.
         binding.btnBack.isFocusable = false

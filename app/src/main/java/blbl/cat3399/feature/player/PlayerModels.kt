@@ -170,6 +170,7 @@ internal data class PlayerSessionSettings(
     val subtitleOffsetMs: Int,
     val audioBalanceLevel: AudioBalanceLevel,
     val persistentBottomProgressEnabled: Boolean,
+    val persistentBottomProgressHeightDp: Int,
     val danmaku: DanmakuSessionSettings,
     val debugEnabled: Boolean,
     val engineKind: PlayerEngineKind,
@@ -196,6 +197,7 @@ internal fun PlayerSessionSettings.toEngineSwitchJsonString(): String {
             put("subtitleOffsetMs", subtitleOffsetMs)
             put("audioBalanceLevel", audioBalanceLevel.prefValue)
             put("persistentBottomProgressEnabled", persistentBottomProgressEnabled)
+            put("persistentBottomProgressHeightDp", persistentBottomProgressHeightDp)
             put("danmakuEnabled", danmaku.enabled)
             put("danmakuOpacity", danmaku.opacity.toDouble())
             put("danmakuTextSizeSp", danmaku.textSizeSp.toDouble())
@@ -262,6 +264,10 @@ internal fun PlayerSessionSettings.restoreFromEngineSwitchJsonString(raw: String
     val audioBalanceLevel = AudioBalanceLevel.fromPrefValue(obj.optString("audioBalanceLevel", audioBalanceLevel.prefValue))
     val persistentBottomProgressEnabled =
         obj.optBoolean("persistentBottomProgressEnabled", persistentBottomProgressEnabled)
+    val persistentBottomProgressHeightDp =
+        optInt("persistentBottomProgressHeightDp", persistentBottomProgressHeightDp)
+            .takeIf { it in AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS }
+            ?: persistentBottomProgressHeightDp
     val danEnabled = obj.optBoolean("danmakuEnabled", danmaku.enabled)
     val danOpacity = optFloat("danmakuOpacity", danmaku.opacity).coerceIn(0.05f, 1.0f)
     val danText = optFloat("danmakuTextSizeSp", danmaku.textSizeSp).coerceIn(10f, 60f)
@@ -292,6 +298,7 @@ internal fun PlayerSessionSettings.restoreFromEngineSwitchJsonString(raw: String
         subtitleOffsetMs = subOffsetMs,
         audioBalanceLevel = audioBalanceLevel,
         persistentBottomProgressEnabled = persistentBottomProgressEnabled,
+        persistentBottomProgressHeightDp = persistentBottomProgressHeightDp,
         danmaku =
             danmaku.copy(
                 enabled = danEnabled,

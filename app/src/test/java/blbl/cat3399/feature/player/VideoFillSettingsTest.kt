@@ -164,6 +164,57 @@ class VideoFillSettingsTest {
         }
     }
 
+    @Test
+    fun persistentProgressSizeFollowsSelectionAndGlobalSetting() {
+        val activity = Robolectric.buildActivity(PlayerActivity::class.java).get()
+        activity.binding = binding()
+        activity.session = vodSession()
+        val prefs = BiliClient.prefs
+        val oldScale = prefs.uiScaleFactor
+        val oldGlobal = prefs.playerSettingsApplyToGlobal
+        val oldHeight = prefs.playerPersistentBottomProgressHeightDp
+        val oldEnabled = prefs.playerPersistentBottomProgressEnabled
+        try {
+            prefs.uiScaleFactor = 1f
+            prefs.playerSettingsApplyToGlobal = false
+            prefs.playerPersistentBottomProgressHeightDp = 5
+            val bar = activity.binding.progressPersistentBottom
+            bar.setPadding(0, 0, 0, 0)
+            for (dp in listOf(2, 5, 10)) {
+                activity.applyPersistentBottomProgressSetting(dp)
+                val px = (dp * bar.resources.displayMetrics.density + 0.5f).toInt()
+                assertEquals(px, bar.layoutParams.height)
+                bar.layout(0, 0, 200, px)
+                assertEquals(px, bar.progressDrawable.bounds.height())
+                assertEquals(dp, activity.session.persistentBottomProgressHeightDp)
+                assertEquals(5, prefs.playerPersistentBottomProgressHeightDp)
+            }
+            activity.applyPersistentBottomProgressSetting(0)
+            assertEquals(false, activity.session.persistentBottomProgressEnabled)
+            assertEquals(10, activity.session.persistentBottomProgressHeightDp)
+            prefs.playerSettingsApplyToGlobal = true
+            activity.applyPersistentBottomProgressSetting(8)
+            assertEquals(8, prefs.playerPersistentBottomProgressHeightDp)
+            assertEquals(true, prefs.playerPersistentBottomProgressEnabled)
+        } finally {
+            prefs.uiScaleFactor = oldScale
+            prefs.playerSettingsApplyToGlobal = oldGlobal
+            prefs.playerPersistentBottomProgressHeightDp = oldHeight
+            prefs.playerPersistentBottomProgressEnabled = oldEnabled
+        }
+    }
+
+    @Test
+    fun persistentProgressSessionHeightSurvivesEngineSwitchAndOldPayload() {
+        val session = vodSession().copy(persistentBottomProgressHeightDp = 10)
+        val restored = vodSession().restoreFromEngineSwitchJsonString(session.toEngineSwitchJsonString())
+        assertEquals(10, restored.persistentBottomProgressHeightDp)
+        val payload = JSONObject(session.toEngineSwitchJsonString()).apply { remove("persistentBottomProgressHeightDp") }
+        assertEquals(10, session.restoreFromEngineSwitchJsonString(payload.toString()).persistentBottomProgressHeightDp)
+        payload.put("persistentBottomProgressHeightDp", 999)
+        assertEquals(10, session.restoreFromEngineSwitchJsonString(payload.toString()).persistentBottomProgressHeightDp)
+    }
+
     private fun binding(): ActivityPlayerBinding {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
         context.theme.applyStyle(R.style.ThemeOverlay_Blbl_PlayerOsd_Normal, true)
@@ -195,6 +246,7 @@ class VideoFillSettingsTest {
         subtitleOffsetMs = 0,
         audioBalanceLevel = AudioBalanceLevel.Off,
         persistentBottomProgressEnabled = true,
+        persistentBottomProgressHeightDp = 5,
         danmaku = LivePlayerActivity.LiveSession().danmaku,
         debugEnabled = false,
         engineKind = PlayerEngineKind.ExoPlayer,

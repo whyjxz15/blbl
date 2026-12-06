@@ -116,7 +116,25 @@ internal object PlayerUiMode {
         var lastAppliedScale: Float? = null,
     )
 
-    fun applyVideo(activity: Activity, binding: ActivityPlayerBinding) {
+    fun applyPersistentBottomProgressSizing(activity: Activity, binding: ActivityPlayerBinding, heightDp: Int) {
+        val bar = binding.progressPersistentBottom
+        val scaler = bar.context.uiScaler(UiScale.factor(activity))
+        val basePx = (heightDp * bar.resources.displayMetrics.density).roundToInt()
+        val height = scaler.scaledPx(basePx).coerceAtLeast(1)
+        (bar.layoutParams as? MarginLayoutParams)?.let { lp ->
+            if (lp.height != height) {
+                lp.height = height
+                bar.layoutParams = lp
+            }
+        }
+        bar.setTrackHeightPx(height)
+    }
+
+    fun applyVideo(
+        activity: Activity,
+        binding: ActivityPlayerBinding,
+        persistentProgressHeightDp: Int = BiliClient.prefs.playerPersistentBottomProgressHeightDp,
+    ) {
         val uiScale = UiScale.factor(activity).takeIf { it.isFinite() && it > 0f } ?: 1.0f
         val scaler = binding.root.context.uiScaler(uiScale)
         val viewScale = scaler.scale
@@ -292,23 +310,9 @@ internal object PlayerUiMode {
             binding.seekProgress.setTrackHeightPx(trackHeight)
         }
 
-        (binding.progressPersistentBottom.layoutParams as? MarginLayoutParams)?.let { lp ->
-            // 粗细走设置项（dp），经同一缩放系数换算；默认 5dp 与 dimen 一致
-            val heightDp = BiliClient.prefs.playerPersistentBottomProgressHeightDp
-            val basePx = (heightDp * activity.resources.displayMetrics.density).roundToInt()
-            val height =
-                scaler
-                    .scaledPx(basePx)
-                    .coerceAtLeast(1)
-            if (lp.height != height) {
-                lp.height = height
-                binding.progressPersistentBottom.layoutParams = lp
-            }
-        }
-        run {
-            binding.progressPersistentBottom.progressDrawable =
-                ContextCompat.getDrawable(activity, R.drawable.progress_player_persistent)
-        }
+        binding.progressPersistentBottom.progressDrawable =
+            ContextCompat.getDrawable(activity, R.drawable.progress_player_persistent)
+        applyPersistentBottomProgressSizing(activity, binding, persistentProgressHeightDp)
 
         (binding.progressSeekOsd.layoutParams as? MarginLayoutParams)?.let { lp ->
             val height = scaledPx(R.dimen.player_seekbar_touch_height).coerceAtLeast(1)

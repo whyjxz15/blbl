@@ -1453,21 +1453,33 @@ internal fun PlayerActivity.showDanmakuAiShieldDialog() {
 internal fun PlayerActivity.showPlayerPersistentProgressPanelDialog() {
     val options = listOf(0) + AppPrefs.PLAYER_PERSISTENT_BOTTOM_PROGRESS_HEIGHT_OPTIONS.toList()
     val checked =
-        if (session.persistentBottomProgressEnabled) BiliClient.prefs.playerPersistentBottomProgressHeightDp else 0
+        if (session.persistentBottomProgressEnabled) session.persistentBottomProgressHeightDp else 0
     showSettingsChoiceDialog(
         title = "底部常驻进度条",
         options = options,
         checkedIndex = options.indexOf(checked).coerceAtLeast(0),
         label = { if (it == 0) "关" else "${it}dp" },
     ) { picked ->
-        applySessionSettingValue(
-            value = picked,
-            updateSession = { v -> copy(persistentBottomProgressEnabled = v > 0) },
-            syncToGlobal = { v ->
-                playerPersistentBottomProgressEnabled = v > 0
-                if (v > 0) playerPersistentBottomProgressHeightDp = v
-            },
-            afterApplied = { updatePersistentBottomProgressBarVisibility() },
-        )
+        applyPersistentBottomProgressSetting(picked)
     }
+}
+
+internal fun PlayerActivity.applyPersistentBottomProgressSetting(picked: Int) {
+    applySessionSettingValue(
+        value = picked,
+        updateSession = { v ->
+            copy(
+                persistentBottomProgressEnabled = v > 0,
+                persistentBottomProgressHeightDp = if (v > 0) v else persistentBottomProgressHeightDp,
+            )
+        },
+        syncToGlobal = { v ->
+            playerPersistentBottomProgressEnabled = v > 0
+            if (v > 0) playerPersistentBottomProgressHeightDp = v
+        },
+        afterApplied = {
+            PlayerUiMode.applyPersistentBottomProgressSizing(this, binding, session.persistentBottomProgressHeightDp)
+            updatePersistentBottomProgressBarVisibility()
+        },
+    )
 }
