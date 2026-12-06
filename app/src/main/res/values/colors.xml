@@ -24,6 +24,18 @@
     <color name="blbl_on_page_backdrop_classic">#FFF5FA</color>
     <color name="blbl_on_page_backdrop_secondary_classic">#DFC4D2</color>
 
+    <!-- MyMaskKing OLED / amber palettes; xmbl4399 blue is a separate preset. -->
+    <color name="blbl_bg_oled">#000000</color>
+    <color name="blbl_surface_oled">#080808</color>
+    <color name="blbl_accent_amber">#FFB300</color>
+    <color name="blbl_accent_amber_container">#33FFB300</color>
+    <color name="blbl_accent_amber_weak">#66FFB300</color>
+    <color name="blbl_accent_amber_pressed">#80FFB300</color>
+    <color name="blbl_accent_xmbl_blue">#00ADE8</color>
+    <color name="blbl_accent_xmbl_blue_container">#3300ADE8</color>
+    <color name="blbl_accent_xmbl_blue_weak">#6600ADE8</color>
+    <color name="blbl_accent_xmbl_blue_pressed">#8000ADE8</color>
+
     <!-- Focus highlight: white frame + subtle shadow/overlay. -->
     <color name="blbl_focus_white">#FFFFFF</color>
     <color name="blbl_focus_shadow">#66000000</color>

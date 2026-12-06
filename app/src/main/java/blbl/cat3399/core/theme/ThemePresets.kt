@@ -46,6 +46,17 @@ object ThemePresets {
                     overlayRes = R.style.ThemeOverlay_Blbl_Accent_Classic,
                 )
 
+            AppPrefs.THEME_PRESET_OLED_DARK ->
+                Spec(R.style.Theme_Blbl_Base_OledDark, R.style.ThemeOverlay_Blbl_Accent_Violet)
+            AppPrefs.THEME_PRESET_OCEAN_BLUE ->
+                Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_Blue)
+            AppPrefs.THEME_PRESET_DARK_PINK ->
+                Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_TvPink)
+            AppPrefs.THEME_PRESET_AMBER ->
+                Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_Amber)
+            AppPrefs.THEME_PRESET_XMBL_BLUE ->
+                Spec(R.style.Theme_Blbl_Base_Dark, R.style.ThemeOverlay_Blbl_Accent_XmblBlue)
+
             else ->
                 Spec(
                     baseThemeRes = R.style.Theme_Blbl_Base_Dark,
