@@ -69,6 +69,49 @@ class VideoCardActionTextTest {
     }
 
     @Test
+    fun gridMarginsTrackSpanChangesWithoutChangingVerticalMargins() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(context))
+        val density = context.resources.displayMetrics.density
+        val params = ViewGroup.MarginLayoutParams(200, 200).apply { setMargins(8, 11, 8, 13) }
+        binding.root.layoutParams = params
+        var columns = 3
+        VideoCardAdapter.Vh(
+            binding = binding,
+            fixedItemWidthDimenRes = null,
+            fixedItemMarginDimenRes = null,
+            onItemClick = { _, _, _ -> },
+            onItemLongClick = { _, _, _ -> false },
+            onOverlayActionClick = { _, _, _ -> },
+            onItemFocusLost = {},
+            onOverlayActionSelect = {},
+            isOverlayExpanded = { false },
+            subtitleTagEnabled = false,
+            showProgressLabels = false,
+            gridSpanCount = { columns },
+        )
+        fun layout(width: Int) {
+            binding.root.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+            )
+            binding.root.layout(0, 0, width, 200)
+        }
+        layout(200)
+        val margins = binding.root.layoutParams as ViewGroup.MarginLayoutParams
+        assertEquals((6 * density + 0.5f).toInt(), margins.leftMargin)
+        assertEquals(margins.leftMargin, margins.rightMargin)
+        assertEquals(11, margins.topMargin)
+        assertEquals(13, margins.bottomMargin)
+        columns = 6
+        layout(201)
+        assertEquals((3 * density + 0.5f).toInt(), margins.leftMargin)
+        assertEquals(margins.leftMargin, margins.rightMargin)
+        assertEquals(11, margins.topMargin)
+        assertEquals(13, margins.bottomMargin)
+    }
+
+    @Test
     fun iconsResizeAndRestoreWhenSlotsChangeSize() {
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
         val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(context))
@@ -102,9 +145,13 @@ class VideoCardActionTextTest {
         }
         val normal = context.resources.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size)
         val small = context.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
+        val medium = context.resources.getDimensionPixelSize(R.dimen.video_card_action_medium_icon_size)
         layout(240, 100)
         assertEquals(normal, binding.ivActionVideoDislike.layoutParams.width)
         assertEquals(normal, binding.ivAction8.layoutParams.width)
+        layout(150, 70)
+        assertEquals(medium, binding.ivActionVideoDislike.layoutParams.width)
+        assertEquals(medium, binding.ivAction8.layoutParams.width)
         layout(100, 50)
         assertEquals(small, binding.ivActionVideoDislike.layoutParams.width)
         assertEquals(small, binding.ivAction8.layoutParams.width)
@@ -113,14 +160,15 @@ class VideoCardActionTextTest {
         assertEquals(normal, binding.ivAction8.layoutParams.width)
     }
 
-    // 任一方向不足以放原尺寸就切 18dp；两方向都够时还原该格原尺寸。
+    // 优先原尺寸；原尺寸放不下时尝试 30dp，再使用 18dp，不把小于 30dp 的原图标放大。
     @Test
-    fun iconUsesSmallSizeWhenEitherSlotDimensionIsTooSmall() {
-        assertEquals(42, videoCardActionIconSize(42, 42, 42, 18))
-        assertEquals(18, videoCardActionIconSize(41, 42, 42, 18))
-        assertEquals(18, videoCardActionIconSize(42, 41, 42, 18))
-        assertEquals(29, videoCardActionIconSize(30, 29, 29, 18))
-        assertEquals(18, videoCardActionIconSize(18, 18, 29, 18))
+    fun iconUsesLargestAvailableTierWithoutUpscaling() {
+        assertEquals(42, videoCardActionIconSize(42, 42, 42, 30, 18))
+        assertEquals(30, videoCardActionIconSize(41, 42, 42, 30, 18))
+        assertEquals(30, videoCardActionIconSize(42, 30, 42, 30, 18))
+        assertEquals(18, videoCardActionIconSize(42, 29, 42, 30, 18))
+        assertEquals(29, videoCardActionIconSize(30, 29, 29, 30, 18))
+        assertEquals(18, videoCardActionIconSize(18, 18, 29, 30, 18))
     }
 
     @Test

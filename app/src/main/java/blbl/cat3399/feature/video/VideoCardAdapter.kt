@@ -13,6 +13,7 @@ import android.view.ViewGroup.MarginLayoutParams
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import blbl.cat3399.R
 import blbl.cat3399.core.image.ImageLoader
@@ -20,6 +21,7 @@ import blbl.cat3399.core.image.ImageUrl
 import blbl.cat3399.core.model.VideoCard
 import blbl.cat3399.core.prefs.VideoProgressStore
 import blbl.cat3399.core.ui.DpadItemKeyHandler
+import blbl.cat3399.core.ui.VideoCardGridLimits
 import blbl.cat3399.core.ui.cloneInUserScale
 import blbl.cat3399.core.ui.setDpadItemKeyHandler
 import blbl.cat3399.core.util.Format
@@ -49,8 +51,14 @@ internal fun videoCardActionLabels(binding: ItemVideoCardBinding): List<TextView
     )
 
 /** Smaller icons are selected from the actual slot dimensions, not the card position. */
-internal fun videoCardActionIconSize(slotWidth: Int, slotHeight: Int, normalSize: Int, smallSize: Int): Int =
-    if (slotWidth < normalSize || slotHeight < normalSize) smallSize else normalSize
+internal fun videoCardActionIconSize(slotWidth: Int, slotHeight: Int, normalSize: Int, mediumSize: Int, smallSize: Int): Int {
+    val available = minOf(slotWidth, slotHeight)
+    return when {
+        available >= normalSize -> normalSize
+        available >= mediumSize && mediumSize < normalSize -> mediumSize
+        else -> smallSize
+    }
+}
 
 class VideoCardAdapter(
     private val onClick: (VideoCard, Int) -> Unit,
@@ -204,6 +212,12 @@ class VideoCardAdapter(
             isOverlayExpanded = ::isOverlayExpanded,
             subtitleTagEnabled = subtitleTagEnabled,
             showProgressLabels = showProgressLabels,
+            gridSpanCount = {
+                (parent as? RecyclerView)?.layoutManager
+                    ?.let { it as? GridLayoutManager }
+                    ?.takeIf { it.orientation == RecyclerView.VERTICAL }
+                    ?.spanCount
+            },
         )
     }
 
@@ -386,6 +400,7 @@ class VideoCardAdapter(
         private val isOverlayExpanded: (VideoCard) -> Boolean,
         private val subtitleTagEnabled: Boolean,
         private val showProgressLabels: Boolean,
+        private val gridSpanCount: () -> Int? = { null },
     ) : RecyclerView.ViewHolder(binding.root) {
         private var pointerDownForLongClick: Boolean = false
 
@@ -420,7 +435,8 @@ class VideoCardAdapter(
             if (button.width <= 0 || button.height <= 0) return
             val icon = overlayIcons[index]
             val small = binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
-            val size = videoCardActionIconSize(button.width, button.height, normalIconSizes[index], small)
+            val medium = binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_medium_icon_size)
+            val size = videoCardActionIconSize(button.width, button.height, normalIconSizes[index], medium, small)
             val lp = icon.layoutParams
             if (lp.width != size || lp.height != size) {
                 lp.width = size
@@ -434,6 +450,7 @@ class VideoCardAdapter(
             overlayButtons.forEachIndexed { index, button ->
                 button.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateOverlayIconSize(index) }
             }
+            binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGridHorizontalMargin() }
         }
 
         fun bind(
@@ -576,7 +593,20 @@ class VideoCardAdapter(
             binding.tvDuration.isVisible = !isEpisodeStyleCard && watchProgressUi == null && item.durationSec > 0
         }
 
+        private fun applyGridHorizontalMargin() {
+            if (fixedItemWidthDimenRes != null || fixedItemMarginDimenRes != null) return
+            val columns = gridSpanCount()?.takeIf { it in 1..6 } ?: return
+            val marginDp = VideoCardGridLimits.cardHorizontalMarginDp(columns)
+            val marginPx = (marginDp * binding.root.resources.displayMetrics.density).roundToInt()
+            val lp = binding.root.layoutParams as? MarginLayoutParams ?: return
+            if (lp.leftMargin != marginPx || lp.rightMargin != marginPx) {
+                lp.setMargins(marginPx, lp.topMargin, marginPx, lp.bottomMargin)
+                binding.root.layoutParams = lp
+            }
+        }
+
         private fun applyFixedSizing() {
+            applyGridHorizontalMargin()
             if (fixedItemWidthDimenRes != null) {
                 val w =
                     binding.root.resources

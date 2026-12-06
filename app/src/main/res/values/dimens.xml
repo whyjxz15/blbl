@@ -45,6 +45,7 @@
     <dimen name="video_card_action_gap">2dp</dimen>
     <dimen name="video_card_action_row_gap">2dp</dimen>
     <dimen name="video_card_action_small_icon_size">18dp</dimen>
+    <dimen name="video_card_action_medium_icon_size">30dp</dimen>
     <dimen name="video_card_action_icon_video_dislike_size">42dp</dimen>
     <dimen name="video_card_action_icon_up_dislike_size">31dp</dimen>
     <dimen name="video_card_action_icon_up_size">29dp</dimen>
