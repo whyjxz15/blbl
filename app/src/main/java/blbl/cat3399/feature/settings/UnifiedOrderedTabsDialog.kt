@@ -14,6 +14,8 @@ import blbl.cat3399.core.ui.popup.PopupAction
 import blbl.cat3399.core.ui.popup.PopupActionRole
 import blbl.cat3399.core.ui.requestFocusAdapterPositionReliable
 
+internal fun canHideShownRow(shownCount: Int, minShown: Int): Boolean = shownCount > minShown
+
 /**
  * 85 号：六处「显示与排序」统一的弹窗列表，形态完全沿用蓝本「分类页显示与排序」
  * （SettingsInteractionHandler.showCategoryTabsManager）：
@@ -170,7 +172,7 @@ internal object UnifiedOrderedTabsDialog {
                 val row = rows.getOrNull(position) ?: return
                 val key = row.key
                 if (key in shownKeys) {
-                    if (shownKeys.size <= options.minShown - 1) {
+                    if (!canHideShownRow(shownKeys.size, options.minShown)) {
                         options.onToast("至少保留一个显示中的行")
                         return
                     }
