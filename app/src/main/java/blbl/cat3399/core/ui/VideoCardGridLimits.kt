@@ -1,6 +1,6 @@
 package blbl.cat3399.core.ui
 
-/** 首页显示侧栏时的保守估算：封面至少 90dp，给 18dp 图标两侧留空间。 */
+/** 首页显示侧栏时，按暂定菜单格尺寸计算可选列数。 */
 object VideoCardGridLimits {
     const val MIN_COVER_WIDTH_DP = 90f
     private const val SIDEBAR_WIDTH_DP = 77f
@@ -14,13 +14,13 @@ object VideoCardGridLimits {
 
     fun actionVerticalGapDp(columns: Int): Int = 14 - 2 * columns.coerceIn(1, 6)
 
-    /** 预留 18dp 图标以及每侧约 1dp 空隙，封面按 16:9 计算。 */
+    /** 暂按每格 36×32dp、封面 16:9 计算；文字和角标实际尺寸仍需验证。 */
     fun minCoverWidthDp(columns: Int): Float {
         val horizontal = actionHorizontalGapDp(columns)
         val vertical = actionVerticalGapDp(columns)
-        val widthForFourIcons = 4f * 20f + 5f * horizontal
-        val widthForTwoRows = (2f * 20f + 3f * vertical) * 16f / 9f
-        return maxOf(MIN_COVER_WIDTH_DP, widthForFourIcons, widthForTwoRows)
+        val widthForFourCells = 4f * 36f + 5f * horizontal
+        val widthForTwoRows = (2f * 32f + 3f * vertical) * 16f / 9f
+        return maxOf(MIN_COVER_WIDTH_DP, widthForFourCells, widthForTwoRows)
     }
 
     /** 返回设置弹窗可选的最大列数；可用宽度不足一列时返回 0。 */
