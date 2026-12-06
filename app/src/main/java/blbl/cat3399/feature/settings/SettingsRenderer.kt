@@ -552,6 +552,7 @@ class SettingsRenderer(
             "其他设置" ->
                 listOf(
                     SettingEntry(SettingId.PlayerRenderView, "渲染视图", SettingsText.renderViewText(prefs.playerRenderViewType), null),
+                    SettingEntry(SettingId.PlayerStyle, "播放器样式", SettingsText.playerStyleText(prefs.playerStyle), "HD 模式会在播放器右侧显示视频信息面板"),
                     SettingEntry(SettingId.PlayerRenderViewLive, "渲染视图（直播）", SettingsText.renderViewText(prefs.playerRenderViewTypeLive), null),
                     SettingEntry(SettingId.LiveFollowingOnlyLive, "关注页只看正在直播", if (prefs.liveFollowingOnlyLive) "开" else "关", "直播页「关注」标签页过滤没开播的主播"),
                     SettingEntry(SettingId.PlayerEngineKind, "播放器内核", SettingsText.playerEngineText(prefs.playerEngineKind), null),
