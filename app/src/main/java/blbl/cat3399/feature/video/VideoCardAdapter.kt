@@ -450,7 +450,7 @@ class VideoCardAdapter(
             overlayButtons.forEachIndexed { index, button ->
                 button.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateOverlayIconSize(index) }
             }
-            binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGridHorizontalMargin() }
+            binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGridSizing() }
         }
 
         fun bind(
@@ -593,20 +593,51 @@ class VideoCardAdapter(
             binding.tvDuration.isVisible = !isEpisodeStyleCard && watchProgressUi == null && item.durationSec > 0
         }
 
-        private fun applyGridHorizontalMargin() {
+        private fun applyGridSizing() {
             if (fixedItemWidthDimenRes != null || fixedItemMarginDimenRes != null) return
             val columns = gridSpanCount()?.takeIf { it in 1..6 } ?: return
-            val marginDp = VideoCardGridLimits.cardHorizontalMarginDp(columns)
-            val marginPx = (marginDp * binding.root.resources.displayMetrics.density).roundToInt()
-            val lp = binding.root.layoutParams as? MarginLayoutParams ?: return
-            if (lp.leftMargin != marginPx || lp.rightMargin != marginPx) {
-                lp.setMargins(marginPx, lp.topMargin, marginPx, lp.bottomMargin)
-                binding.root.layoutParams = lp
+            val density = binding.root.resources.displayMetrics.density
+            fun px(dp: Int) = (dp * density).roundToInt()
+
+            val marginPx = px(VideoCardGridLimits.cardHorizontalMarginDp(columns))
+            (binding.root.layoutParams as? MarginLayoutParams)?.let { lp ->
+                if (lp.leftMargin != marginPx || lp.rightMargin != marginPx) {
+                    lp.setMargins(marginPx, lp.topMargin, marginPx, lp.bottomMargin)
+                    binding.root.layoutParams = lp
+                }
+            }
+
+            val horizontal = px(VideoCardGridLimits.actionHorizontalGapDp(columns))
+            val vertical = px(VideoCardGridLimits.actionVerticalGapDp(columns))
+            (binding.llActions.layoutParams as? MarginLayoutParams)?.let { lp ->
+                if (lp.marginStart != horizontal || lp.marginEnd != horizontal ||
+                    lp.topMargin != vertical || lp.bottomMargin != vertical
+                ) {
+                    lp.setMargins(horizontal, vertical, horizontal, vertical)
+                    lp.marginStart = horizontal
+                    lp.marginEnd = horizontal
+                    binding.llActions.layoutParams = lp
+                }
+            }
+            (binding.llActionsRow2.layoutParams as? MarginLayoutParams)?.let { lp ->
+                if (lp.topMargin != vertical) {
+                    lp.topMargin = vertical
+                    binding.llActionsRow2.layoutParams = lp
+                }
+            }
+            overlayButtons.forEachIndexed { index, button ->
+                val desired = if (index == 0 || index == 4) 0 else horizontal
+                (button.layoutParams as? MarginLayoutParams)?.let { lp ->
+                    if (lp.marginStart != desired) {
+                        lp.marginStart = desired
+                        button.layoutParams = lp
+                    }
+                }
             }
         }
 
         private fun applyFixedSizing() {
-            applyGridHorizontalMargin()
+            applyGridSizing()
             if (fixedItemWidthDimenRes != null) {
                 val w =
                     binding.root.resources

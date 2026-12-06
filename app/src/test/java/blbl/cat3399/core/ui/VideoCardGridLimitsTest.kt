@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VideoCardGridLimitsTest {
-    // 侧栏及列表边距扣除后，每列要容纳 90dp 封面和两侧 9−列数 dp 的卡片外边距，
+    // 侧栏及列表边距扣除后，每列要容纳按菜单间距计算的封面和两侧 9−列数 dp 的卡片外边距，
     // 用户缩放改变侧栏、卡片和封面的大小，列表 padding 不随之改变。
     @Test
     fun choicesRequireEnoughRoomForEachCard() {
@@ -21,9 +21,26 @@ class VideoCardGridLimitsTest {
         assertEquals(listOf(8, 7, 6, 5, 4, 3), (1..6).map(VideoCardGridLimits::cardHorizontalMarginDp))
     }
 
+    // 每行 x 张时，横向间距为 7−x，纵向为两倍；计算门槛时预留 18dp 图标和周围空隙。
+    @Test
+    fun menuGapsAndMinimumCoverFitIcons() {
+        assertEquals(listOf(6, 5, 4, 3, 2, 1), (1..6).map(VideoCardGridLimits::actionHorizontalGapDp))
+        assertEquals(listOf(12, 10, 8, 6, 4, 2), (1..6).map(VideoCardGridLimits::actionVerticalGapDp))
+        for (columns in 1..6) {
+            val width = VideoCardGridLimits.minCoverWidthDp(columns)
+            val height = width * 9f / 16f
+            val horizontal = VideoCardGridLimits.actionHorizontalGapDp(columns)
+            val vertical = VideoCardGridLimits.actionVerticalGapDp(columns)
+            assertEquals(true, (width - 5 * horizontal) / 4f >= 19.999f)
+            assertEquals(true, (height - 3 * vertical) / 2f >= 19.999f)
+        }
+        assertEquals(90f, VideoCardGridLimits.minCoverWidthDp(6), 0.001f)
+        assertEquals(135.111f, VideoCardGridLimits.minCoverWidthDp(1), 0.001f)
+    }
+
     @Test
     fun userScaleAndInvalidInputsAreHandled() {
-        assertEquals(4, VideoCardGridLimits.maxColumns(640f, 1.2f))
+        assertEquals(3, VideoCardGridLimits.maxColumns(640f, 1.2f))
         assertEquals(0, VideoCardGridLimits.maxColumns(Float.NaN, 1f))
         assertEquals(0, VideoCardGridLimits.maxColumns(640f, 0f))
     }

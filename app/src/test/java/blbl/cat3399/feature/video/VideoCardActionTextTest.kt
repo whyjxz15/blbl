@@ -103,12 +103,23 @@ class VideoCardActionTextTest {
         assertEquals(margins.leftMargin, margins.rightMargin)
         assertEquals(11, margins.topMargin)
         assertEquals(13, margins.bottomMargin)
+        val menu = binding.llActions.layoutParams as ViewGroup.MarginLayoutParams
+        val row2 = binding.llActionsRow2.layoutParams as ViewGroup.MarginLayoutParams
+        val button2 = binding.btnActionUpDislike.layoutParams as ViewGroup.MarginLayoutParams
+        assertEquals((4 * density + 0.5f).toInt(), menu.marginStart)
+        assertEquals((8 * density + 0.5f).toInt(), menu.topMargin)
+        assertEquals(menu.topMargin, row2.topMargin)
+        assertEquals(menu.marginStart, button2.marginStart)
         columns = 6
         layout(201)
         assertEquals((3 * density + 0.5f).toInt(), margins.leftMargin)
         assertEquals(margins.leftMargin, margins.rightMargin)
         assertEquals(11, margins.topMargin)
         assertEquals(13, margins.bottomMargin)
+        assertEquals((density + 0.5f).toInt(), menu.marginStart)
+        assertEquals((2 * density + 0.5f).toInt(), menu.topMargin)
+        assertEquals(menu.topMargin, row2.topMargin)
+        assertEquals(menu.marginStart, button2.marginStart)
     }
 
     @Test
