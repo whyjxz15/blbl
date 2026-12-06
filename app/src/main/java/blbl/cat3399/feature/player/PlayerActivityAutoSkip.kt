@@ -618,18 +618,20 @@ internal fun resumeHistoryMatchesCurrentCid(
     }
 
 // playurl 指向另一集且不是用户明确选择分 P 时，查找同一视频中第一个匹配的 CID；
-// 空 BVID 也允许匹配，找不到或条件不满足则不切集。取消状态在外层和派发前另行检查。
+// 空 BVID 也允许匹配；少于两项、目标是当前索引或条件不满足时不切集。
+// 取消状态在外层和派发前另行检查，派发时重新核对目标。
 internal fun findAutoResumePartSwitchIndex(
     parts: List<PlayerPlaylistItem>,
     bvid: String,
     currentCid: Long,
     lastCid: Long?,
     startedFromList: PlayerVideoListKind?,
+    currentIndex: Int,
 ): Int? {
-    if (lastCid == null || lastCid == currentCid) return null
+    if (parts.size < 2 || lastCid == null || lastCid == currentCid) return null
     if (startedFromList != null && startedFromList != PlayerVideoListKind.RECOMMEND) return null
     return parts.indexOfFirst { it.cid == lastCid && (it.bvid.isBlank() || it.bvid == bvid) }
-        .takeIf { it >= 0 }
+        .takeIf { it >= 0 && it != currentIndex }
 }
 
 private fun PlayerActivity.consumeIntentResumeCandidate(cid: Long): ResumeCandidate? {
@@ -706,12 +708,14 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
         }
     } else {
         val targetCid = playStreamResume?.lastCid
-        val targetIdx = findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList)
+        val targetIdx = findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList, partsListIndex)
         if (targetIdx != null) {
             // PAGE/PARTS 是用户明确点选的集，不覆盖；切集后新流正常续播。
             AppLog.i(AUTO_RESUME_LOG_TAG, "auto switch to history part idx=$targetIdx cid=$targetCid bvid=$bvid")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress()) {
+                if (playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress() &&
+                    findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList, partsListIndex) == targetIdx
+                ) {
                     playPartsListIndex(targetIdx)
                 }
             }

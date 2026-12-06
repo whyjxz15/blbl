@@ -334,7 +334,7 @@ object SettingsText {
         val labels =
             buildList {
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CLEAR_PROGRESS)) add("清除观看进度")
-                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE)) add(if (isToView) "从稍后列表再看删除" else "删除")
+                if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE)) add(if (isToView) "从稍后再看列表删除" else "删除")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_WATCH_LATER)) add("添加到稍后再看")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CONTENT_DISLIKE)) add("我不想看这个内容")
                 if (enabled.contains(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_UP_DISLIKE)) add("UP主不感兴趣")

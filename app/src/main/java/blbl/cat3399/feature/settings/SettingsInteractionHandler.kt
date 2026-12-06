@@ -2714,7 +2714,7 @@ class SettingsInteractionHandler(
             add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_AI_SUMMARY to "AI总结")
             add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_1 to "频道1")
             add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_CHANNEL_2 to "频道2")
-            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE to if (isToView) "从稍后列表再看删除" else "删除")
+            add(blbl.cat3399.core.prefs.AppPrefs.CARD_ACTION_REMOVE to if (isToView) "从稍后再看列表删除" else "删除")
         }
         fun current() = if (isToView) prefs.toViewCardLongPressActions else prefs.listCardLongPressActions
         fun save(keys: List<String>) {
