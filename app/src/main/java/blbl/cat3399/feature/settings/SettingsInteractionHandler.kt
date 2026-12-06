@@ -1303,13 +1303,23 @@ class SettingsInteractionHandler(
                 val metrics = activity.resources.displayMetrics
                 val widthPx = activity.window.decorView.width.takeIf { it > 0 } ?: metrics.widthPixels
                 val maxColumns = VideoCardGridLimits.maxColumns(widthPx / metrics.density, UiScale.factor(activity))
-                val options = (1..maxColumns).map { it.toString() }
+                val options = (1..6).map { it.toString() }
                 AppPopup.singleChoice(
                     context = activity,
                     title = "每行卡片数量",
                     items = options,
                     checkedIndex = options.indexOf(SettingsText.gridSpanText(prefs.gridSpanCount)),
                     allowNoSelection = true,
+                    canPick = { _, selected ->
+                        val columns = selected.toInt()
+                        if (columns > maxColumns) {
+                            val minimumWidth = kotlin.math.ceil(VideoCardGridLimits.minCoverWidthDp(columns).toDouble()).toInt()
+                            AppToast.show(activity, "当前宽度不足：每张卡片封面至少需要 ${minimumWidth}dp")
+                            false
+                        } else {
+                            true
+                        }
+                    },
                 ) { _, selected ->
                     prefs.gridSpanCount = selected.toInt()
                     renderer.refreshSection(entry.id)

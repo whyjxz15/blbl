@@ -172,6 +172,7 @@ object AppPopup {
         onDismiss: (() -> Unit)? = null,
         onRestoreFocus: (() -> Boolean)? = null,
         allowNoSelection: Boolean = false,
+        canPick: (index: Int, label: String) -> Boolean = { _, _ -> true },
         onPicked: (index: Int, label: String) -> Unit,
     ): PopupHandle? {
         return runOnMainOrPost {
@@ -204,6 +205,7 @@ object AppPopup {
                 SingleChoiceAdapter(
                     items = items,
                     checkedIndex = safeChecked,
+                    canPick = { index -> canPick(index, items[index]) },
                     onPick = { index ->
                         val label = items.getOrNull(index).orEmpty()
                         onPicked(index, label)
@@ -544,9 +546,10 @@ object AppPopup {
         check(Looper.myLooper() == Looper.getMainLooper()) { "This API must be called on the main thread." }
     }
 
-    private class SingleChoiceAdapter(
+    internal class SingleChoiceAdapter(
         private val items: List<String>,
         private var checkedIndex: Int,
+        private val canPick: (index: Int) -> Boolean,
         private val onPick: (index: Int) -> Unit,
     ) : RecyclerView.Adapter<SingleChoiceAdapter.Vh>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Vh {
@@ -562,9 +565,11 @@ object AppPopup {
                 position = position,
                 itemCount = items.size,
                 onClick = {
-                    checkedIndex = position
-                    notifyDataSetChanged()
-                    onPick(position)
+                    if (canPick(position)) {
+                        checkedIndex = position
+                        notifyDataSetChanged()
+                        onPick(position)
+                    }
                 },
             )
         }
