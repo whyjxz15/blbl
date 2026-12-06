@@ -26,12 +26,14 @@ class SingleChoiceAdapterTest {
         val adapter = AppPopup.SingleChoiceAdapter(
             items = listOf("1", "2"),
             checkedIndex = 0,
+            isAvailable = { it == 0 || allow },
             canPick = { attempts++; allow },
             onPick = { picked = it },
         )
         assertEquals(2, adapter.itemCount)
         val holder = adapter.onCreateViewHolder(parent, 0)
         adapter.onBindViewHolder(holder, 1)
+        assertEquals(0.4f, holder.itemView.findViewById<View>(R.id.tv_label).alpha, 0.001f)
         holder.itemView.performClick()
         assertEquals(1, attempts)
         assertEquals(-1, picked)
@@ -41,6 +43,8 @@ class SingleChoiceAdapterTest {
         assertEquals(View.GONE, holder.itemView.findViewById<View>(R.id.tv_check).visibility)
 
         allow = true
+        adapter.onBindViewHolder(holder, 1)
+        assertEquals(1f, holder.itemView.findViewById<View>(R.id.tv_label).alpha, 0.001f)
         holder.itemView.performClick()
         assertEquals(2, attempts)
         assertEquals(1, picked)

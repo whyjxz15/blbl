@@ -1310,6 +1310,7 @@ class SettingsInteractionHandler(
                     items = options,
                     checkedIndex = options.indexOf(SettingsText.gridSpanText(prefs.gridSpanCount)),
                     allowNoSelection = true,
+                    isAvailable = { _, selected -> selected.toInt() <= maxColumns },
                     canPick = { _, selected ->
                         val columns = selected.toInt()
                         if (columns > maxColumns) {
@@ -1976,11 +1977,19 @@ class SettingsInteractionHandler(
 
             SettingId.PlayerEngineKind -> {
                 val options = listOf("ExoPlayer", "IjkPlayer")
-                showChoiceDialog(
+                AppPopup.singleChoice(
+                    context = activity,
                     title = "播放器内核",
                     items = options,
-                    current = SettingsText.playerEngineText(prefs.playerEngineKind),
-                ) { selected ->
+                    checkedIndex = options.indexOf(SettingsText.playerEngineText(prefs.playerEngineKind)),
+                    isAvailable = { _, label -> label != "IjkPlayer" || IjkPlayerPlugin.deviceAbi() != null },
+                    canPick = { _, label ->
+                        if (label == "IjkPlayer" && IjkPlayerPlugin.deviceAbi() == null) {
+                            AppToast.showLong(activity, "当前设备不支持 IjkPlayer（ABI=${Build.SUPPORTED_ABIS.joinToString()}）")
+                            false
+                        } else true
+                    },
+                ) { _, selected ->
                     val value =
                         when (selected) {
                             "IjkPlayer" -> blbl.cat3399.core.prefs.AppPrefs.PLAYER_ENGINE_IJK
@@ -1988,14 +1997,14 @@ class SettingsInteractionHandler(
                         }
                     if (prefs.playerEngineKind == value &&
                         (value != AppPrefs.PLAYER_ENGINE_IJK || IjkPlayerPlugin.status(activity) == IjkPlayerPlugin.InstallStatus.Installed)
-                    ) return@showChoiceDialog
+                    ) return@singleChoice
                     if (value == blbl.cat3399.core.prefs.AppPrefs.PLAYER_ENGINE_IJK) {
                         IjkPlayerPluginUi.ensureInstalled(activity) {
                             prefs.playerEngineKind = value
                             AppToast.show(activity, "播放器内核：$selected（下次播放生效）")
                             renderer.refreshSection(entry.id)
                         }
-                        return@showChoiceDialog
+                        return@singleChoice
                     }
 
                     prefs.playerEngineKind = value
@@ -2371,11 +2380,14 @@ class SettingsInteractionHandler(
                 label: String,
                 shown: Boolean,
                 adjustMode: Boolean,
+                restricted: Boolean,
                 onClick: () -> Unit,
                 onLongClick: () -> Unit,
                 onMoveKey: (delta: Int) -> Unit,
                 onNavigateKey: (delta: Int) -> Unit,
             ) {
+                tvLabel.alpha = if (restricted && !adjustMode) 0.4f else 1f
+                tvCheck.alpha = if (restricted && !adjustMode) 0.4f else 1f
                 tvLabel.text = if (shown) label else "$label（已隐藏）"
                 tvLabel.setTextColor(if (adjustMode) adjustTextColor else normalTextColor)
                 tvCheck.visibility = if (shown) View.VISIBLE else View.GONE
@@ -2438,6 +2450,7 @@ class SettingsInteractionHandler(
                     label = zone.title,
                     shown = keyOf(zone) in shownKeys,
                     adjustMode = adjustMode,
+                    restricted = keyOf(zone) in shownKeys && shownKeys.size <= 1,
                     onClick = {
                         if (adjustMode) {
                             onToast(hint)
@@ -2486,7 +2499,7 @@ class SettingsInteractionHandler(
                 } else {
                     shownKeys.add(key)
                 }
-                notifyItemChanged(position)
+                notifyItemRangeChanged(0, itemCount)
                 onPersistShown(zones.map(keyOf).filter { it in shownKeys })
             }
 

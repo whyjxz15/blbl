@@ -176,4 +176,5 @@ data class SettingEntry(
     val title: String,
     val value: String,
     val desc: String?,
+    val available: Boolean = true,
 )

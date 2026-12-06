@@ -58,6 +58,10 @@ class SettingsEntryAdapter(
     class Vh(private val binding: ItemSettingEntryBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SettingEntry, onClick: (SettingEntry) -> Unit) {
             binding.root.tag = item.id
+            val contentAlpha = if (item.available) 1f else 0.4f
+            binding.tvTitle.alpha = contentAlpha
+            binding.tvValue.alpha = contentAlpha
+            binding.tvDesc.alpha = contentAlpha
             binding.tvTitle.text = item.title
             if (item.value.isBlank()) {
                 binding.tvValue.visibility = android.view.View.GONE

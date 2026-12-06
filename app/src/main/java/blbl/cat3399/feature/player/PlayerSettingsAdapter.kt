@@ -16,6 +16,7 @@ class PlayerSettingsAdapter(
         val key: String,
         val title: String,
         val subtitle: String?,
+        val available: Boolean = true,
     ) {
         constructor(title: String, subtitle: String? = null) : this(key = title, title = title, subtitle = subtitle)
     }
@@ -71,6 +72,8 @@ class PlayerSettingsAdapter(
 
     class Vh(private val binding: ItemPlayerSettingBinding) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SettingItem, onClick: (SettingItem) -> Unit) {
+            binding.tvTitle.alpha = if (item.available) 1f else 0.4f
+            binding.tvSubtitle.alpha = if (item.available) 1f else 0.4f
             binding.tvTitle.text = item.title
             binding.tvSubtitle.text = item.subtitle.orEmpty()
             binding.tvSubtitle.visibility = if (item.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE

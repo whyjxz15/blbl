@@ -268,6 +268,7 @@ class VideoCardActionTextTest {
             VideoCardQuickActionId.TOO_MUCH, VideoCardQuickActionId.RECOMMENDED,
             VideoCardQuickActionId.INCOGNITO,
         )) {
+            assertTrue(isUnavailableVideoCardAction(id, card))
             controller.onActionSelected(card, 0, VideoCardQuickAction(id, null, "placeholder", "占位"))
         }
         assertTrue(!removed)

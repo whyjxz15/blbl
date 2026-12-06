@@ -645,7 +645,7 @@ class SettingsRenderer(
     private fun playerKernelEntry(): SettingEntry {
         return when (IjkPlayerPlugin.status(activity)) {
             IjkPlayerPlugin.InstallStatus.Unsupported ->
-                SettingEntry(SettingId.PlayerKernelCheck, "播放器内核检测", "不支持", null)
+                SettingEntry(SettingId.PlayerKernelCheck, "播放器内核检测", "不支持", null, available = false)
 
             IjkPlayerPlugin.InstallStatus.NotInstalled ->
                 SettingEntry(SettingId.PlayerKernelCheck, "播放器内核检测", "未安装", null)

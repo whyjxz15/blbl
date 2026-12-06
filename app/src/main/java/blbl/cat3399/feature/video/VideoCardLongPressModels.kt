@@ -71,6 +71,18 @@ enum class VideoCardQuickActionId {
     }
 }
 
+internal fun isUnavailableVideoCardAction(id: VideoCardQuickActionId, card: VideoCard): Boolean =
+    when (id) {
+        VideoCardQuickActionId.TOO_MUCH, VideoCardQuickActionId.RECOMMENDED,
+        VideoCardQuickActionId.INCOGNITO, VideoCardQuickActionId.AI_SUMMARY,
+        VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2 -> true
+        VideoCardQuickActionId.VISIT_UP, VideoCardQuickActionId.BLOCK_UP,
+        VideoCardQuickActionId.UP_DISLIKE -> (card.ownerMid ?: 0L) <= 0L
+        VideoCardQuickActionId.WATCH_LATER -> !card.hasVideoDetailIdentity()
+        VideoCardQuickActionId.CLEAR_PROGRESS -> card.bvid.isBlank()
+        else -> false
+    }
+
 data class VideoCardQuickAction(
     val id: VideoCardQuickActionId,
     /** 84 号：可为空 = 文字格（AI总结/频道1/频道2）。 */

@@ -733,6 +733,9 @@ class VideoCardAdapter(
                     label.text = videoCardActionText(action.id, action.textLabel)
                     label.isVisible = true
                 }
+                val unavailable = isUnavailableVideoCardAction(action.id, item)
+                icon.alpha = if (unavailable) 0.4f else 1f
+                label.alpha = if (unavailable) 0.4f else 1f
                 updateOverlayIconSize(index)
                 icon.contentDescription = action.contentDescription
                 button.isClickable = true

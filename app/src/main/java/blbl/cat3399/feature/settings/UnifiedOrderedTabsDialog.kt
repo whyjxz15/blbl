@@ -96,6 +96,9 @@ internal object UnifiedOrderedTabsDialog {
                 val row = rows.getOrNull(position) ?: return
                 if (normalTextColor == -1) normalTextColor = holder.tvLabel.currentTextColor
                 val shown = !options.allowToggle || row.key in shownKeys
+                val restricted = options.allowToggle && shown && shownKeys.size <= options.minShown && !adjustMode
+                holder.tvLabel.alpha = if (restricted) 0.4f else 1f
+                holder.tvCheck.alpha = if (restricted) 0.4f else 1f
                 holder.tvLabel.text = if (shown) row.label else "${row.label}（已隐藏）"
                 holder.tvLabel.setTextColor(if (adjustMode) holder.adjustTextColor else normalTextColor)
                 holder.tvCheck.visibility = if (shown) View.VISIBLE else View.GONE
@@ -180,7 +183,7 @@ internal object UnifiedOrderedTabsDialog {
                 } else {
                     shownKeys.add(key)
                 }
-                notifyItemChanged(position)
+                notifyItemRangeChanged(0, itemCount)
                 options.onSaveShown(rows.map { it.key }.filter { it in shownKeys })
             }
 

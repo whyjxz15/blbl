@@ -117,12 +117,12 @@ class VideoCardActionController(
             VideoCardQuickActionId.VISIT_UP -> visitUp(card)
             VideoCardQuickActionId.BLOCK_UP -> blockUp(card)
             VideoCardQuickActionId.AI_SUMMARY -> AppToast.show(context, context.getString(R.string.video_card_action_ai_summary_todo))
-            // 尚未实现的选项不能冒充其他反馈，也不能伪装成无痕播放。
-            VideoCardQuickActionId.TOO_MUCH,
-            VideoCardQuickActionId.RECOMMENDED,
-            VideoCardQuickActionId.INCOGNITO,
+            // 只说明功能尚未实现，不执行反馈或伪装成无痕播放。
+            VideoCardQuickActionId.TOO_MUCH -> AppToast.show(context, "此类内容过多功能尚未实现")
+            VideoCardQuickActionId.RECOMMENDED -> AppToast.show(context, "推荐过功能尚未实现")
+            VideoCardQuickActionId.INCOGNITO -> AppToast.show(context, "单视频无痕功能尚未实现")
             VideoCardQuickActionId.CHANNEL_1,
-            VideoCardQuickActionId.CHANNEL_2 -> Unit
+            VideoCardQuickActionId.CHANNEL_2 -> AppToast.show(context, "频道反馈功能尚未实现")
         }
     }
 

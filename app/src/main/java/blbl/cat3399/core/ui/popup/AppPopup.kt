@@ -172,6 +172,7 @@ object AppPopup {
         onDismiss: (() -> Unit)? = null,
         onRestoreFocus: (() -> Boolean)? = null,
         allowNoSelection: Boolean = false,
+        isAvailable: (index: Int, label: String) -> Boolean = { _, _ -> true },
         canPick: (index: Int, label: String) -> Boolean = { _, _ -> true },
         onPicked: (index: Int, label: String) -> Unit,
     ): PopupHandle? {
@@ -205,6 +206,7 @@ object AppPopup {
                 SingleChoiceAdapter(
                     items = items,
                     checkedIndex = safeChecked,
+                    isAvailable = { index -> isAvailable(index, items[index]) },
                     canPick = { index -> canPick(index, items[index]) },
                     onPick = { index ->
                         val label = items.getOrNull(index).orEmpty()
@@ -549,6 +551,7 @@ object AppPopup {
     internal class SingleChoiceAdapter(
         private val items: List<String>,
         private var checkedIndex: Int,
+        private val isAvailable: (index: Int) -> Boolean = { true },
         private val canPick: (index: Int) -> Boolean,
         private val onPick: (index: Int) -> Unit,
     ) : RecyclerView.Adapter<SingleChoiceAdapter.Vh>() {
@@ -562,6 +565,7 @@ object AppPopup {
             holder.bind(
                 label = label,
                 checked = position == checkedIndex,
+                available = isAvailable(position),
                 position = position,
                 itemCount = items.size,
                 onClick = {
@@ -580,7 +584,9 @@ object AppPopup {
             private val tvLabel: TextView = itemView.findViewById(R.id.tv_label)
             private val tvCheck: TextView = itemView.findViewById(R.id.tv_check)
 
-            fun bind(label: String, checked: Boolean, position: Int, itemCount: Int, onClick: () -> Unit) {
+            fun bind(label: String, checked: Boolean, available: Boolean, position: Int, itemCount: Int, onClick: () -> Unit) {
+                tvLabel.alpha = if (available) 1f else 0.4f
+                tvCheck.alpha = if (available) 1f else 0.4f
                 tvLabel.text = label
                 tvCheck.visibility = if (checked) View.VISIBLE else View.GONE
                 itemView.setOnClickListener { onClick() }
@@ -626,6 +632,7 @@ object AppPopup {
             holder.bind(
                 label = label,
                 checked = checked.getOrNull(position) == true,
+                restricted = checked.getOrNull(position) == true && checked.count { it } <= minCheckedCount,
                 position = position,
                 itemCount = items.size,
                 onToggle = {
@@ -635,7 +642,7 @@ object AppPopup {
                         return@bind
                     }
                     checked[position] = !checked[position]
-                    notifyItemChanged(position)
+                    notifyItemRangeChanged(0, itemCount)
                     onChanged?.invoke()
                 },
             )
@@ -649,7 +656,9 @@ object AppPopup {
             private val tvLabel: TextView = itemView.findViewById(R.id.tv_label)
             private val tvCheck: TextView = itemView.findViewById(R.id.tv_check)
 
-            fun bind(label: String, checked: Boolean, position: Int, itemCount: Int, onToggle: () -> Unit) {
+            fun bind(label: String, checked: Boolean, restricted: Boolean, position: Int, itemCount: Int, onToggle: () -> Unit) {
+                tvLabel.alpha = if (restricted) 0.4f else 1f
+                tvCheck.alpha = if (restricted) 0.4f else 1f
                 tvLabel.text = label
                 tvCheck.visibility = if (checked) View.VISIBLE else View.GONE
                 itemView.setOnClickListener { onToggle() }

@@ -1417,7 +1417,7 @@ class LivePlayerActivity : BaseActivity() {
 
     private fun showAudioBalanceDialog() {
         if (player !is ExoPlayerEngine) {
-            AppToast.show(this, "当前播放器内核不支持音量均衡")
+            AppToast.show(this, if (player == null) "播放器尚未就绪" else "当前播放器内核不支持音量均衡")
             return
         }
         val prefs = BiliClient.prefs
@@ -1479,7 +1479,7 @@ class LivePlayerActivity : BaseActivity() {
                         ),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DANMAKU_MENU, title = "弹幕设置", subtitle = ">"),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.SLEEP_TIMER, title = "定时关闭", subtitle = sleepTimerSubtitleText()),
-                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel),
+                        PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.AUDIO_BALANCE, title = "音量均衡", subtitle = balanceLabel, available = player is ExoPlayerEngine),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.PLAYER_ENGINE, title = "播放器内核", subtitle = engineLabel),
                         PlayerSettingsAdapter.SettingItem(key = LivePlayerSettingKeys.DEBUG_INFO, title = "调试信息", subtitle = if (session.debugEnabled) "开" else "关"),
                         PlayerSettingsAdapter.SettingItem(
@@ -1727,6 +1727,13 @@ class LivePlayerActivity : BaseActivity() {
             title = "播放器内核",
             items = items,
             checkedIndex = checked,
+            isAvailable = { index, _ -> index != 1 || IjkPlayerPlugin.deviceAbi() != null },
+            canPick = { index, _ ->
+                if (index == 1 && IjkPlayerPlugin.deviceAbi() == null) {
+                    AppToast.showLong(this, "当前设备不支持 IjkPlayer（ABI=${android.os.Build.SUPPORTED_ABIS.joinToString()}）")
+                    false
+                } else true
+            },
         ) { which, _ ->
             val picked = if (which == 1) PlayerEngineKind.IjkPlayer else PlayerEngineKind.ExoPlayer
             if (picked == currentKind) return@singleChoice

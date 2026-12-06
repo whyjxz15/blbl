@@ -24,6 +24,7 @@ import blbl.cat3399.feature.player.danmaku.DanmakuLaneDensity
 import blbl.cat3399.feature.player.danmaku.DanmakuSessionSettings
 import blbl.cat3399.feature.player.engine.BlblPlayerEngine
 import blbl.cat3399.feature.player.engine.ExoPlayerEngine
+import blbl.cat3399.feature.player.engine.IjkPlayerPlugin
 import blbl.cat3399.feature.player.engine.IjkPlayerPluginUi
 import blbl.cat3399.feature.player.engine.PlayerEngineKind
 import blbl.cat3399.feature.player.engine.QualitySelectResult
@@ -360,7 +361,10 @@ internal fun PlayerActivity.handleSettingsItemClick(item: PlayerSettingsAdapter.
         PlayerSettingKeys.PLAYBACK_MODE -> showPlaybackModeDialog()
         PlayerSettingKeys.HIGHLIGHTS -> showHighlightsDialog()
         PlayerSettingKeys.VIDEO_FILL_MODE -> showVideoFillModeDialog()
-        PlayerSettingKeys.SUBTITLE_MENU -> showSubtitleSettingsMenu()
+        PlayerSettingKeys.SUBTITLE_MENU -> {
+            if (player?.capabilities?.subtitlesSupported == true) showSubtitleSettingsMenu()
+            else AppToast.show(this, if (player == null) "播放器尚未就绪" else "当前播放器内核不支持字幕")
+        }
         PlayerSettingKeys.SUBTITLE_ENABLED -> {
             val exo = (player as? ExoPlayerEngine)?.exoPlayer
             if (exo == null) {
@@ -619,11 +623,11 @@ private fun PlayerActivity.buildRootSettingsItems(
         settingItem(PlayerSettingKeys.DPAD_UP_DOWN_SWAP, "遥控上下键互换", BiliClient.prefs.playerDpadUpDownSwapped.switchText()),
         currentHighlightPositions().size.takeIf { it > 0 }?.let { settingItem(PlayerSettingKeys.HIGHLIGHTS, "精彩时刻", "${it} 处") },
         settingItem(PlayerSettingKeys.VIDEO_FILL_MODE, "画面填充", session.videoFillMode.label),
-        subtitleSupported.takeIf { it }?.let { settingItem(PlayerSettingKeys.SUBTITLE_MENU, "字幕设置", ">") },
+        PlayerSettingsAdapter.SettingItem(PlayerSettingKeys.SUBTITLE_MENU, "字幕设置", ">", available = subtitleSupported),
         settingItem(PlayerSettingKeys.DANMAKU_MENU, "弹幕设置", ">"),
         settingItem(PlayerSettingKeys.SLEEP_TIMER, "定时关闭", sleepTimerSubtitle()),
         settingItem(PlayerSettingKeys.COMMENT_CARD_BACKDROP, "评论卡背景", commentCardBackdropSubtitle()),
-        settingItem(PlayerSettingKeys.AUDIO_BALANCE, "音量均衡", session.audioBalanceLevel.label),
+        PlayerSettingsAdapter.SettingItem(PlayerSettingKeys.AUDIO_BALANCE, "音量均衡", session.audioBalanceLevel.label, available = player is ExoPlayerEngine),
         settingItem(
             PlayerSettingKeys.PERSISTENT_BOTTOM_PROGRESS,
             "底部常驻进度条",
@@ -740,6 +744,13 @@ internal fun PlayerActivity.showPlayerEngineDialog() {
         title = "播放器内核",
         items = items,
         checkedIndex = checked,
+        isAvailable = { it != 1 || IjkPlayerPlugin.deviceAbi() != null },
+        canPick = {
+            if (it == 1 && IjkPlayerPlugin.deviceAbi() == null) {
+                AppToast.showLong(this, "当前设备不支持 IjkPlayer（ABI=${android.os.Build.SUPPORTED_ABIS.joinToString()}）")
+                false
+            } else true
+        },
     ) { which, _ ->
         val picked = if (which == 1) PlayerEngineKind.IjkPlayer else PlayerEngineKind.ExoPlayer
         if (picked == currentKind) return@showSettingsSingleChoiceDialog
@@ -790,6 +801,8 @@ private inline fun PlayerActivity.showSettingsSingleChoiceDialog(
     title: CharSequence,
     items: List<String>,
     checkedIndex: Int,
+    crossinline isAvailable: (index: Int) -> Boolean = { true },
+    crossinline canPick: (index: Int) -> Boolean = { true },
     crossinline onPicked: (index: Int, label: String) -> Unit,
 ) {
     val restoreFocusKey = currentSettingsFocusKey()
@@ -798,6 +811,8 @@ private inline fun PlayerActivity.showSettingsSingleChoiceDialog(
         title = title,
         items = items,
         checkedIndex = checkedIndex,
+        isAvailable = { index, _ -> isAvailable(index) },
+        canPick = { index, _ -> canPick(index) },
         onRestoreFocus = {
             val key = restoreFocusKey ?: return@singleChoice false
             restoreSettingsPanelFocusByKey(key)
@@ -951,7 +966,7 @@ internal fun PlayerActivity.applyVideoFillModeSetting(mode: VideoFillMode) {
 
 internal fun PlayerActivity.showAudioBalanceDialog() {
     if (player !is ExoPlayerEngine) {
-        AppToast.show(this, "当前播放器内核不支持音量均衡")
+        AppToast.show(this, if (player == null) "播放器尚未就绪" else "当前播放器内核不支持音量均衡")
         return
     }
     val options = AudioBalanceLevel.ordered
