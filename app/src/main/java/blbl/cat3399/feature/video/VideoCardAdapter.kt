@@ -644,6 +644,8 @@ class VideoCardAdapter(
                 return
             }
 
+            // 一行按钮时不为不存在的第二排预留空间。
+            binding.llActionsRow2.isVisible = overlayUi.actions.size > 4
             actionButtons.forEachIndexed { index, button ->
                 val action = overlayUi.actions.getOrNull(index)
                 button.isVisible = action != null

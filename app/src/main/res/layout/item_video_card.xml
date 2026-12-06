@@ -71,8 +71,10 @@
             <LinearLayout
                 android:id="@+id/ll_actions"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
                 android:layout_marginHorizontal="@dimen/video_card_action_group_margin_h"
+                android:layout_marginTop="@dimen/video_card_action_group_margin_h"
+                android:layout_marginBottom="@dimen/video_card_action_group_margin_h"
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:visibility="gone"
@@ -84,14 +86,15 @@
             <LinearLayout
                 android:id="@+id/ll_actions_row1"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <FrameLayout
                     android:id="@+id/btn_action_video_dislike"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
                     android:clickable="true"
@@ -119,7 +122,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_up_dislike"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
@@ -148,7 +151,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_up"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
@@ -177,7 +180,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_dismiss"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
@@ -207,15 +210,16 @@
             <LinearLayout
                 android:id="@+id/ll_actions_row2"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
                 android:layout_marginTop="@dimen/video_card_action_row_gap"
+                android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <FrameLayout
                     android:id="@+id/btn_action_5"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
                     android:clickable="true"
@@ -243,7 +247,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_6"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
@@ -272,7 +276,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_7"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"
@@ -301,7 +305,7 @@
                 <FrameLayout
                     android:id="@+id/btn_action_8"
                     android:layout_width="0dp"
-                    android:layout_height="@dimen/video_card_action_button_height"
+                    android:layout_height="match_parent"
                     android:layout_marginStart="@dimen/video_card_action_gap"
                     android:layout_weight="1"
                     android:background="@drawable/bg_video_card_action_button"

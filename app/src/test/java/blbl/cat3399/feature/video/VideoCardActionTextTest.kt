@@ -6,6 +6,7 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.SuperscriptSpan
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import blbl.cat3399.R
 import blbl.cat3399.core.model.VideoCard
@@ -39,6 +40,32 @@ class VideoCardActionTextTest {
         assertEquals(expectedIds, videoCardActionLabels(binding).map { it.id })
         val secondRow = binding.llActionsRow2.layoutParams as ViewGroup.MarginLayoutParams
         assertEquals(context.resources.getDimensionPixelSize(R.dimen.video_card_action_row_gap), secondRow.topMargin)
+    }
+
+    @Test
+    fun actionRowsShareAvailableHeightAroundFixedGap() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val binding = ItemVideoCardBinding.inflate(LayoutInflater.from(context))
+        binding.llActions.visibility = View.VISIBLE
+        binding.llActionsRow2.visibility = View.VISIBLE
+        for (index in 0 until binding.llActionsRow2.childCount) {
+            binding.llActionsRow2.getChildAt(index).visibility = View.VISIBLE
+        }
+        val density = context.resources.displayMetrics.density
+        val width = (240 * density).toInt()
+        val height = (100 * density).toInt()
+        binding.llActions.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        binding.llActions.layout(0, 0, width, height)
+        val row1 = binding.llActionsRow1
+        val row2 = binding.llActionsRow2
+        val gap = context.resources.getDimensionPixelSize(R.dimen.video_card_action_row_gap)
+        assertEquals(gap, row2.top - row1.bottom)
+        assertTrue(kotlin.math.abs(row1.height - row2.height) <= 1)
+        assertEquals(row1.height, row1.getChildAt(0).height)
+        assertEquals(row2.height, row2.getChildAt(0).height)
     }
 
     @Test
