@@ -1,0 +1,123 @@
+# Other manually dispatched workflows use the same scheduler and upload the
+# four installable APKs to the caller's Actions run when a package is due.
+name: Scheduled test packages
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  scheduled-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Determine package schedule
+        id: schedule
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_REQUESTED: 'false'
+        run: python3 .github/scripts/package_schedule.py
+      - name: Set shared version
+        if: ${{ steps.schedule.outputs.package == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/actions_version.py
+      - uses: actions/setup-java@v5
+        if: ${{ steps.schedule.outputs.package == 'true' }}
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Grant execute permission for gradlew
+        if: ${{ steps.schedule.outputs.package == 'true' }}
+        run: chmod +x ./gradlew
+      - name: Prepare signing key
+        id: signing
+        if: ${{ steps.schedule.outputs.package == 'true' }}
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          # 复制粘贴时多带的空格、换行一律去掉（密钥是 base64，密码只有字母和数字，本来就不含空白）
+          SIGNING_STORE_PASSWORD="$(printf '%s' "$SIGNING_STORE_PASSWORD" | tr -d ' \t\r\n')"
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ]; then
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/signing.p12"
+            if ! keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/signing.p12" -storepass "$SIGNING_STORE_PASSWORD" -alias blbl > /dev/null 2>&1; then
+              echo "::error::签名密钥打不开：检查 secrets 里的 SIGNING_KEYSTORE_BASE64 是否完整、SIGNING_STORE_PASSWORD 是否正确"
+              exit 1
+            fi
+            keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/signing.p12" -storepass "$SIGNING_STORE_PASSWORD" -alias blbl | grep -E "SHA256:" || true
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+            echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build debug and release APK
+        id: build
+        if: ${{ steps.schedule.outputs.package == 'true' && steps.signing.outputs.has_key == 'true' }}
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" 2>&1 | tee build.log
+
+      - name: Build clone APK and collect all APKs
+        id: package
+        if: ${{ steps.build.outcome == 'success' && steps.signing.outputs.has_key == 'true' && steps.schedule.outputs.package == 'true' }}
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.signing.outputs.has_key }}" != "true" ]; then
+            echo "error: 缺少签名密钥：仓库 Actions secrets 里没有 SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD，不能出包" | tee package.log
+            exit 1
+          fi
+          mkdir -p out mapping
+          cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-debug.apk"
+          cp app/build/outputs/mapping/release/mapping.txt mapping/mapping-release.txt 2>/dev/null || true
+          ./gradlew assembleDebug assembleRelease -PcloneBuild=true -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" 2>&1 | tee package.log
+          cp app/build/outputs/apk/release/app-release.apk "out/blbl-${VERSION_NAME}-clone-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/blbl-${VERSION_NAME}-clone-debug.apk"
+          cp app/build/outputs/mapping/release/mapping.txt mapping/mapping-clone-release.txt 2>/dev/null || true
+          # 按最低支持的安卓 5.0（API 21）核对签名：安卓 7 以下只认 v1 签名，缺了会装不上
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          for apk in out/*.apk; do
+            echo "== $apk" | tee -a package.log
+            "$apksigner" verify --min-sdk-version 21 --verbose --print-certs "$apk" 2>&1 | grep -E "Verified using|Signer #1 certificate SHA-256|DOES NOT VERIFY|ERROR" | tee -a package.log
+            "$apksigner" verify --min-sdk-version 21 "$apk"
+          done
+          ls -l out
+
+      - name: Upload release APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/blbl-${{ env.VERSION_NAME }}-release.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload debug APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/blbl-${{ env.VERSION_NAME }}-debug.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload clone release APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/blbl-${{ env.VERSION_NAME }}-clone-release.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload clone debug APK
+        if: ${{ steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/blbl-${{ env.VERSION_NAME }}-clone-debug.apk
+          archive: false
+          if-no-files-found: error
+

@@ -12,6 +12,7 @@ on:
         default: ""
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -129,3 +130,7 @@ jobs:
             fi
           fi
           gh release upload "$RELEASE_TAG" "$DOWNLOAD_APK" "$DOWNLOAD_MAPPING" --clobber
+
+  scheduled-test-package:
+    uses: ./.github/workflows/scheduled-test-package.yml
+    secrets: inherit

@@ -9,7 +9,7 @@ name: 编译和单元测试
 # - [发布]：正式版。和 [出包] 一样出 4 个包，测试全部通过后，在本仓库 Releases 发正式版（不标测试版），
 #   附带 4 种 ABI 的 IjkPlayer 插件压缩包和版本清单 releases.json。说明文字取这次提交说明第一行以下的内容。
 #
-# 版本号：0.1.29-merge.运行编号（基于上游 0.1.29 合并；运行编号每次加 1，新包能覆盖旧包）。
+# 版本号：0.1.29-merge.统一 Actions 编号（基于上游 0.1.29 合并，跨工作流递增，新包能覆盖旧包）。
 # 文件名：blbl-<版本号>-[clone-]<release|debug>.apk，和 App 内检查更新认的一致（ApkUpdater.apkAssetNameFor）。
 
 on:
@@ -31,10 +31,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     env:
-      VERSION_NAME: 0.1.29-merge.${{ github.run_number }}
-      VERSION_CODE: ${{ github.run_number }}
       PUBLISH: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[发布]') }}
-      PACKAGE_REQUESTED: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '[出包]') || contains(github.event.head_commit.message, '[发布]')) }}
+      PACKAGE_REQUESTED: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[出包]') || contains(github.event.head_commit.message, '[发布]'))) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -43,6 +41,11 @@ jobs:
           distribution: "temurin"
           java-version: "17"
           cache: "gradle"
+
+      - name: Set shared version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/actions_version.py
 
       - name: Test package schedule
         run: python3 -m unittest discover -s .github/scripts/tests -v

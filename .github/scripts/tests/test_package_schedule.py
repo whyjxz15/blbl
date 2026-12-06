@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import tempfile
+import os
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('package_schedule', Path(__file__).resolve().parents[1] / 'package_schedule.py')
@@ -44,6 +46,23 @@ class PackageScheduleTest(unittest.TestCase):
         ci = {'path': '.github/workflows/ci.yml', 'event': 'workflow_dispatch'}
         self.assertFalse(schedule.package_attempted(unrelated, []))
         self.assertTrue(schedule.package_attempted(ci, []))
+
+    def test_reusable_manual_workflow_only_forces_when_caller_requests_it(self):
+        # A manual legacy workflow is counted but is not itself a forced package.
+        # The main CI explicitly sets PACKAGE_REQUESTED for its manual dispatch.
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'output'
+            env = {'GITHUB_REPOSITORY': 'owner/repo', 'GITHUB_REF_NAME': 'branch',
+                   'GITHUB_RUN_ID': '100', 'GITHUB_OUTPUT': str(output),
+                   'GITHUB_EVENT_NAME': 'workflow_dispatch', 'PACKAGE_REQUESTED': 'false'}
+            with patch.dict(os.environ, env, clear=True), patch.object(schedule, 'previous_runs', return_value=[]):
+                schedule.main()
+            self.assertEqual('package=false\n', output.read_text())
+            output.write_text('')
+            env['PACKAGE_REQUESTED'] = 'true'
+            with patch.dict(os.environ, env, clear=True):
+                schedule.main()
+            self.assertEqual('package=true\n', output.read_text())
 
     def test_jobs_paginate_and_api_errors_propagate(self):
         first = [{'id': i} for i in range(100)]

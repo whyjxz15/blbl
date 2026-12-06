@@ -634,6 +634,15 @@ internal fun findAutoResumePartSwitchIndex(
         .takeIf { it >= 0 && it != currentIndex }
 }
 
+// 派发后再读取状态，避免等待主线程期间取消、切换播放或列表变化后仍切集。
+internal fun postAutoResumePartSwitch(
+    post: (() -> Unit) -> Unit,
+    canSwitch: () -> Boolean,
+    switchPart: () -> Unit,
+) {
+    post { if (canSwitch()) switchPart() }
+}
+
 private fun PlayerActivity.consumeIntentResumeCandidate(cid: Long): ResumeCandidate? {
     val candidate = pendingIntentResumeCandidate
     val expectedCid = pendingIntentResumeCid
@@ -712,13 +721,14 @@ internal suspend fun PlayerActivity.resolveInitialAutoResume(
         if (targetIdx != null) {
             // PAGE/PARTS 是用户明确点选的集，不覆盖；切集后新流正常续播。
             AppLog.i(AUTO_RESUME_LOG_TAG, "auto switch to history part idx=$targetIdx cid=$targetCid bvid=$bvid")
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress() &&
-                    findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList, partsListIndex) == targetIdx
-                ) {
-                    playPartsListIndex(targetIdx)
-                }
-            }
+            postAutoResumePartSwitch(
+                post = { action -> android.os.Handler(android.os.Looper.getMainLooper()).post { action() } },
+                canSwitch = {
+                    playbackToken == autoResumeToken && !autoResumeCancelledByUser && !isPlayerTeardownInProgress() &&
+                        findAutoResumePartSwitchIndex(partsListItems, bvid, cid, targetCid, startedFromList, partsListIndex) == targetIdx
+                },
+                switchPart = { playPartsListIndex(targetIdx) },
+            )
             return null
         }
     }

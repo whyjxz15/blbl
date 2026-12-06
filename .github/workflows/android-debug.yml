@@ -12,6 +12,7 @@ on:
         default: ""
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -96,3 +97,7 @@ jobs:
             fi
           fi
           gh release upload "$RELEASE_TAG" "app/build/outputs/apk/debug/app-debug.apk#blbl-android-${VERSION_NAME}-debug.apk" --clobber
+
+  scheduled-test-package:
+    uses: ./.github/workflows/scheduled-test-package.yml
+    secrets: inherit

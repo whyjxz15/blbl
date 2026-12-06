@@ -78,9 +78,8 @@ def run_jobs(repo, run_id):
 
 
 def main():
-    event = os.environ['GITHUB_EVENT_NAME']
     forced = os.environ.get('PACKAGE_REQUESTED') == 'true'
-    if event == 'workflow_dispatch' or forced:
+    if forced:
         due = True
     else:
         repo = os.environ['GITHUB_REPOSITORY']

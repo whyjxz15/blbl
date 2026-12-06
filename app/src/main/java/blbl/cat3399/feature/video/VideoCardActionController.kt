@@ -10,6 +10,7 @@ import blbl.cat3399.core.net.BiliClient
 import blbl.cat3399.core.ui.AppToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +45,10 @@ class VideoCardActionController(
     private val onCardRemoved: (String) -> Unit = {},
     private val onWatchProgressCleared: (String) -> Unit = {},
     private val longPressActionProvider: () -> String = { BiliClient.prefs.videoCardLongPressAction },
+    private val videoFeedback: suspend (VideoCard) -> Unit = { BiliApi.videoFeedbackDislike(it) },
+    private val upFeedback: suspend (VideoCard) -> Unit = { BiliApi.videoFeedbackUpDislike(it) },
+    private val feedbackDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val feedbackMessage: (CharSequence) -> Unit = { AppToast.show(context, it) },
 ) : VideoCardActionDelegate {
     private val inFlightActionKeys = HashSet<String>()
 
@@ -191,14 +196,14 @@ class VideoCardActionController(
         if (!markInFlight(actionKey)) return
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { BiliApi.videoFeedbackDislike(card) }
+                withContext(feedbackDispatcher) { videoFeedback(card) }
                 VideoCardVisibilityFilter.hide(stableKey)
                 onCardRemoved(stableKey)
-                AppToast.show(context, context.getString(R.string.video_card_action_video_dislike_done))
+                feedbackMessage(context.getString(R.string.video_card_action_video_dislike_done))
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.w("VideoCardAction", "video dislike failed stableKey=$stableKey", t)
-                AppToast.show(context, errorMessage(t))
+                feedbackMessage(errorMessage(t))
             } finally {
                 clearInFlight(actionKey)
             }
@@ -218,14 +223,14 @@ class VideoCardActionController(
         if (!markInFlight(actionKey)) return
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { BiliApi.videoFeedbackUpDislike(card) }
+                withContext(feedbackDispatcher) { upFeedback(card) }
                 VideoCardVisibilityFilter.hide(stableKey)
                 onCardRemoved(stableKey)
-                AppToast.show(context, context.getString(R.string.video_card_action_up_dislike_done))
+                feedbackMessage(context.getString(R.string.video_card_action_up_dislike_done))
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 AppLog.w("VideoCardAction", "up dislike failed mid=$upMid stableKey=$stableKey", t)
-                AppToast.show(context, errorMessage(t))
+                feedbackMessage(errorMessage(t))
             } finally {
                 clearInFlight(actionKey)
             }

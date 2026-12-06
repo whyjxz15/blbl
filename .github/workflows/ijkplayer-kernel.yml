@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -250,3 +251,7 @@ jobs:
 
             echo "| ${abi} | \`${actual_hash}\` | [download](${url}) |" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  scheduled-test-package:
+    uses: ./.github/workflows/scheduled-test-package.yml
+    secrets: inherit
