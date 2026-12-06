@@ -43,6 +43,7 @@
     <dimen name="video_card_action_button_height">56dp</dimen>
     <dimen name="video_card_action_group_margin_h">8dp</dimen>
     <dimen name="video_card_action_gap">7dp</dimen>
+    <dimen name="video_card_action_row_gap">12dp</dimen>
     <dimen name="video_card_action_icon_video_dislike_size">42dp</dimen>
     <dimen name="video_card_action_icon_up_dislike_size">31dp</dimen>
     <dimen name="video_card_action_icon_up_size">29dp</dimen>

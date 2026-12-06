@@ -208,7 +208,7 @@
                 android:id="@+id/ll_actions_row2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/video_card_action_gap"
+                android:layout_marginTop="@dimen/video_card_action_row_gap"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 

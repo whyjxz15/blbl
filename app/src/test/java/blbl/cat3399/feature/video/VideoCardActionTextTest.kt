@@ -6,6 +6,7 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.SuperscriptSpan
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import blbl.cat3399.R
 import blbl.cat3399.core.model.VideoCard
 import blbl.cat3399.databinding.ItemVideoCardBinding
@@ -36,6 +37,8 @@ class VideoCardActionTextTest {
             R.id.tv_action_5, R.id.tv_action_6, R.id.tv_action_7, R.id.tv_action_8,
         )
         assertEquals(expectedIds, videoCardActionLabels(binding).map { it.id })
+        val secondRow = binding.llActionsRow2.layoutParams as ViewGroup.MarginLayoutParams
+        assertEquals(context.resources.getDimensionPixelSize(R.dimen.video_card_action_row_gap), secondRow.topMargin)
     }
 
     @Test
