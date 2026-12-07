@@ -242,7 +242,7 @@
 - 长按菜单图标统一按 42、30、18dp 三档自适应，所有位置与三种菜单使用相同规则；具体见按功能清单 84 号。
 - bnbn 圆圈叉：`app/src/main/res/drawable/ic_video_card_not_interested.xml`，暂时保留、应用中不引用；用户选用 PiliPlus 的 MDI `thumb-down-outline` 替换「我不想看这个内容」。对应按功能清单 84 号。
 
-- AI 总结图标：用户选定 PiliPlus `ai_circle`，字形来源及许可未核清，暂不复制；用户已确认移除自绘图标，文字暂占位。详见按功能清单待定事项。
+- AI 总结图标：按用户要求直接使用 PiliPlus `ai_circle` 字形，提取为 `ic_piliplus_ai_circle.xml` 并接入；原自绘资源已删除。字形具体作者及单独许可未查明，用户要求停止追查；AI 总结功能仍搁置，设备显示待验证。详见按功能清单待定事项。
 
 ## 参照项目：PiliPlus §
 

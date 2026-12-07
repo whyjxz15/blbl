@@ -210,7 +210,7 @@
 
 按讨论顺序排列。新发现的问题直接插进来讨论，不往后放。
 
-- AI 总结图标：用户决定用 PiliPlus 的 `CustomIcons.ai_circle` 并删除我方自绘图标；该字形在来源提交 `c4847caa27c9cf053273c14055b12b4e85e263e2` 引入，使用 `custom_icon.ttf` 的 U+E800。字形原作者与授权尚未查明：PiliPlus 根许可证为 GPL-3.0，字体元数据仅指向 Fontello/FlutterIcon 原作者，不能由此确认具体字形的权利归属。在来源与许可确认前不复制字形；用户已确认删除自绘资源，暂以文字占位，AI 总结功能仍搁置。
+- AI 总结图标：用户决定用 PiliPlus 的 `CustomIcons.ai_circle` 并删除我方自绘图标；该字形在来源提交 `c4847caa27c9cf053273c14055b12b4e85e263e2` 引入，使用 `custom_icon.ttf` 的 U+E800。字形原作者与授权尚未查明：PiliPlus 根许可证为 GPL-3.0，字体元数据仅指向 Fontello/FlutterIcon 原作者，不能由此确认具体字形的权利归属。进一步核查：`81118bfbf5fcc7f24090fdcabdecdd68c3c93410` 将字体拆为 `bili_icon.ttf` 和 `custom_icon.ttf`，`ai_circle` 留在后者；以 fontTools 对比引入时、拆分后和参考 HEAD 三版字形的绘制指令，轮廓一致，但拆分本身不能证明原作者或授权。引入提交无相关关联 PR 或评论提供来源说明。用户现明确要求停止追查并直接使用：已将该字形轮廓转换为 `ic_piliplus_ai_circle.xml` 并接入 AI 总结按钮，自绘资源已删除；作者和单独许可仍未查明，AI 总结功能仍搁置，设备显示待验证。相关测试：`VideoCardActionTextTest.iconCaptionsAndDrawablesAreDistinct` 验证图标映射及频道文字格；原有三档尺寸测试覆盖统一缩放。
 - Actions 计数：用户要求每次运行计数，重跑此前被漏算。正在改为按每次 attempt 起始时间计数，实际跨工作流及只重跑失败任务的行为仍须验证。
 
 - MyMaskKing 63 号主题：用户决定在原八种基础上加入 `c005f378` 的霓虹撞色、苍青渐变、黑金，现已实现，保留原有主题和默认紫色。三款各自配色、焦点样式及苍青渐变背景随功能适配；本仓 `colorBackground` 保留颜色类型，苍青渐变用于页面背景，内容区沿来源使用主题表面色。来源同提交改动原有默认、深海蓝、暗夜粉、琥珀黄、小电视粉的渐变背景；更早 `f7b14815` 把全部主题改为深色并调整分类页遥控焦点，`86dd6ecd` 调整所有旧主题配色；启动器别名也有来源差异。这些涉及旧主题或独立行为，未随新增三款更改，仍待讨论。

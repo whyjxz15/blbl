@@ -376,7 +376,7 @@ class VideoCardActionController(
 
 /**
  * 84 号：11 候选 → 八格动作。标签/描述用自己的措辞；图标：已有 4 个 + MDI 5 个
- * （merge-plan/assets-84 底稿，Apache-2.0）；AI总结/频道1/频道2 = 文字格（iconResId=null）。
+ * （merge-plan/assets-84 底稿，Apache-2.0）；AI总结用 PiliPlus 字形，频道1/频道2 为文字格。
  */
 internal object VideoCardMenuActions {
     fun build(
@@ -460,7 +460,7 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_ai_summary),
-                    iconResId = null, // 等待确认 PiliPlus ai_circle 的字形来源及许可。
+                    iconResId = R.drawable.ic_piliplus_ai_circle,
                     contentDescription = context.getString(R.string.video_card_action_ai_summary),
                 )
             VideoCardMenuActionId.CHANNEL_1 ->
