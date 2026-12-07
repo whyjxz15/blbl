@@ -210,6 +210,7 @@
 
 按讨论顺序排列。新发现的问题直接插进来讨论，不往后放。
 
+- `v0.1.29-merge.60` Release 说明漏列同期合入项：`2026-12-07` 建档 `device-verification.md` 时发现，该版 GitHub Release 正文只列了 `y3881811` 和 5 条本仓库新增，漏列了同期已入库且写入 `CHANGELOG.md` 的 `xiangagou163`、`Adonis511`、`hanjintao1996`、`sdy-17`、`juning98`、`PiliPlus` 空降助手补全、`87` 号 4K 超清画质档及多项本仓库新增（已在 `device-verification.md` 中单列补齐防漏验；是否回补线上 `.60` Release 正文待定）。
 - AI 总结图标：用户决定用 PiliPlus 的 `CustomIcons.ai_circle` 并删除我方自绘图标；该字形在来源提交 `c4847caa27c9cf053273c14055b12b4e85e263e2` 引入，使用 `custom_icon.ttf` 的 U+E800。字形原作者与授权尚未查明：PiliPlus 根许可证为 GPL-3.0，字体元数据仅指向 Fontello/FlutterIcon 原作者，不能由此确认具体字形的权利归属。进一步核查：`81118bfbf5fcc7f24090fdcabdecdd68c3c93410` 将字体拆为 `bili_icon.ttf` 和 `custom_icon.ttf`，`ai_circle` 留在后者；以 fontTools 对比引入时、拆分后和参考 HEAD 三版字形的绘制指令，轮廓一致，但拆分本身不能证明原作者或授权。引入提交无相关关联 PR 或评论提供来源说明。用户现明确要求停止追查并直接使用：已将该字形轮廓转换为 `ic_piliplus_ai_circle.xml` 并接入 AI 总结按钮（`ff95591`），自绘资源已删除，CI `47751244022` 通过；作者和单独许可仍未查明，AI 总结功能仍搁置，设备显示待验证。相关测试：`VideoCardActionTextTest.iconCaptionsAndDrawablesAreDistinct` 验证图标映射及频道文字格；原有三档尺寸测试覆盖统一缩放。
 - Actions 计数：用户要求每次运行计数，重跑此前被漏算。`.github/scripts/package_schedule.py` 已改为按每次 attempt 起始时间计数，但 `.github/scripts/actions_version.py` 仍按 run ID 分配版本号；实际跨工作流及只重跑失败任务的行为仍须验证。
 
