@@ -86,7 +86,7 @@ internal fun isUnavailableVideoCardAction(id: VideoCardQuickActionId, card: Vide
 
 data class VideoCardQuickAction(
     val id: VideoCardQuickActionId,
-    /** 84 号：可为空 = 文字格（AI总结/频道1/频道2）。 */
+    /** 84 号：可为空 = 文字格（频道1/频道2；AI总结已改用 ic_piliplus_ai_circle 图标）。 */
     @DrawableRes val iconResId: Int?,
     val contentDescription: CharSequence,
     /** 84 号：文字格显示的文案；图标格为空。 */
@@ -154,7 +154,7 @@ internal fun VideoCard.hasVideoDetailIdentity(): Boolean =
 
 /**
  * 84 号：长按菜单 2×4 八格的候选动作（11 个，与 prefs 的 CARD_ACTION_* 一一对应）。
- * AI总结暂以文字显示，待核实 PiliPlus 字形来源及许可；频道1/频道2 是文字格。
+ * AI总结使用 PiliPlus 圆圈 AI 图标（ic_piliplus_ai_circle）；频道1/频道2 是文字格。
  */
 enum class VideoCardMenuActionId(val prefKey: String) {
     WATCH_LATER(AppPrefs.CARD_ACTION_WATCH_LATER),
