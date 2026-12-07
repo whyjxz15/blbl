@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | [y3881811-oss/blbl-new](https://github.com/y3881811-oss/blbl-new) | main | 无共同历史 | — | 手动 † | 18 |
 | [bswy311/blbl](https://github.com/bswy311/blbl) | main | `cd09bd9` | 4 | cherry-pick | 9 |
-| [inertia922/bnbn](https://github.com/inertia922/bnbn) | **peanut-optimize** | `d6c5f3f` | 42 ‡ | cherry-pick | 8 |
+| [inertia922/bnbn](https://github.com/inertia922/bnbn) | **peanut-optimize** | `d6c5f3f` | 42 ‡ | cherry-pick | 8（另拆出搭车 12） |
 | [zzz7271/blbl](https://github.com/zzz7271/blbl) | main | `cd09bd9` | 4 | cherry-pick | 5 |
 | [lihuom/blbl](https://github.com/lihuom/blbl) | main | `cd09bd9` | 4 | cherry-pick | 3 |
 | [aj760/XingBili](https://github.com/aj760/XingBili) | main | 不是 fork | — | 手动 † | 4 |
