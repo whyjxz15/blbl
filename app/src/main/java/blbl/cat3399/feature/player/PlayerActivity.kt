@@ -81,6 +81,7 @@ import blbl.cat3399.core.ui.FocusReturn
 import blbl.cat3399.core.ui.FocusTreeUtils
 import blbl.cat3399.core.ui.Immersive
 import blbl.cat3399.core.ui.dispatchToDpadItemKeyHandler
+import blbl.cat3399.core.ui.dispatchToAncestorDpadItemKeyHandler
 import blbl.cat3399.core.ui.popup.AppPopup
 import blbl.cat3399.core.ui.popup.PopupHandle
 import blbl.cat3399.core.ui.popup.PopupHost
@@ -1700,6 +1701,55 @@ class PlayerActivity : BaseActivity() {
                     return super.dispatchKeyEvent(event)
                 }
             }
+        }
+
+        // The HD information panel is not a modal side panel. Once focused, let its
+        // children receive navigation instead of the playback seek/OSD shortcuts.
+        if (binding.playerInfoPanel.hasFocus() && !isOverlayPanelVisible()) {
+            val focused = currentFocus
+            if (event.action == KeyEvent.ACTION_DOWN && focused != null &&
+                focused.dispatchToAncestorDpadItemKeyHandler(keyCode, event)
+            ) return true
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE ||
+                keyCode == KeyEvent.KEYCODE_BUTTON_B
+            ) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    finishOnBackKeyUp = false
+                    setControlsVisible(true)
+                    binding.btnPlayPause.post {
+                        if (!binding.btnPlayPause.requestFocus()) focusFirstControl()
+                        restartAutoHideTimer()
+                    }
+                }
+                return true
+            }
+            if (isPlayerInfoNavigationKey(keyCode)) {
+                if (event.action == KeyEvent.ACTION_DOWN) noteUserInteraction()
+                return super.dispatchKeyEvent(event)
+            }
+        }
+
+        // In HD, the right edge of the controls row leads to the information panel;
+        // seek-bar and normal playback LEFT/RIGHT keep their existing behavior.
+        val focusedControl = currentFocus
+        val focusInControlsRow = focusedControl != null &&
+            FocusTreeUtils.isDescendantOf(focusedControl, binding.controlsRow)
+        val nextControl = if (binding.playerInfoPanel.visibility == View.VISIBLE && !isOverlayPanelVisible() &&
+            focusInControlsRow && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT &&
+            event.action == KeyEvent.ACTION_DOWN && focusedControl != null
+        ) {
+            FocusFinder.getInstance().findNextFocus(binding.controlsRow, focusedControl, View.FOCUS_RIGHT)
+        } else null
+        if (shouldEnterPlayerInfoPanel(
+                panelVisible = binding.playerInfoPanel.visibility == View.VISIBLE,
+                overlayVisible = isOverlayPanelVisible(),
+                focusInControlsRow = focusInControlsRow,
+                hasNextControlOnRight = nextControl != null,
+                event = event,
+            ) && focusPlayerInfoPanel()
+        ) {
+            noteUserInteraction()
+            return true
         }
 
         if (persistentBoostCancelKeyCode == keyCode) {

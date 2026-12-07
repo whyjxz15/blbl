@@ -274,13 +274,13 @@ internal fun PlayerActivity.restartAutoHideTimer() {
     val exo = player ?: return
     if (isTouchLocked()) return
     if (osdMode != PlayerActivity.OsdMode.Full) return
-    if (isOverlayPanelVisible()) return
+    if (isOverlayPanelVisible() || binding.playerInfoPanel.hasFocus()) return
     if (scrubbing) return
     if (!exo.isPlaying) return
     val token = lastInteractionAtMs
     autoHideJob = lifecycleScope.launch {
         delay(PlayerActivity.AUTO_HIDE_MS)
-        if (token != lastInteractionAtMs) return@launch
+        if (token != lastInteractionAtMs || binding.playerInfoPanel.hasFocus()) return@launch
         setControlsVisible(false)
     }
 }

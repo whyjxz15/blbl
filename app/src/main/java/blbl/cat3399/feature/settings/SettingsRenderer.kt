@@ -221,7 +221,7 @@ class SettingsRenderer(
         }
     }
 
-    private fun buildEntriesForSection(sectionName: String?): List<SettingEntry> {
+    internal fun buildEntriesForSection(sectionName: String?): List<SettingEntry> {
         val prefs = BiliClient.prefs
         return when (sectionName) {
             "通用设置" ->
@@ -508,6 +508,7 @@ class SettingsRenderer(
                     ),
                     SettingEntry(SettingId.SubtitleEnabledDefault, "默认开启字幕", if (prefs.subtitleEnabledDefault) "开" else "关", null),
                     SettingEntry(SettingId.PlayerPreferredCodec, "视频编码", prefs.playerPreferredCodec, null),
+                    SettingEntry(SettingId.PlayerStyle, "播放器样式", SettingsText.playerStyleText(prefs.playerStyle), "HD 模式会在播放器右侧显示视频信息面板"),
                     SettingEntry(SettingId.PlayerOsdButtons, "控制栏按钮", SettingsText.playerOsdButtonsText(prefs.playerOsdButtons), null),
                     SettingEntry(SettingId.PlayerUpQuickCardEnabled, "UP关注卡片", if (prefs.playerUpQuickCardEnabled) "开" else "关", null),
                     SettingEntry(SettingId.PlayerDoubleBackToExit, "按两次退出键才退出播放器", if (prefs.playerDoubleBackToExit) "开" else "关", null),
@@ -564,7 +565,6 @@ class SettingsRenderer(
             "其他设置" ->
                 listOf(
                     SettingEntry(SettingId.PlayerRenderView, "渲染视图", SettingsText.renderViewText(prefs.playerRenderViewType), null),
-                    SettingEntry(SettingId.PlayerStyle, "播放器样式", SettingsText.playerStyleText(prefs.playerStyle), "HD 模式会在播放器右侧显示视频信息面板"),
                     SettingEntry(SettingId.PlayerRenderViewLive, "渲染视图（直播）", SettingsText.renderViewText(prefs.playerRenderViewTypeLive), null),
                     SettingEntry(SettingId.LiveFollowingOnlyLive, "关注页只看正在直播", if (prefs.liveFollowingOnlyLive) "开" else "关", "直播页「关注」标签页过滤没开播的主播"),
                     SettingEntry(SettingId.PlayerEngineKind, "播放器内核", SettingsText.playerEngineText(prefs.playerEngineKind), null),

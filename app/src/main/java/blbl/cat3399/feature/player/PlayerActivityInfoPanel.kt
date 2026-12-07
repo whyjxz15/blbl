@@ -26,6 +26,15 @@ private data class PlayerInfoRecommendPayload(
 )
 
 internal fun PlayerActivity.initPlayerInfoPanel() {
+    // These views were clickable by touch but had no explicit TV focus target.
+    listOf(
+        binding.btnPlayerInfoUpProfile, binding.btnPlayerInfoFollow,
+        binding.actionPlayerInfoLike, binding.actionPlayerInfoCoin, binding.actionPlayerInfoFav,
+    ).forEach { it.isFocusable = true }
+    val focusBackground = obtainStyledAttributes(intArrayOf(R.attr.blblFocusBgRound))
+    val focusBackgroundRes = focusBackground.getResourceId(0, 0)
+    focusBackground.recycle()
+    if (focusBackgroundRes != 0) binding.btnPlayerInfoUpProfile.setBackgroundResource(focusBackgroundRes)
     binding.btnPlayerInfoUpProfile.setOnClickListener { openCurrentUpDetail() }
     binding.btnPlayerInfoFollow.setOnClickListener { onUpQuickFollowClicked() }
     binding.actionPlayerInfoLike.setOnClickListener { onLikeButtonClicked(showControls = false) }
@@ -52,6 +61,15 @@ internal fun PlayerActivity.initPlayerInfoPanel() {
 
     refreshPlayerInfoPanelContent()
     syncPlayerInfoPanelVisibility()
+}
+
+internal fun PlayerActivity.focusPlayerInfoPanel(): Boolean {
+    if (binding.playerInfoPanel.visibility != View.VISIBLE) return false
+    // Prefer an action with a focus background; fall back if it is unavailable.
+    return listOf(
+        binding.actionPlayerInfoLike, binding.actionPlayerInfoCoin, binding.actionPlayerInfoFav,
+        binding.btnPlayerInfoFollow, binding.btnPlayerInfoUpProfile,
+    ).any { it.isShown && it.isEnabled && it.isFocusable && it.requestFocus() }
 }
 
 internal fun PlayerActivity.resetPlayerInfoPanelState() {
