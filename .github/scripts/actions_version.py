@@ -8,7 +8,8 @@ import os
 from package_schedule import api
 
 ANCHOR_RUN_ID = 47647641959
-ANCHOR_VERSION = 134
+# 原锚点值为 134；已清理锚点后 8 条孤立 Actions run，故补加 8 防止 versionCode 倒退。
+ANCHOR_VERSION = 142
 
 
 def version_for_run(repo, run_id):
