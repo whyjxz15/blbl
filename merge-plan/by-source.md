@@ -61,7 +61,7 @@
 |---|---|---|---|
 | 4 | 长按加速松手后保持倍速，按左键恢复 | 已搬 | 【已搬：`c3d9324`（来源提交 `b3ac2f8`，带 `PlayerHoldSpeedModesTest`）】 |
 | 24 | 重置设备指纹 | 已搬 | 【已搬：`5051c9c`（取自 `78edebd`）】 |
-| 40 | 收藏夹和稍后再看：播放顺序、播放全部、从播放列表删除 | 已搬 | 【已搬：`d5b3901`（来源提交 `8b04913`、`ed3ba02`、`37c728c`、`6ad00c6`、`31621fe`、`1512fc7`、`a5d5683`、`95a17de`，带 `PlayAllOrderTest`、`PlayerPlaybackModesTest`；来源的「从播放列表删除」实际从没生效，`7358b56` 修好）】 |
+| 40 | 收藏夹和稍后再看：播放顺序、播放全部、从播放列表删除 | 已搬 | 【已搬：`d5b3901`（来源提交 `8b04913`、`ed3ba02`、`37c728c`、`6ad00c6`、`31621fe`、`1512fc7`、`a5d5683`、`95a17de`，带 `PlayAllOrderTest`、`PlayerPlaybackModesTest`；来源的「从播放列表删除」实际从没生效，`7358b56` 修好；2026-12-07 按方案 1 修复选完播放顺序焦点跳左上角头像，补 `PlayAllOrderFocusTest`，待实机复验）】 |
 | 44 | 分类页分区的显示与顺序 | 已搬 | 【已搬：`1266e13`（来源提交 `fca9929`，带 `CategoryZonesTest`）】 |
 | 45 | 每周必看选期数 | 已搬 | 【已搬：`5b3486e`（基础代码没有每周必看，整页搬进来；来源提交 `92faa13`、`52cde5e`、`0c02650`、`083cc1c`，带 `WeeklyApiParseTest`）】 |
 | 53 | 清除观看进度 | 已搬 | 【已搬：`d3e4776`（来源提交 `a537a83`、`1fdbe6c` 和 `7490189` 的观看记录部分，带 `HistoryDeleteMarksTest`、`ProgressClearedMarksTest`）】 |

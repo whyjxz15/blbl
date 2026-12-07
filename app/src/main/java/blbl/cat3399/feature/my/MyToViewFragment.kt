@@ -316,6 +316,7 @@ class MyToViewFragment : Fragment(), MyTabSwitchFocusTarget, RefreshKeyHandler {
     private fun showPlayOrderPicker() {
         val ctx = context ?: return
         val b = _binding ?: return
+        lastFocusedHeaderView = b.btnPlayOrder
         PlayAllOrderUi.showOrderPicker(
             context = ctx,
             currentOrder = BiliClient.prefs.toViewPlayAllOrder,

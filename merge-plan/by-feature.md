@@ -99,7 +99,7 @@
 
 | # | 功能 | 来源 | 状态 | 备注 |
 |---|---|---|---|---|
-| 40 | 收藏夹和稍后再看：播放顺序、播放全部、从播放列表删除 | bswy311 | 已搬 | 【已搬：`d5b3901`（来源提交 `8b04913`、`ed3ba02`、`37c728c`、`6ad00c6`、`31621fe`、`1512fc7`、`a5d5683`、`95a17de`，带 `PlayAllOrderTest`、`PlayerPlaybackModesTest`；来源的「从播放列表删除」实际从没生效，`7358b56` 修好）】 |
+| 40 | 收藏夹和稍后再看：播放顺序、播放全部、从播放列表删除 | bswy311 | 已搬 | 【已搬：`d5b3901`（来源提交 `8b04913`、`ed3ba02`、`37c728c`、`6ad00c6`、`31621fe`、`1512fc7`、`a5d5683`、`95a17de`，带 `PlayAllOrderTest`、`PlayerPlaybackModesTest`；来源的「从播放列表删除」实际从没生效，`7358b56` 修好；2026-12-07 实机反馈选完播放顺序焦点跳左上角头像，按方案 1 修复焦点回 `btn_play_order` 并补 `PlayAllOrderFocusTest`，待实机复验）】 |
 | 41 | 「我的 — 合集」追更合集 | xiangagou163 / Adonis511 ‡ | 已搬 | 【已搬：xiangagou163 → `d6c4812`（`817d16c` 整个，带 4 个测试）；Adonis511 → `6ae3f3c`（`3f6144f` 的进度条 + `e36a2bb` 的行为修复：焦点处理排到列表更新之后，修加载更多跳回顶部；调试日志没搬）。Adonis511 的合集详情页是卡片网格，我们的合集详情页集数是横向条，进度条只在收藏夹详情页生效。原备注：xiangagou163 提交 `817d16c` 整个搬，Adonis511 只要进度条和滚动修复，它的合集 tab、详情页不要；清单写的「播放器里订阅」在 Adonis511 代码里没找到】 |
 | 42 | 播放队列显示剩余时长和总时长 | sdy-17 | 已搬 | 【已搬：`b0f1455`（列表面板顶部「剩余 xx · 队列总长 xx」，倍速折算、未知显示「至少」；带测试）】 |
 | 43 | UP 主页视频排序 | bnbn ‡ | 已搬 | 【已搬：随 73 号③（UpDetailActivity 投稿排序按发布时间/播放量，代码已核）】 |
@@ -210,7 +210,7 @@
 
 按讨论顺序排列。新发现的问题直接插进来讨论，不往后放。
 
-- 40 号「播放全部」选完播放顺序焦点跳左上角头像（`2026-12-07` 实机反馈，待修）：稍后再看 / 收藏夹点击播放顺序弹窗（`PlayAllOrderUi.showOrderPicker` → `AppPopup.singleChoice`）选中顺序并关闭后，焦点未回到 `btn_play_order`，而是跳到侧边栏左上角头像 `iv_sidebar_user`（`activity_main.xml` 首个可聚焦控件）。需排查并修复焦点恢复（`PlayAllOrderUi.kt:42`、`PopupHost.kt:535-556`）。
+- 40 号「播放全部」选完播放顺序焦点跳左上角头像（`2026-12-07` 实机反馈，已按方案 1 提交修复待复验）：稍后再看 / 收藏夹点击播放顺序弹窗关闭后焦点跳到 `iv_sidebar_user`。用户选定方案 1（留在 `btn_play_order` 原地）：`PopupHost.finalizeDismiss` 改为防重入、在恢复底层 `descendantFocusability` 前先停靠焦点并移除遮罩、触控态未交还焦点时禁用 `(0, 0)` 停靠视图，并收窄 `parkFocusForRestore` 延迟重试条件；`PlayAllOrderUi.restoreOrderButtonFocus` 补充下一帧焦点兜底（仅焦点为空、落入 `sidebar` 或落在 `main_container` 外且无新弹窗时拉回）；`MyToViewFragment` / `MyFavFolderDetailFragment` 打开弹窗前记录 `lastFocusedHeaderView = b.btnPlayOrder`。附 `PlayAllOrderFocusTest`，本地无 Android SDK，待 CI 与实机复验。
 - `v0.1.29-merge.60` Release 说明漏列同期合入项：`2026-12-07` 建档 `device-verification.md` 时发现，该版 GitHub Release 正文只列了 `y3881811` 和 5 条本仓库新增，漏列了同期已入库且写入 `CHANGELOG.md` 的 `xiangagou163`、`Adonis511`、`hanjintao1996`、`sdy-17`、`juning98`、`PiliPlus` 空降助手补全、`87` 号 4K 超清画质档及多项本仓库新增（已在 `device-verification.md` 中单列补齐防漏验；是否回补线上 `.60` Release 正文待定）。
 - AI 总结图标：用户决定用 PiliPlus 的 `CustomIcons.ai_circle` 并删除我方自绘图标；该字形在来源提交 `c4847caa27c9cf053273c14055b12b4e85e263e2` 引入，使用 `custom_icon.ttf` 的 U+E800。字形原作者与授权尚未查明：PiliPlus 根许可证为 GPL-3.0，字体元数据仅指向 Fontello/FlutterIcon 原作者，不能由此确认具体字形的权利归属。进一步核查：`81118bfbf5fcc7f24090fdcabdecdd68c3c93410` 将字体拆为 `bili_icon.ttf` 和 `custom_icon.ttf`，`ai_circle` 留在后者；以 fontTools 对比引入时、拆分后和参考 HEAD 三版字形的绘制指令，轮廓一致，但拆分本身不能证明原作者或授权。引入提交无相关关联 PR 或评论提供来源说明。用户现明确要求停止追查并直接使用：已将该字形轮廓转换为 `ic_piliplus_ai_circle.xml` 并接入 AI 总结按钮（`ff95591`），自绘资源已删除，CI `47751244022` 通过；作者和单独许可仍未查明，AI 总结功能仍搁置，设备显示待验证。相关测试：`VideoCardActionTextTest.iconCaptionsAndDrawablesAreDistinct` 验证图标映射及频道文字格；原有三档尺寸测试覆盖统一缩放。
 - Actions 计数：用户要求每次运行计数，重跑此前被漏算。`.github/scripts/package_schedule.py` 已改为按每次 attempt 起始时间计数，但 `.github/scripts/actions_version.py` 仍按 run ID 分配版本号；实际跨工作流及只重跑失败任务的行为仍须验证。

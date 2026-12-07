@@ -163,7 +163,11 @@ internal class PopupHost private constructor(
         // keeping focus on this invisible view prevents the system from temporarily
         // falling back to an unrelated control (like the player's Back button).
         if (!parking.requestFocus()) {
-            parking.post { parking.requestFocus() }
+            parking.post {
+                if (parking.isFocusable && modalEntry?.dismissing == true) {
+                    parking.requestFocus()
+                }
+            }
         }
     }
 
@@ -525,12 +529,25 @@ internal class PopupHost private constructor(
         val root = entry.rootView
         val card = root.findViewById<View>(R.id.card) ?: root
 
+        var finalized = false
         fun finalizeDismiss() {
+            if (finalized) return
+            finalized = true
             if (modalEntry === entry) {
                 modalEntry = null
             }
             runCatching { entry.backCallback.remove() }
             runCatching { contentRoot.viewTreeObserver.removeOnGlobalFocusChangeListener(entry.focusListener) }
+
+            if (restoreFocus) {
+                // Re-park focus and detach the modal root while underlying focus is still blocked.
+                // Otherwise, if a view inside the modal still holds focus (e.g. parking failed or
+                // a RecyclerView rebind inside a choice list reclaimed focus during fade-out),
+                // removeView(root) runs rootViewRequestFocus() against the unblocked underlying
+                // tree and snaps focus to its first focusable view (e.g. the sidebar avatar).
+                parkFocusForRestore()
+            }
+            runCatching { (root.parent as? ViewGroup)?.removeView(root) }
 
             if (restoreFocus) {
                 // Re-enable underlying focusability before invoking callbacks or restoring focus.
@@ -543,16 +560,17 @@ internal class PopupHost private constructor(
             entry.onDismiss?.invoke()
 
             // If the dismiss callback immediately opened another modal, do not steal focus back.
-            val openedNewModal = modalLayer.childCount > 1
+            val openedNewModal = modalEntry != null || modalLayer.childCount > 0
             if (restoreFocus && !openedNewModal) {
-                // Re-park focus right before restoring:
-                // - Covers the non-animated dismiss path.
-                // - In animated dismiss, focus might have moved while the modal was fading out.
-                parkFocusForRestore()
                 val restoredByCallback = runCatching { entry.onRestoreFocus?.invoke() }.getOrNull() == true
                 if (!restoredByCallback) entry.focusReturn.restoreAndClear()
+                // In touch mode, non-touch-focusable controls decline requestFocus(); release the
+                // invisible (0, 0) parking view so a subsequent DPAD press runs normal null-focus
+                // recovery instead of a geometric search from top-left toward the sidebar avatar.
+                if (focusParkingView?.let { it.isInTouchMode && it.isFocusable } == true) {
+                    disableFocusParking()
+                }
             }
-            runCatching { (root.parent as? ViewGroup)?.removeView(root) }
         }
 
         if (!animate) {

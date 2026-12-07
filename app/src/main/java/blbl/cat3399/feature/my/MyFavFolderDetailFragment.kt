@@ -254,6 +254,7 @@ class MyFavFolderDetailFragment : Fragment(), RefreshKeyHandler {
 
     private fun showPlayOrderPicker() {
         val b = _binding ?: return
+        lastFocusedHeaderView = b.btnPlayOrder
         PlayAllOrderUi.showOrderPicker(
             context = requireContext(),
             currentOrder = BiliClient.prefs.favFolderPlayAllOrder(mediaId),
