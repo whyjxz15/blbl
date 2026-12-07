@@ -1,0 +1,79 @@
+name: 同步 Wiki
+
+# 将 wiki/ 下的文件增量同步到本仓库 GitHub Wiki（仅新增/覆盖同名文件，不删除其他已有页面）。
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "wiki/**"
+      - ".github/workflows/sync-wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync-wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出主仓库
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 同步文件并推送到 Wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          SOURCE_DIR="${GITHUB_WORKSPACE}/wiki"
+          WIKI_DIR="${RUNNER_TEMP}/wiki-repo"
+          WIKI_URL="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
+
+          if [ ! -d "${SOURCE_DIR}" ]; then
+            echo "Source directory ${SOURCE_DIR} does not exist; nothing to sync."
+            exit 0
+          fi
+
+          if [ -z "$(find "${SOURCE_DIR}" -type f ! -path '*/.git/*' ! -name '.gitkeep' -print -quit)" ]; then
+            echo "Source directory ${SOURCE_DIR} has no files to sync."
+            exit 0
+          fi
+
+          AUTH_B64="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
+          echo "::add-mask::${AUTH_B64}"
+          AUTH_HEADER="AUTHORIZATION: basic ${AUTH_B64}"
+
+          rm -rf "${WIKI_DIR}"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+            clone --depth 1 "${WIKI_URL}" "${WIKI_DIR}"
+
+          (
+            cd "${SOURCE_DIR}"
+            find . -type f ! -path './.git/*' ! -name '.gitkeep' -exec cp --parents -v {} "${WIKI_DIR}/" \;
+          )
+
+          cd "${WIKI_DIR}"
+          git config core.quotepath false
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki is already up to date."
+            exit 0
+          fi
+
+          git status --short
+          git diff --cached --stat
+
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          git commit -m "同步 Wiki (${SHORT_SHA})"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" \
+            push origin HEAD:master
