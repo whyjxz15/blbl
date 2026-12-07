@@ -460,7 +460,7 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_ai_summary),
-                    iconResId = R.drawable.ic_video_card_ai_summary,
+                    iconResId = null, // 等待确认 PiliPlus ai_circle 的字形来源及许可。
                     contentDescription = context.getString(R.string.video_card_action_ai_summary),
                 )
             VideoCardMenuActionId.CHANNEL_1 ->

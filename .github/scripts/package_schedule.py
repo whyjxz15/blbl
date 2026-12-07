@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from urllib.parse import urlencode
+from datetime import datetime
 
 UPLOAD_STEPS = frozenset({
     "Upload release APK", "Upload debug APK",
@@ -46,31 +47,47 @@ def api(path):
     return json.loads(result.stdout)
 
 
-def previous_runs(repo, branch, current_run_id):
-    """Count every Actions run on this branch, including PR and other workflows.
+def _attempt_key(run):
+    # Started timestamps are used because a rerun can happen after newer run IDs.
+    started = datetime.fromisoformat(run['run_started_at'].replace('Z', '+00:00'))
+    return (started, run['id'], run['run_attempt'])
 
-    Run IDs are repository-wide, unlike workflow-specific run numbers; reruns keep
-    their original ID and therefore do not create a new run in the interval.
+
+def previous_attempts(repo, branch, current_run_id, current_attempt):
+    """List all earlier attempts on the branch, newest first, including old-ID reruns.
+
+    The current attempt is excluded even if it is returned in the listing. We cannot
+    stop at a recent run ID: an old run may have been rerun after that run.
     """
+    current = api(f'repos/{repo}/actions/runs/{current_run_id}/attempts/{current_attempt}')
+    current_key = _attempt_key(current)
+    attempts = []
     page = 1
     while True:
         query = urlencode({'branch': branch, 'per_page': 100, 'page': page})
-        data = api(f'repos/{repo}/actions/runs?{query}')
-        runs = data['workflow_runs']
+        runs = api(f'repos/{repo}/actions/runs?{query}')['workflow_runs']
         for run in runs:
-            if run['id'] < current_run_id:
-                yield run
+            # The list response has metadata for the latest attempt. Earlier attempts
+            # must be fetched individually to recover their actual start times.
+            latest = run.get('run_attempt', 1)
+            for number in range(1, latest + 1):
+                attempt = run if number == latest else api(
+                    f"repos/{repo}/actions/runs/{run['id']}/attempts/{number}"
+                )
+                if _attempt_key(attempt) < current_key:
+                    attempts.append(attempt)
         if len(runs) < 100:
             break
         page += 1
+    return sorted(attempts, key=_attempt_key, reverse=True)
 
 
-def run_jobs(repo, run_id):
-    """Read all jobs, including a later page if GitHub adds matrix jobs."""
+def run_jobs(repo, run_id, attempt):
+    """Read the jobs for exactly one attempt, including later pages."""
     jobs = []
     page = 1
     while True:
-        current = api(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100&page={page}")['jobs']
+        current = api(f"repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100&page={page}")['jobs']
         jobs.extend(current)
         if len(current) < 100:
             return jobs
@@ -85,9 +102,10 @@ def main():
         repo = os.environ['GITHUB_REPOSITORY']
         branch = os.environ.get('GITHUB_HEAD_REF') or os.environ['GITHUB_REF_NAME']
         run_id = int(os.environ['GITHUB_RUN_ID'])
+        attempt = int(os.environ.get('GITHUB_RUN_ATTEMPT', '1'))
         previous = []
-        for run in previous_runs(repo, branch, run_id):
-            jobs = run_jobs(repo, run['id'])
+        for run in previous_attempts(repo, branch, run_id, attempt):
+            jobs = run_jobs(repo, run['id'], run['run_attempt'])
             previous.append('success' if uploaded_all_apks(jobs) else
                             'attempted' if package_attempted(run, jobs) else 'none')
             # Earlier history cannot affect the interval after a complete package.

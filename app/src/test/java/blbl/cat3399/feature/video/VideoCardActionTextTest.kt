@@ -189,7 +189,7 @@ class VideoCardActionTextTest {
     }
 
     // Only the content-dislike caption loses its initial "我"; other labels are unchanged.
-    // Every icon action is assigned a different drawable; channel actions remain text labels.
+    // Icon actions have distinct drawables; AI summary and channel actions are text until the AI glyph can be licensed.
     @Test
     fun iconCaptionsAndDrawablesAreDistinct() {
         assertEquals("不想看这个内容", videoCardIconCaption("我不想看这个内容"))
@@ -197,10 +197,11 @@ class VideoCardActionTextTest {
         assertEquals("无痕模式", videoCardIconCaption("无痕模式"))
         val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
         val icons = VideoCardMenuActionId.entries
-            .filterNot { it == VideoCardMenuActionId.CHANNEL_1 || it == VideoCardMenuActionId.CHANNEL_2 }
+            .filterNot { it == VideoCardMenuActionId.AI_SUMMARY || it == VideoCardMenuActionId.CHANNEL_1 || it == VideoCardMenuActionId.CHANNEL_2 }
             .map { VideoCardMenuActions.actionOf(context, it).iconResId }
         assertTrue(icons.none { it == null })
         assertEquals(icons.size, icons.distinct().size)
+        assertEquals(null, VideoCardMenuActions.actionOf(context, VideoCardMenuActionId.AI_SUMMARY).iconResId)
     }
 
     // 所有菜单的内容不感兴趣项由 actionOf 映射为 VIDEO_DISLIKE，并使用踩图标；旧的快捷动作工厂也使用同一资源。

@@ -154,8 +154,7 @@ internal fun VideoCard.hasVideoDetailIdentity(): Boolean =
 
 /**
  * 84 号：长按菜单 2×4 八格的候选动作（11 个，与 prefs 的 CARD_ACTION_* 一一对应）。
- * 图标：前 7 个为现有/MDI 资源；AI总结/频道1/频道2 用文字图标（PiliPlus 私有字体搬不动，
- * 按定案自绘）。
+ * AI总结暂以文字显示，待核实 PiliPlus 字形来源及许可；频道1/频道2 是文字格。
  */
 enum class VideoCardMenuActionId(val prefKey: String) {
     WATCH_LATER(AppPrefs.CARD_ACTION_WATCH_LATER),
