@@ -114,7 +114,7 @@
                         android:layout_height="@dimen/video_card_action_icon_video_dislike_size"
                         android:layout_gravity="center_horizontal"
                         android:contentDescription="@string/video_card_action_video_dislike"
-                        android:src="@drawable/ic_video_card_not_interested"
+                        android:src="@drawable/ic_mdi_thumb_down_outline"
                         android:tint="@android:color/white" />
 
                     <TextView

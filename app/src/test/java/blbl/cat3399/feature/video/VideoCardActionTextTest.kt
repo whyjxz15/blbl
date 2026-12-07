@@ -197,6 +197,16 @@ class VideoCardActionTextTest {
         assertEquals(icons.size, icons.distinct().size)
     }
 
+    // 所有菜单的内容不感兴趣项由 actionOf 映射为 VIDEO_DISLIKE，并使用踩图标；旧的快捷动作工厂也使用同一资源。
+    @Test
+    fun contentDislikeUsesThumbDownIcon() {
+        val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_Blbl)
+        val action = VideoCardMenuActions.actionOf(context, VideoCardMenuActionId.CONTENT_DISLIKE)
+        assertEquals(R.drawable.ic_mdi_thumb_down_outline, action.iconResId)
+        assertEquals(VideoCardQuickActionId.VIDEO_DISLIKE, VideoCardQuickActionId.fromMenuId(action.id))
+        assertEquals(R.drawable.ic_mdi_thumb_down_outline, VideoCardQuickAction.videoDislike("视频").iconResId)
+    }
+
     @Test
     fun channelTextUsesActualLabelAndSmallSuperscriptCross() {
         for (id in listOf(VideoCardQuickActionId.CHANNEL_1, VideoCardQuickActionId.CHANNEL_2)) {

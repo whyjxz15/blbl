@@ -411,7 +411,7 @@ internal object VideoCardMenuActions {
                 VideoCardMenuAction(
                     id = id,
                     label = context.getString(R.string.video_card_action_content_dislike),
-                    iconResId = R.drawable.ic_video_card_not_interested,
+                    iconResId = R.drawable.ic_mdi_thumb_down_outline,
                     contentDescription = context.getString(R.string.video_card_action_content_dislike),
                 )
             VideoCardMenuActionId.UP_DISLIKE ->

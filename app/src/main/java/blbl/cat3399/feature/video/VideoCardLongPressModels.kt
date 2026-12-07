@@ -111,7 +111,7 @@ data class VideoCardQuickAction(
         fun videoDislike(label: CharSequence): VideoCardQuickAction =
             VideoCardQuickAction(
                 id = VideoCardQuickActionId.VIDEO_DISLIKE,
-                iconResId = R.drawable.ic_video_card_not_interested,
+                iconResId = R.drawable.ic_mdi_thumb_down_outline,
                 contentDescription = label,
             )
 

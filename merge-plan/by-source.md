@@ -237,6 +237,10 @@
 |---|---|---|---|
 | 21 | 切清晰度失败时说明原因 | 已搬（`0e8cbba`，取自 `6685933`） | 只拿这一个提交；其包名改动不影响（该提交路径与本仓库同款） |
 
+## 视频卡片图标库存
+
+- bnbn 圆圈叉：`app/src/main/res/drawable/ic_video_card_not_interested.xml`，暂时保留、应用中不引用；用户选用 PiliPlus 的 MDI `thumb-down-outline` 替换「我不想看这个内容」。对应按功能清单 84 号。
+
 ## 参照项目：PiliPlus §
 
 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)，不是 blbl 的分支，Dart / Flutter 写的，GPL-3.0。不能 cherry-pick，只能照它的功能用 Kotlin 重写。
