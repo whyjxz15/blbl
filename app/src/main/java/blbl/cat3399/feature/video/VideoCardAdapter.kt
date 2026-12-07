@@ -399,18 +399,9 @@ class VideoCardAdapter(
                 binding.ivActionDismiss, binding.ivAction5, binding.ivAction6, binding.ivAction7, binding.ivAction8,
             )
         }
-        private val normalIconSizes by lazy {
-            val res = binding.root.resources
-            listOf(
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_up_dislike_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_up_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_dismiss_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
-                res.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size),
-            )
+        // Every action uses the same largest icon tier regardless of its slot or menu.
+        private val normalIconSize by lazy {
+            binding.root.resources.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size)
         }
 
         private fun updateOverlayIconSize(index: Int) {
@@ -443,7 +434,7 @@ class VideoCardAdapter(
                 label.paint.fontMetrics.let { kotlin.math.ceil((it.bottom - it.top).toDouble()).toInt() } +
                     (binding.root.resources.displayMetrics.density + 0.5f).toInt()
             } else 0
-            val size = videoCardActionIconSize(button.width, (button.height - labelHeight).coerceAtLeast(0), normalIconSizes[index], medium, small)
+            val size = videoCardActionIconSize(button.width, (button.height - labelHeight).coerceAtLeast(0), normalIconSize, medium, small)
             val lp = icon.layoutParams
             if (lp.width != size || lp.height != size) {
                 lp.width = size

@@ -157,29 +157,35 @@ class VideoCardActionTextTest {
         val normal = context.resources.getDimensionPixelSize(R.dimen.video_card_action_icon_video_dislike_size)
         val small = context.resources.getDimensionPixelSize(R.dimen.video_card_action_small_icon_size)
         val medium = context.resources.getDimensionPixelSize(R.dimen.video_card_action_medium_icon_size)
+        val icons = listOf(
+            binding.ivActionVideoDislike, binding.ivActionUpDislike, binding.ivActionUp,
+            binding.ivActionDismiss, binding.ivAction5, binding.ivAction6,
+            binding.ivAction7, binding.ivAction8,
+        )
+        fun assertAllSizes(expected: Int) {
+            icons.forEach { icon ->
+                assertEquals(expected, icon.layoutParams.width)
+                assertEquals(expected, icon.layoutParams.height)
+            }
+        }
         layout(240, 100)
-        assertEquals(normal, binding.ivActionVideoDislike.layoutParams.width)
-        assertEquals(normal, binding.ivAction8.layoutParams.width)
+        assertAllSizes(normal)
         layout(150, 70)
-        assertEquals(medium, binding.ivActionVideoDislike.layoutParams.width)
-        assertEquals(medium, binding.ivAction8.layoutParams.width)
+        assertAllSizes(medium)
         layout(100, 50)
-        assertEquals(small, binding.ivActionVideoDislike.layoutParams.width)
-        assertEquals(small, binding.ivAction8.layoutParams.width)
+        assertAllSizes(small)
         layout(240, 100)
-        assertEquals(normal, binding.ivActionVideoDislike.layoutParams.width)
-        assertEquals(normal, binding.ivAction8.layoutParams.width)
+        assertAllSizes(normal)
     }
 
-    // 优先原尺寸；原尺寸放不下时尝试 30dp，再使用 18dp，不把小于 30dp 的原图标放大。
+    // 相同可用空间时所有位置采用 42、30、18 三档；宽或高不足时降档。
     @Test
-    fun iconUsesLargestAvailableTierWithoutUpscaling() {
+    fun iconUsesLargestAvailableTier() {
         assertEquals(42, videoCardActionIconSize(42, 42, 42, 30, 18))
         assertEquals(30, videoCardActionIconSize(41, 42, 42, 30, 18))
         assertEquals(30, videoCardActionIconSize(42, 30, 42, 30, 18))
         assertEquals(18, videoCardActionIconSize(42, 29, 42, 30, 18))
-        assertEquals(29, videoCardActionIconSize(30, 29, 29, 30, 18))
-        assertEquals(18, videoCardActionIconSize(18, 18, 29, 30, 18))
+        assertEquals(18, videoCardActionIconSize(18, 18, 42, 30, 18))
     }
 
     // Only the content-dislike caption loses its initial "我"; other labels are unchanged.
